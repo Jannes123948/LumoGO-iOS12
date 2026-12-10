@@ -373,7 +373,7 @@ final class FavoritesViewController: FormViewController {
                     row.leadingSwipeActions = [FormSwipeAction(title: L("Bearbeiten"), color: Theme.blue, destructive: false) { [weak self] in self?.edit(favorite) }]
                     row.onLongPress = { [weak self] in self?.edit(favorite) }
                 }
-            })
+            }))
         }
 
         if model.settings.calendarTrips {

@@ -136,7 +136,12 @@ func menuAction(_ title: String, destructive: Bool = false, _ handler: @escaping
     UIAlertAction(title: title, style: destructive ? .destructive : .default) { _ in handler() }
 }
 
-func makeMenu(_ title: String? = nil, message: String? = nil, _ actions: [UIAlertAction?]) -> UIAlertController {
+/** Menü ohne Titel. */
+func makeMenu(_ actions: [UIAlertAction?]) -> UIAlertController {
+    makeMenu(nil, actions)
+}
+
+func makeMenu(_ title: String?, message: String? = nil, _ actions: [UIAlertAction?]) -> UIAlertController {
     let sheet = UIAlertController(title: title, message: message, preferredStyle: .actionSheet)
     for action in actions.compactMap({ $0 }) { sheet.addAction(action) }
     sheet.addAction(UIAlertAction(title: L("Abbrechen"), style: .cancel))

@@ -260,7 +260,6 @@ final class AppModel {
         }
         searching = true
         // Live-Vorschläge, gedrosselt (Nominatim: max. ~1 Anfrage/Sekunde).
-        let query = searchText.trimmingCharacters(in: .whitespaces)
         let near = currentPosition
         searchTask = Job.run { [weak self] in
             try Job.sleep(nanoseconds: 500_000_000)

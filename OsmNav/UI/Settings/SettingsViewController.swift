@@ -312,9 +312,7 @@ final class SettingsViewController: SettingsPage {
 
     static func navWarningsPage(_ model: AppModel) -> UIViewController {
         SettingsPage(L("Warnungen"), model: model) { page in
-            let breakOptions: [(String, Int)] = [(L("Aus"), 0)] + [60, 90, 120, 150, 180, 240].map { minutes in
-                (minutes % 60 == 0 ? L("%lld Std", minutes / 60) : L("%lld Std %lld Min", minutes / 60, minutes % 60), minutes)
-            }
+            let breakOptions = breakReminderOptions()
             return [
                 FormSection(id: "warnings", header: L("Warnungen"), footer: L("Gefahrenstellen: Bahnübergänge, Bodenschwellen, Gefahrzeichen (Wildwechsel, Steinschlag …) und Schulen/Kindergärten (werktags 6–18 Uhr) aus OpenStreetMap — gelbes Schild und Ansage vorher (nur online berechnete Auto-Routen). Blitzer-Warnung: feste Messstellen aus OpenStreetMap (nur wo eingetragen, nicht vollständig, keine mobilen) mit Symbol und Ansage — bitte die Rechtslage beachten: In Deutschland, der Schweiz und anderen Ländern ist die Warnung vor Messstellen für Fahrer verboten; deshalb standardmäßig aus. Scharfe Kurven: aus dem Routenverlauf erkannt, Ansage ab 50 km/h."), [
                     page.toggle(L("Gefahrenstellen"), "exclamationmark.triangle.fill", SysColor.yellow, \.hazardWarnings),
@@ -326,6 +324,17 @@ final class SettingsViewController: SettingsPage {
                 ]),
             ]
         }
+    }
+
+    private static func breakReminderOptions() -> [(String, Int)] {
+        var options: [(String, Int)] = [(L("Aus"), 0)]
+        for minutes in [60, 90, 120, 150, 180, 240] {
+            let hours: Int = minutes / 60
+            let rest: Int = minutes % 60
+            let text: String = rest == 0 ? L("%lld Std", hours) : L("%lld Std %lld Min", hours, rest)
+            options.append((text, minutes))
+        }
+        return options
     }
 
     static func parkingTripsPage(_ model: AppModel) -> UIViewController {
