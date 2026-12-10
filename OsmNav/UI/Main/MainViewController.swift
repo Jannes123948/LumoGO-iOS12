@@ -29,6 +29,17 @@ final class MainViewController: UIViewController {
     private let leftButtons = PassThroughStackView()
     private let rightButtons = PassThroughStackView()
     private lazy var carButton = MapButton(symbol: "car.fill", accessibility: L("Mein Auto")) { [weak self] in self?.show(.parking) }
+    private lazy var nearbyButton = MapButton(symbol: "location.magnifyingglass", accessibility: L("In der Nähe")) { [weak self] in self?.show(.nearby) }
+    private lazy var favoritesButton = MapButton(symbol: "star.fill", accessibility: L("Favoriten")) { [weak self] in self?.show(.favorites) }
+    private lazy var markersButton = MapButton(symbol: "mappin.and.ellipse", accessibility: L("Markierungen")) { [weak self] in self?.show(.markers) }
+    private lazy var offlineButton = MapButton(symbol: "icloud.and.arrow.down", accessibility: L("Offline-Karten")) { [weak self] in self?.show(.offline) }
+    private lazy var settingsButton = MapButton(symbol: "gearshape.fill", accessibility: L("Einstellungen")) { [weak self] in self?.show(.settings) }
+    /** Wird bei wenig Platz (kleine iPhones, offene Panels) von hinten nach vorn ausgeblendet. */
+    private lazy var optionalButtons: [MapButton] = [favoritesButton, nearbyButton, offlineButton, markersButton]
+    private let topSpacer = Spacer()
+    private var wantsWeatherButton = true
+    private var wantsThreeDButton = true
+    private lazy var bottomRow = HStack([leftColumn, Spacer(), rightButtons], spacing: 8, alignment: .bottom)
     private let compassButton = CompassButton()
     private lazy var weatherButton = MapButton(symbol: "cloud.sun.fill", accessibility: L("Wetter")) { [weak self] in self?.show(.weather) }
     private lazy var threeDButton = MapButton(text: "3D") { [weak self] in self?.model.toggle3D() }
@@ -104,12 +115,7 @@ final class MainViewController: UIViewController {
 
         leftButtons.axis = .vertical
         leftButtons.spacing = 10
-        for button in [carButton,
-                       MapButton(symbol: "location.magnifyingglass", accessibility: L("In der Nähe")) { [weak self] in self?.show(.nearby) },
-                       MapButton(symbol: "star.fill", accessibility: L("Favoriten")) { [weak self] in self?.show(.favorites) },
-                       MapButton(symbol: "mappin.and.ellipse", accessibility: L("Markierungen")) { [weak self] in self?.show(.markers) },
-                       MapButton(symbol: "icloud.and.arrow.down", accessibility: L("Offline-Karten")) { [weak self] in self?.show(.offline) },
-                       MapButton(symbol: "gearshape.fill", accessibility: L("Einstellungen")) { [weak self] in self?.show(.settings) }] {
+        for button in [carButton, nearbyButton, favoritesButton, markersButton, offlineButton, settingsButton] {
             leftButtons.addArrangedSubview(button)
         }
         leftColumn.axis = .vertical
@@ -123,10 +129,8 @@ final class MainViewController: UIViewController {
         rightButtons.spacing = 10
         for button in [compassButton, weatherButton, threeDButton, locateButton] { rightButtons.addArrangedSubview(button) }
 
-        let bottomRow = HStack([leftColumn, Spacer(), rightButtons], spacing: 8, alignment: .bottom)
-
         for view in [hud, hazardRow, deadReckoningRow, motorwayRow, searchPanel, offlineRow, pickingRow,
-                     Spacer(), bottomRow, etaBanner, roadRow, navBottomBar, routePanel] {
+                     topSpacer, bottomRow, etaBanner, roadRow, navBottomBar, routePanel] {
             column.addArrangedSubview(view)
         }
 
@@ -163,6 +167,48 @@ final class MainViewController: UIViewController {
         super.viewDidLayoutSubviews()
         floatingRoadY.constant = view.bounds.height * floatingRoadFraction + MapController.puckLabelOffset + 18
         toastBox.layer.cornerRadius = toastBox.bounds.height / 2
+        fitButtons()
+    }
+
+    /**
+     * Auf kleinen iPhones (z. B. iPhone 6/7/8, 667 pt) passen Tempo-Anzeige + sechs Knöpfe nicht neben
+     * Suchliste oder Routen-Panel — Auto Layout würde dann Ansichten übereinanderschieben. Deshalb
+     * nur so viele der weniger wichtigen Knöpfe zeigen, wie Platz ist.
+     */
+    private func fitButtons() {
+        let width = column.bounds.width
+        guard width > 0 else { return }
+        func height(_ view: UIView) -> CGFloat {
+            view.systemLayoutSizeFitting(CGSize(width: width, height: 0),
+                                         withHorizontalFittingPriority: .required,
+                                         verticalFittingPriority: .fittingSizeLevel).height
+        }
+        let others = column.arrangedSubviews.filter { !$0.isHidden && $0 !== bottomRow && $0 !== topSpacer }
+        // Abstände: zwischen allen sichtbaren Teilen der Spalte (inkl. Zwischenraum und unterer Reihe).
+        let used = others.reduce(0) { $0 + height($1) } + column.spacing * CGFloat(others.count + 1)
+        let rowHeight = column.bounds.height - used
+        let slot: CGFloat = 48 + leftButtons.spacing
+
+        // Rechts: Kompass + Standort immer, dann 3D, zuletzt Wetter.
+        let rightEssentials: [UIView] = [compassButton, locateButton]
+        let rightFixed = rightEssentials.filter { !$0.isHidden }.count
+        var rightRoom = Int(((rowHeight + rightButtons.spacing) / slot).rounded(.down)) - rightFixed
+        let showThreeD = wantsThreeDButton && rightRoom > 0
+        if showThreeD { rightRoom -= 1 }
+        let showWeather = wantsWeatherButton && rightRoom > 0
+        if threeDButton.isHidden == showThreeD { threeDButton.isHidden = !showThreeD }
+        if weatherButton.isHidden == showWeather { weatherButton.isHidden = !showWeather }
+
+        guard !leftButtons.isHidden else { return }
+        var available = rowHeight
+        if !speedIndicator.isHidden { available -= height(speedIndicator) + leftColumn.spacing }
+        let fixed = [carButton, settingsButton].filter { !$0.isHidden }.count
+        let fits = Int(((available + leftButtons.spacing) / slot).rounded(.down)) - fixed
+        let shown = max(0, min(optionalButtons.count, fits))
+        for (index, button) in optionalButtons.enumerated() {
+            let hide = index >= shown
+            if button.isHidden != hide { button.isHidden = hide }
+        }
     }
 
     // MARK: Design
@@ -224,6 +270,7 @@ final class MainViewController: UIViewController {
         }
         updateFloating(nav: nav)
         updateToast()
+        view.setNeedsLayout()
         handleSettingChanges()
         handleSheets()
     }
@@ -278,17 +325,15 @@ final class MainViewController: UIViewController {
             speedIndicator.isHidden = !(settings.showCurrentSpeed && settings.speedInFreeMode && model.speedKmh != nil)
         }
         let showCar = settings.parkingMemory && model.parkedCar != nil
-        if carButton.isHidden == showCar {
-            UIView.animate(withDuration: 0.2) { self.carButton.isHidden = !showCar }
-        }
+        if carButton.isHidden == showCar { carButton.isHidden = !showCar }
 
         let compass = showCompass
         if compassButton.isHidden == compass {
             UIView.animate(withDuration: 0.2) { self.compassButton.isHidden = !compass }
         }
         compassButton.set(direction: model.mapDirection, northUp: model.northUpNavigation)
-        weatherButton.isHidden = !settings.weatherButton
-        threeDButton.isHidden = !settings.mapEngine.supports3D
+        wantsWeatherButton = settings.weatherButton
+        wantsThreeDButton = settings.mapEngine.supports3D
         threeDButton.set(symbol: nil, text: model.is3DEnabled ? "2D" : "3D")
         locateButton.isHidden = model.followEnabled
 

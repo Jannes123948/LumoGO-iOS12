@@ -175,7 +175,7 @@ final class RoutePanelView: CardView {
             }
             let texts = VStack(lines, spacing: 2, alignment: .leading)
             texts.isUserInteractionEnabled = false
-            let button = ActionButton()
+            let button = ActionButton(nil)
             button.onTap = { [weak model] in model?.selectRoute(index) }
             button.backgroundColor = selected ? Theme.accent : Theme.secondaryBackground
             button.layer.cornerRadius = 10

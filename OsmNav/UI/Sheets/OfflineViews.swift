@@ -86,6 +86,7 @@ final class OfflineMapsViewController: FormViewController {
             field.addAction(for: .editingChanged) { self?.query = field.text ?? ""; self?.reload() }
             field.addAction(for: .editingDidEndOnExit) { self?.search() }
             let spinner = UIActivityIndicatorView(style: .gray)
+            spinner.hidesWhenStopped = true
             let button = ActionButton(L("Suchen")) { self?.view.endEditing(true); self?.search() }
             button.setContentHuggingPriority(.required, for: .horizontal)
             return HStack([field, spinner, button], spacing: 8)
@@ -96,8 +97,8 @@ final class OfflineMapsViewController: FormViewController {
             field?.keyboardAppearance = Theme.isDark ? .dark : .light
             if field?.isFirstResponder == false { field?.text = self.query }
             let spinner = stack.arrangedSubviews[1] as? UIActivityIndicatorView
-            spinner?.isHidden = !self.searching
-            self.searching ? spinner?.startAnimating() : spinner?.stopAnimating()
+            // Nur starten/stoppen: `hidesWhenStopped` blendet ihn aus (ein sichtbarer, stehender Kreisel sah eingefroren aus).
+            if self.searching { spinner?.startAnimating() } else { spinner?.stopAnimating() }
             let button = stack.arrangedSubviews[2] as? UIButton
             button?.isHidden = self.searching
             button?.isEnabled = !self.query.trimmingCharacters(in: .whitespaces).isEmpty
@@ -185,7 +186,7 @@ final class OfflineMapsViewController: FormViewController {
         let progressText = pack.isComplete ? nil : L("%@ / %@ · %@", Fmt.number(Int(pack.completed)), Fmt.number(Int(pack.expected)), pack.isActive ? L("lädt …") : L("pausiert"))
         let row = FormRow.custom(id: "pack:" + pack.id, make: { [weak self] in
             let title = makeLabel(pack.context.name, font: Theme.font(.headline))
-            let menu = ActionButton()
+            let menu = ActionButton(nil)
             menu.setImage(Icon.image("ellipsis.circle", size: 20), for: .normal)
             menu.setContentHuggingPriority(.required, for: .horizontal)
             menu.onTap = { [weak menu] in self?.showPackMenu(pack, from: menu) }
@@ -326,7 +327,7 @@ final class OfflineAreaPickerViewController: UIViewController, MLNMapViewDelegat
     private var dragStart: CGRect?
 
     private let panel = CardView()
-    private let presetButton = ActionButton()
+    private let presetButton = ActionButton(nil)
     private let infoLabel = IconLabel("", icon: "square.dashed", font: Theme.font(.subheadline, .semibold))
     private let warningLabel = makeLabel(L("Sehr großer Bereich — der kostenlose Kachelserver kann dabei hängen bleiben. Bereich verkleinern oder weniger Zoomstufen wählen."),
                                          font: Theme.font(.caption1), lines: 0)

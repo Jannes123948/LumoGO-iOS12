@@ -109,7 +109,7 @@ final class ColorDotsView: UIView {
 
 /** Eine Farbeinstellung (aufklappbar). */
 final class ColorSettingView: UIView {
-    private let header = ActionButton()
+    private let header = ActionButton(nil)
     private let iconBox = UIView()
     private let iconView = UIImageView()
     private let titleLabel = UILabel()
@@ -433,21 +433,21 @@ final class SettingsHeaderCard: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        gradient.cornerRadius = 20
+        gradient.cornerRadius = 16
         gradient.startPoint = CGPoint(x: 0, y: 0)
         gradient.endPoint = CGPoint(x: 1, y: 1)
         gradient.borderWidth = 1
         layer.addSublayer(gradient)
         nameLabel.text = "LumoGo"
-        nameLabel.font = Theme.font(.title2, .bold)
-        versionLabel.font = Theme.font(.subheadline)
+        nameLabel.font = Theme.font(.title3, .bold)
+        versionLabel.font = Theme.font(.footnote)
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         versionLabel.text = L("Version %@", version)
         let badges = HStack([profile, offline, Spacer()], spacing: 6)
-        let texts = VStack([nameLabel, versionLabel, badges], spacing: 4)
-        let row = HStack([AppIconBadgeView(size: 64), texts], spacing: 16)
+        let texts = VStack([nameLabel, versionLabel, badges], spacing: 2)
+        let row = HStack([AppIconBadgeView(size: 50), texts], spacing: 12)
         addSubview(row)
-        row.pin(to: self, insets: UIEdgeInsets(top: 16, left: 16, bottom: 16, right: 16))
+        row.pin(to: self, insets: UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12))
     }
 
     required init?(coder: NSCoder) { fatalError() }

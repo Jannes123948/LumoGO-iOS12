@@ -490,7 +490,7 @@ final class SettingsViewController: SettingsPage {
                 field.autocorrectionType = .no
                 field.font = UIFont.monospacedDigitSystemFont(ofSize: UIFont.preferredFont(forTextStyle: .footnote).pointSize, weight: .regular)
                 field.addAction(for: .editingChanged) { s.tankerkoenigKey = field.text ?? "" }
-                let clear = ActionButton()
+                let clear = ActionButton(nil)
                 clear.setImage(Icon.image("xmark.circle.fill", size: 17), for: .normal)
                 clear.onTap = { s.tankerkoenigKey = ""; field.text = "" }
                 clear.setContentHuggingPriority(.required, for: .horizontal)

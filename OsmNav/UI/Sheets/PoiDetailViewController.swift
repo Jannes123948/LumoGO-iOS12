@@ -116,7 +116,7 @@ final class PoiDetailViewController: UIViewController, SheetSizing {
     }
 
     private func iconButton(_ symbol: String, _ action: @escaping () -> Void) -> UIView {
-        let button = ActionButton()
+        let button = ActionButton(nil)
         button.onTap = action
         button.setImage(Icon.image(symbol, size: 17, weight: .medium), for: .normal)
         button.backgroundColor = Theme.fill
@@ -136,7 +136,7 @@ final class PoiDetailViewController: UIViewController, SheetSizing {
 
     private func addOpeningHours(_ details: PoiDetails) {
         if let hours = details.openingHours {
-            let toggle = ActionButton()
+            let toggle = ActionButton(nil)
             let label = infoLabel(L("Öffnungszeiten"), icon: "clock")
             label.isUserInteractionEnabled = false
             let chevron = makeIcon(showWeek ? "chevron.down" : "chevron.right", size: 13, weight: .semibold, color: Theme.tint)

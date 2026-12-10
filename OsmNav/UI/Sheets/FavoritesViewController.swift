@@ -85,7 +85,7 @@ final class SymbolGridView: UIView {
             let views: [UIView] = names.map { name in
                 let badge = FavoriteBadgeView(symbol: name, colorHex: 0x9E9E9E, size: 38)
                 badge.isUserInteractionEnabled = false
-                let button = ActionButton()
+                let button = ActionButton(nil)
                 button.accessibilityLabel = name
                 button.addSubview(badge)
                 badge.translatesAutoresizingMaskIntoConstraints = false
@@ -135,7 +135,7 @@ final class ColorDotRowView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         let views: [UIView] = FavoriteStyle.colors.map { hex in
-            let button = ActionButton()
+            let button = ActionButton(nil)
             button.backgroundColor = UIColor(hex: UInt32(hex))
             button.size(width: 28, height: 28)
             button.layer.cornerRadius = 14

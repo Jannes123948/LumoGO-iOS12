@@ -68,11 +68,13 @@ extension UIViewController {
                 sheet.detents = detents.map { $0 == .medium ? .medium() : .large() }
                 sheet.prefersGrabberVisible = detents.count > 1
             }
-        } else if detents.first == .medium {
-            nav.modalPresentationStyle = .custom
-            nav.transitioningDelegate = HalfSheetTransition.shared
-        } else {
+        } else if #available(iOS 13.0, *), detents.first != .medium {
+            // iOS 13/14: `pageSheet` ist schon die Karte mit Abstand oben.
             nav.modalPresentationStyle = .pageSheet
+        } else {
+            // iOS 12 (pageSheet wäre dort Vollbild) und halbe Blätter bis iOS 14: eigenes Blatt.
+            nav.modalPresentationStyle = .custom
+            nav.transitioningDelegate = detents.first == .medium ? HalfSheetTransition.medium : HalfSheetTransition.large
         }
         topmost.present(nav, animated: true)
         return nav
@@ -148,29 +150,71 @@ func makeMenu(_ title: String?, message: String? = nil, _ actions: [UIAlertActio
     return sheet
 }
 
-// MARK: - Halbes Blatt für iOS 12–14
+// MARK: - Blatt für iOS 12–14
 
-/** Blatt auf halber Höhe mit Griff; nach oben ziehen = volle Höhe, nach unten = schließen. */
+/**
+ * Blatt wie ab iOS 13: halbe Höhe ([startsExpanded] = false) oder als Karte mit Abstand oben, der
+ * Bildschirm dahinter wird leicht verkleinert. Am Griff/an der Leiste nach oben ziehen = volle Höhe,
+ * nach unten = schließen.
+ */
 final class HalfSheetTransition: NSObject, UIViewControllerTransitioningDelegate {
-    static let shared = HalfSheetTransition()
+    static let medium = HalfSheetTransition(expanded: false)
+    static let large = HalfSheetTransition(expanded: true)
+    private let expanded: Bool
+
+    private init(expanded: Bool) {
+        self.expanded = expanded
+    }
 
     func presentationController(forPresented presented: UIViewController, presenting: UIViewController?, source: UIViewController) -> UIPresentationController? {
-        HalfSheetPresentationController(presentedViewController: presented, presenting: presenting)
+        HalfSheetPresentationController(presentedViewController: presented, presenting: presenting, expanded: expanded)
     }
 }
 
-final class HalfSheetPresentationController: UIPresentationController {
+final class HalfSheetPresentationController: UIPresentationController, UIGestureRecognizerDelegate {
     private let dimming = UIView()
     private let grabber = UIView()
-    private var expanded = false
+    private var expanded: Bool
+    private let startedExpanded: Bool
     private var dragOffset: CGFloat = 0
+    /** Nur über dieser Höhe (Griff + Navigationsleiste) zieht man das Blatt. */
+    private static let dragArea: CGFloat = 60
+
+    init(presentedViewController: UIViewController, presenting: UIViewController?, expanded: Bool) {
+        self.expanded = expanded
+        startedExpanded = expanded
+        super.init(presentedViewController: presentedViewController, presenting: presenting)
+    }
+
+    /** Oberkante des voll aufgezogenen Blatts: Statusleiste + Abstand, wie die Karten-Blätter ab iOS 13. */
+    private func expandedTop(_ container: UIView) -> CGFloat {
+        max(container.safeAreaInsets.top, 20) + 12
+    }
 
     override var frameOfPresentedViewInContainerView: CGRect {
         guard let container = containerView else { return .zero }
         let bounds = container.bounds
-        let top = expanded ? container.safeAreaInsets.top + 10 : bounds.height * 0.5
-        let y = max(top + dragOffset, container.safeAreaInsets.top + 10)
+        let minTop = expandedTop(container)
+        let top = expanded ? minTop : bounds.height * 0.5
+        let y = max(top + dragOffset, minTop)
         return CGRect(x: 0, y: y, width: bounds.width, height: bounds.height - top)
+    }
+
+    /** Hintergrund verkleinern, solange das Blatt voll aufgezogen ist (nur beim obersten Blatt). */
+    private func applyBackdrop() {
+        guard let presenting = presentingViewController.view else { return }
+        let shrink = expanded && !(presentingViewController.presentationController is HalfSheetPresentationController)
+        let scale: CGFloat = shrink ? 0.93 : 1
+        presenting.transform = CGAffineTransform(scaleX: scale, y: scale)
+        presenting.layer.cornerRadius = shrink ? 10 : 0
+        presenting.clipsToBounds = shrink
+    }
+
+    private func resetBackdrop() {
+        guard let presenting = presentingViewController.view else { return }
+        presenting.transform = .identity
+        presenting.layer.cornerRadius = 0
+        presenting.clipsToBounds = false
     }
 
     override func presentationTransitionWillBegin() {
@@ -181,11 +225,17 @@ final class HalfSheetPresentationController: UIPresentationController {
         dimming.frame = container.bounds
         dimming.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         dimming.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(dismissTapped)))
-        presentedViewController.transitionCoordinator?.animate(alongsideTransition: { _ in self.dimming.alpha = 1 })
+        presentedViewController.transitionCoordinator?.animate(alongsideTransition: { _ in
+            self.dimming.alpha = 1
+            self.applyBackdrop()
+        })
     }
 
     override func presentationTransitionDidEnd(_ completed: Bool) {
-        guard completed, let presented = presentedView else { return }
+        guard completed, let presented = presentedView else {
+            resetBackdrop()
+            return
+        }
         presented.layer.cornerRadius = 12
         presented.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
         presented.clipsToBounds = true
@@ -194,20 +244,37 @@ final class HalfSheetPresentationController: UIPresentationController {
         grabber.frame = CGRect(x: (presented.bounds.width - 36) / 2, y: 5, width: 36, height: 5)
         grabber.autoresizingMask = [.flexibleLeftMargin, .flexibleRightMargin]
         presented.addSubview(grabber)
-        presented.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(panned(_:))))
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(panned(_:)))
+        pan.delegate = self
+        presented.addGestureRecognizer(pan)
     }
 
     override func dismissalTransitionWillBegin() {
-        presentedViewController.transitionCoordinator?.animate(alongsideTransition: { _ in self.dimming.alpha = 0 })
+        presentedViewController.transitionCoordinator?.animate(alongsideTransition: { _ in
+            self.dimming.alpha = 0
+            self.resetBackdrop()
+        })
     }
 
     override func dismissalTransitionDidEnd(_ completed: Bool) {
-        if completed { dimming.removeFromSuperview() }
+        if completed {
+            dimming.removeFromSuperview()
+            resetBackdrop()
+        } else {
+            applyBackdrop()
+        }
     }
 
     override func containerViewWillLayoutSubviews() {
         super.containerViewWillLayoutSubviews()
         presentedView?.frame = frameOfPresentedViewInContainerView
+        if let presented = presentedView { presented.bringSubviewToFront(grabber) }
+    }
+
+    func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+        guard let presented = presentedView, let pan = recognizer as? UIPanGestureRecognizer else { return false }
+        let velocity = pan.velocity(in: presented)
+        return pan.location(in: presented).y < Self.dragArea && abs(velocity.y) > abs(velocity.x)
     }
 
     @objc private func dismissTapped() {
@@ -226,9 +293,10 @@ final class HalfSheetPresentationController: UIPresentationController {
             let velocity = recognizer.velocity(in: container).y
             dragOffset = 0
             if translation > 120 || velocity > 900 {
-                if expanded && translation < container.bounds.height * 0.35 {
+                if expanded && translation < container.bounds.height * 0.35 && self.canCollapse {
                     expanded = false
                 } else {
+                    presentedViewController.view.endEditing(true)
                     presentedViewController.dismiss(animated: true)
                     return
                 }
@@ -237,9 +305,13 @@ final class HalfSheetPresentationController: UIPresentationController {
             }
             UIView.animate(withDuration: 0.3, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0, options: [], animations: {
                 self.presentedView?.frame = self.frameOfPresentedViewInContainerView
+                self.applyBackdrop()
             })
         default:
             break
         }
     }
+
+    /** Große Blätter (nur `.large`) schrumpfen nicht auf halbe Höhe, sondern schließen. */
+    private var canCollapse: Bool { !startedExpanded }
 }

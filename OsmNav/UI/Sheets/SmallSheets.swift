@@ -27,7 +27,7 @@ final class MarkersViewController: FormViewController, SheetSizing {
                     label.tag = 1
                     let content = VStack([badge, label], spacing: 6, alignment: .center)
                     content.isUserInteractionEnabled = false
-                    let button = ActionButton()
+                    let button = ActionButton(nil)
                     button.addSubview(content)
                     content.pin(to: button)
                     button.onTap = {

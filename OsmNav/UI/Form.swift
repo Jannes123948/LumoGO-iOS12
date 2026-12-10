@@ -227,7 +227,10 @@ final class FormRow {
             spinner.startAnimating()
             return HStack([spinner, makeLabel(text, color: Theme.secondaryLabel, lines: 0), Spacer()], spacing: 10)
         }, update: { view in
-            ((view as? UIStackView)?.arrangedSubviews.first as? UIActivityIndicatorView)?.color = Theme.secondaryLabel
+            let spinner = (view as? UIStackView)?.arrangedSubviews.first as? UIActivityIndicatorView
+            spinner?.color = Theme.secondaryLabel
+            // Eine wiederverwendete Zelle hält die Animation an — sonst bleibt der Kreisel stehen.
+            spinner?.startAnimating()
         })
     }
 
@@ -287,6 +290,12 @@ final class FormCell: UITableViewCell {
     private var customView: UIView?
     private var iconSymbol = ""
 
+    /** Freistehende Inhalte (Kopfkarte, Vorschau): in der randlosen iOS-12-Liste seitlich einrücken. */
+    static var bareInsets: UIEdgeInsets {
+        if #available(iOS 13.0, *) { return .zero }
+        return UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)
+    }
+
     init(row: FormRow) {
         self.row = row
         super.init(style: .default, reuseIdentifier: nil)
@@ -330,7 +339,7 @@ final class FormCell: UITableViewCell {
             let view = make()
             customView = view
             contentView.addSubview(view)
-            view.pin(to: contentView, insets: row.bare ? .zero : UIEdgeInsets(top: 11, left: 16, bottom: 11, right: 16))
+            view.pin(to: contentView, insets: row.bare ? FormCell.bareInsets : UIEdgeInsets(top: 11, left: 16, bottom: 11, right: 16))
             if row.bare {
                 backgroundColor = .clear
                 selectionStyle = .none
@@ -557,11 +566,17 @@ class FormViewController: UITableViewController {
     init(title: String? = nil, plain: Bool = false, build: ((FormViewController) -> [FormSection])? = nil) {
         builder = build
         plainStyle = plain
-        super.init(style: plain ? .plain : .grouped)
+        super.init(style: plain ? .plain : FormViewController.groupedStyle)
         self.title = title
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    /** Eingerückte Liste wie SwiftUI `Form` (ab iOS 13); iOS 12 kennt nur die randlose. */
+    static var groupedStyle: UITableView.Style {
+        if #available(iOS 13.0, *) { return .insetGrouped }
+        return .grouped
+    }
 
     /** Unterklassen überschreiben dies oder übergeben `build`. */
     func makeSections() -> [FormSection] {

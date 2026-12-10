@@ -440,7 +440,7 @@ final class MapButton: UIControl {
 class ActionButton: UIButton {
     var onTap: (() -> Void)?
 
-    // Handler in jedem Erzeugungsweg anhängen (auch `ActionButton()` und `init(type:)` laufen hier durch).
+    // Handler in jedem Erzeugungsweg anhängen (auch `ActionButton(nil)` und `init(type:)` laufen hier durch).
     override init(frame: CGRect) {
         super.init(frame: frame)
         addTarget(self, action: #selector(handleTap), for: .touchUpInside)
