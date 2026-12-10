@@ -100,9 +100,9 @@ final class SearchPanelView: PassThroughView, UITextFieldDelegate {
         if let fraction = offline.activeDownloadFraction {
             ring.set(fraction: fraction)
             ring.accessibilityLabel = "\(offline.activeDownloadLabel)-Download \(Int(fraction * 100)) Prozent"
-            if ring.isHidden { UIView.animate(withDuration: 0.25) { self.ring.isHidden = false } }
-        } else if !ring.isHidden {
-            UIView.animate(withDuration: 0.25) { self.ring.isHidden = true }
+            ring.setHidden(false, animated: true)
+        } else {
+            ring.setHidden(true, animated: true)
         }
 
         resultsCard.isHidden = !model.showSearchResults

@@ -133,6 +133,11 @@ final class MainViewController: UIViewController {
                      topSpacer, bottomRow, etaBanner, roadRow, navBottomBar, routePanel] {
             column.addArrangedSubview(view)
         }
+        // Alles, was nur zeitweise erscheint, startet unsichtbar — sonst stehen beim Start leere Balken da.
+        for view in [hud, hazardRow, deadReckoningRow, motorwayRow, offlineRow, pickingRow,
+                     etaBanner, roadRow, navBottomBar, routePanel, speedIndicator, carButton, compassButton] {
+            view.isHidden = true
+        }
 
         // Straßenname direkt unter dem Pfeil (die Kamera hält den Pfeil beim Folgen fest).
         view.addSubview(floatingRoadPill)
@@ -283,7 +288,7 @@ final class MainViewController: UIViewController {
             hazardPill.update(hazard, settings: settings)
             hazardRow.setVisible(true)
         } else {
-            hazardRow.setVisible(false, animated: !hazardRow.isHidden)
+            hazardRow.setVisible(false)
         }
         if nav, let reckoning = model.deadReckoning {
             deadReckoningPill.set(reckoning.inTunnel ? L("Tunnel – Position geschätzt") : L("Kein GPS – Position geschätzt"),
@@ -296,9 +301,9 @@ final class MainViewController: UIViewController {
         }
         if nav, !model.motorwayAhead.isEmpty {
             motorwayBar.update(model.motorwayAhead, settings: settings)
-            if motorwayRow.isHidden { UIView.animate(withDuration: 0.25) { self.motorwayRow.isHidden = false } }
-        } else if !motorwayRow.isHidden {
-            UIView.animate(withDuration: 0.25) { self.motorwayRow.isHidden = true }
+            motorwayRow.setHidden(false, animated: true)
+        } else {
+            motorwayRow.setHidden(true, animated: true)
         }
 
         searchPanel.isHidden = nav
@@ -327,10 +332,7 @@ final class MainViewController: UIViewController {
         let showCar = settings.parkingMemory && model.parkedCar != nil
         if carButton.isHidden == showCar { carButton.isHidden = !showCar }
 
-        let compass = showCompass
-        if compassButton.isHidden == compass {
-            UIView.animate(withDuration: 0.2) { self.compassButton.isHidden = !compass }
-        }
+        compassButton.setHidden(!showCompass, animated: true)
         compassButton.set(direction: model.mapDirection, northUp: model.northUpNavigation)
         wantsWeatherButton = settings.weatherButton
         wantsThreeDButton = settings.mapEngine.supports3D
@@ -339,9 +341,9 @@ final class MainViewController: UIViewController {
 
         if nav, let newEta = model.etaShiftedTo {
             etaBanner.update(newEta: newEta, settings: settings)
-            if etaBanner.isHidden { UIView.animate(withDuration: 0.25) { self.etaBanner.isHidden = false } }
-        } else if !etaBanner.isHidden {
-            UIView.animate(withDuration: 0.25) { self.etaBanner.isHidden = true }
+            etaBanner.setHidden(false, animated: true)
+        } else {
+            etaBanner.setHidden(true, animated: true)
         }
         if nav, !roadNameUnderPuck, let road = model.hud.roadName {
             roadPill.update(name: road, settings: settings)

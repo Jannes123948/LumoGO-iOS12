@@ -86,6 +86,15 @@ extension UIFont {
     }
 }
 
+/** Schlüssel für den zuletzt gewünschten Sichtbarkeitszustand (siehe `setVisible`). */
+private var visibilityKey = 0
+
+private final class VisibilityState {
+    var generation = 0
+    var target = true
+    var animating = false
+}
+
 // MARK: - Layout-Helfer
 
 extension UIView {
@@ -186,18 +195,50 @@ extension UIView {
         return nil
     }
 
-    /** Ein-/Ausblenden mit Überblendung (die SwiftUI-`transition(.opacity)`). */
+    /**
+     * Ein-/Ausblenden mit Überblendung (die SwiftUI-`transition(.opacity)`). Animiert nur, wenn die
+     * Ansicht auf dem Bildschirm ist; schnelle Wechsel hintereinander enden immer im zuletzt gewünschten Zustand.
+     */
     func setVisible(_ visible: Bool, animated: Bool = true) {
-        guard isHidden == visible else { return }
-        if animated {
-            if visible { alpha = 0; isHidden = false }
-            UIView.animate(withDuration: 0.2, animations: { self.alpha = visible ? 1 : 0 }, completion: { _ in
-                if !visible && self.alpha == 0 { self.isHidden = true }
-                self.alpha = 1
-            })
-        } else {
+        let state = objc_getAssociatedObject(self, &visibilityKey) as? VisibilityState ?? {
+            let new = VisibilityState()
+            objc_setAssociatedObject(self, &visibilityKey, new, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+            return new
+        }()
+        guard animated, window != nil else {
+            state.generation += 1
+            state.animating = false
+            layer.removeAllAnimations()
             isHidden = !visible
             alpha = 1
+            return
+        }
+        // Läuft schon eine Überblendung zum selben Ziel, nicht neu starten.
+        if state.animating && state.target == visible { return }
+        if !state.animating && isHidden == !visible { return }
+        state.generation += 1
+        state.target = visible
+        state.animating = true
+        let generation = state.generation
+        if visible && isHidden { alpha = 0; isHidden = false }
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: {
+            self.alpha = visible ? 1 : 0
+        }, completion: { _ in
+            // Nur der letzte Aufruf entscheidet.
+            guard state.generation == generation else { return }
+            state.animating = false
+            self.isHidden = !visible
+            self.alpha = 1
+        })
+    }
+
+    /** `isHidden` in einem Stapel setzen; animiert nur auf dem Bildschirm (vorher wäre das unzuverlässig). */
+    func setHidden(_ hidden: Bool, animated: Bool) {
+        guard isHidden != hidden else { return }
+        if animated, window != nil {
+            UIView.animate(withDuration: 0.25) { self.isHidden = hidden }
+        } else {
+            isHidden = hidden
         }
     }
 }
