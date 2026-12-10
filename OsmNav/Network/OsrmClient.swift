@@ -20,7 +20,7 @@ enum OsrmClient {
      * [points] enthält Start, optionale Zwischenziele und das Endziel. [alternatives] wirkt bei
      * OSRM nur bei genau zwei Punkten (Start + Ziel ohne Zwischenstopps).
      */
-    static func getRoutes(_ points: [LatLon], alternatives: Bool, profile: RoutingProfile) async throws -> [OsrmRoute] {
+    static func getRoutes(_ points: [LatLon], alternatives: Bool, profile: RoutingProfile) throws -> [OsrmRoute] {
         let coordinates = points.map { "\($0.longitude),\($0.latitude)" }.joined(separator: ";")
         var query = [
             ("overview", "full"),
@@ -31,7 +31,7 @@ enum OsrmClient {
         // OSM-Knoten der Route → Tempolimits (SpeedLimitMap); `maxspeed` kennt der Demo-Server nicht.
         if profile == .car { query.append(("annotations", "nodes")) }
         let url = HTTP.url(baseUrl(profile) + coordinates, query)
-        let data = try await HTTP.data(session, for: URLRequest(url: url))
+        let data = try HTTP.data(session, for: URLRequest(url: url))
         let response: RouteResponse
         do {
             response = try JSONDecoder().decode(RouteResponse.self, from: data)
@@ -45,14 +45,14 @@ enum OsrmClient {
     }
 
     /** OSRMs `nearest`-Dienst: nächstgelegener Punkt auf dem Straßennetz ("Snap to road"). */
-    static func getNearestRoadPoint(_ point: LatLon) async throws -> LatLon {
-        try await getNearestRoad(point).point
+    static func getNearestRoadPoint(_ point: LatLon) throws -> LatLon {
+        try getNearestRoad(point).point
     }
 
     /** Wie [getNearestRoadPoint], dazu der Straßenname (leer = unbenannt). */
-    static func getNearestRoad(_ point: LatLon) async throws -> (point: LatLon, name: String) {
+    static func getNearestRoad(_ point: LatLon) throws -> (point: LatLon, name: String) {
         let url = HTTP.url("https://router.project-osrm.org/nearest/v1/driving/\(point.longitude),\(point.latitude)", [("number", "1")])
-        let data = try await HTTP.data(session, for: URLRequest(url: url))
+        let data = try HTTP.data(session, for: URLRequest(url: url))
         guard let response = try? JSONDecoder().decode(NearestResponse.self, from: data) else { throw AppError.parse }
         guard response.code == "Ok", let waypoint = response.waypoints?.first, waypoint.location.count == 2 else {
             throw AppError.server(response.code)

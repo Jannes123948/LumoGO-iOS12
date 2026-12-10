@@ -1,0 +1,680 @@
+import UIKit
+
+/** Eingefärbte Fläche der Navigationsleisten (`glassPanel(tint:)`). */
+class HudPanel: CardView {
+    init(cornerRadius: CGFloat = 18) {
+        super.init(cornerRadius: cornerRadius, shadowRadius: 6)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func applyHud(_ settings: AppSettings) {
+        fillColor = settings.hudBackground.withAlphaComponent(CGFloat(settings.hudOpacity))
+    }
+}
+
+/** Manöverpfeil (SF-Symbol bzw. Material-Icon, gedreht/gespiegelt). */
+final class ManeuverIconView: UIImageView {
+    private var current: ManeuverIconResolver.Icon?
+    private var currentSize: CGFloat = 0
+    private var sizeConstraints: [NSLayoutConstraint] = []
+
+    func set(_ icon: ManeuverIconResolver.Icon, size: CGFloat) {
+        contentMode = .center
+        if icon != current || size != currentSize {
+            current = icon
+            image = Icon.image(icon.symbolName, size: size, weight: .bold)
+            var transform = CGAffineTransform(rotationAngle: CGFloat(icon.rotationDegrees * .pi / 180))
+            if icon.mirrored { transform = transform.scaledBy(x: -1, y: 1) }
+            self.transform = transform
+        }
+        if size != currentSize {
+            currentSize = size
+            NSLayoutConstraint.deactivate(sizeConstraints)
+            translatesAutoresizingMaskIntoConstraints = false
+            sizeConstraints = [widthAnchor.constraint(equalToConstant: size * 1.25), heightAnchor.constraint(equalToConstant: size * 1.25)]
+            NSLayoutConstraint.activate(sizeConstraints)
+        }
+    }
+}
+
+/** Fahrstreifen-Pfeile; mit [highlight] als Kästchen je Spur (Kreuzungsansicht). */
+final class LaneStripView: UIView {
+    private let stack = UIStackView()
+    private var signature = ""
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        stack.alignment = .center
+        addSubview(stack)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            stack.centerXAnchor.constraint(equalTo: centerXAnchor),
+            stack.topAnchor.constraint(equalTo: topAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func set(lanes: [OsrmLane], size: CGFloat, highlight: UIColor?, color: UIColor) {
+        let key = lanes.map { "\($0.indications)\($0.valid)" }.joined() + "\(size)\(highlight != nil)"
+        if key != signature {
+            signature = key
+            stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+            stack.spacing = highlight == nil ? 6 : 4
+            for lane in lanes {
+                let indication = lane.indications.first.flatMap { $0 == "none" ? nil : $0 } ?? "straight"
+                let icon = ManeuverIconView()
+                icon.set(ManeuverIconResolver.resolve(type: "turn", modifier: indication), size: size)
+                icon.alpha = lane.valid ? 1 : 0.3
+                if highlight != nil {
+                    let box = UIView()
+                    box.layer.cornerRadius = 8
+                    box.tag = lane.valid ? 1 : 0
+                    box.addSubview(icon)
+                    icon.translatesAutoresizingMaskIntoConstraints = false
+                    NSLayoutConstraint.activate([
+                        icon.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 2),
+                        icon.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -2),
+                        icon.topAnchor.constraint(equalTo: box.topAnchor),
+                        icon.bottomAnchor.constraint(equalTo: box.bottomAnchor),
+                    ])
+                    stack.addArrangedSubview(box)
+                } else {
+                    stack.addArrangedSubview(icon)
+                }
+            }
+        }
+        for view in stack.arrangedSubviews {
+            if let highlight = highlight {
+                view.backgroundColor = highlight.withAlphaComponent(view.tag == 1 ? 0.22 : 0.06)
+                view.subviews.first?.tintColor = color
+            } else {
+                view.tintColor = color
+            }
+        }
+    }
+}
+
+/** Balken der Kreuzungsansicht: füllt sich bis zum Manöver. */
+final class JunctionProgressBar: UIView {
+    private let track = UIView()
+    private let fill = UIView()
+    private var progress: Double = 0
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        addSubview(track)
+        addSubview(fill)
+        track.layer.cornerRadius = 3
+        fill.layer.cornerRadius = 3
+        size(height: 6)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func set(progress: Double, color: UIColor) {
+        track.backgroundColor = color.withAlphaComponent(0.22)
+        fill.backgroundColor = color
+        guard progress != self.progress else { return }
+        self.progress = progress
+        UIView.animate(withDuration: 0.9, delay: 0, options: [.curveLinear, .beginFromCurrentState], animations: { self.layoutFill() })
+    }
+
+    private func layoutFill() {
+        fill.frame = CGRect(x: 0, y: 0, width: max(6, bounds.width * CGFloat(progress)), height: bounds.height)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        track.frame = bounds
+        layoutFill()
+    }
+}
+
+/** Navigations-HUD oben: Manöverpfeil, Distanz, Anweisung, Fahrstreifen. */
+final class NavHudPanel: HudPanel {
+    private let maneuver = ManeuverIconView()
+    private let distanceLabel = UILabel()
+    private let instructionLabel = UILabel()
+    private let lanes = LaneStripView()
+    private let junctionBar = JunctionProgressBar()
+
+    init() {
+        super.init(cornerRadius: 18)
+        instructionLabel.numberOfLines = 3
+        let texts = VStack([distanceLabel, instructionLabel], spacing: 2)
+        let top = HStack([maneuver, texts], spacing: 14)
+        let stack = VStack([top, lanes, junctionBar], spacing: 8)
+        content.addSubview(stack)
+        stack.pin(to: content, insets: UIEdgeInsets(top: 16, left: 16, bottom: 16, right: 16))
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func update(_ model: AppModel, _ settings: AppSettings) {
+        applyHud(settings)
+        let text = settings.hudText
+        let large = settings.largeHud
+        maneuver.set(model.hud.icon, size: large ? 58 : 44)
+        maneuver.tintColor = text
+        distanceLabel.text = model.hud.distanceText
+        distanceLabel.font = Theme.system(large ? 40 : 30, .bold)
+        distanceLabel.textColor = text
+        instructionLabel.text = model.hud.instruction
+        instructionLabel.font = Theme.system(large ? 22 : 17, .medium)
+        instructionLabel.textColor = text
+        if let junction = model.junction {
+            lanes.isHidden = junction.lanes.isEmpty
+            lanes.set(lanes: junction.lanes, size: large ? 40 : 34, highlight: text, color: text)
+            junctionBar.isHidden = false
+            junctionBar.set(progress: junction.progress, color: text)
+        } else {
+            junctionBar.isHidden = true
+            lanes.isHidden = model.hud.lanes.isEmpty
+            lanes.set(lanes: model.hud.lanes, size: 22, highlight: nil, color: text)
+        }
+    }
+}
+
+/** Untere Leiste während der Navigation: Ankunftszeit, Restdistanz/-zeit, Beenden. */
+final class NavBottomBar: HudPanel {
+    private let etaLabel = UILabel()
+    private let summaryLabel = UILabel()
+    private let searchButton = UIButton(type: .system)
+    private let shareButton = UIButton(type: .system)
+    private let endButton = UIButton(type: .custom)
+    private weak var model: AppModel?
+
+    init(model: AppModel) {
+        self.model = model
+        super.init(cornerRadius: 18)
+        for (button, icon, label) in [(searchButton, "magnifyingglass", L("Auf der Route suchen")), (shareButton, "square.and.arrow.up", L("Ankunftszeit teilen"))] {
+            button.setImage(Icon.image(icon, size: 17, weight: .semibold), for: .normal)
+            button.size(width: 42, height: 42)
+            button.layer.cornerRadius = 21
+            button.accessibilityLabel = label
+        }
+        searchButton.addTarget(self, action: #selector(searchTapped), for: .touchUpInside)
+        shareButton.addTarget(self, action: #selector(shareTapped), for: .touchUpInside)
+        endButton.setTitle(" " + L("Beenden"), for: .normal)
+        endButton.setImage(Icon.image("xmark", size: 15, weight: .bold), for: .normal)
+        endButton.tintColor = .white
+        endButton.setTitleColor(.white, for: .normal)
+        endButton.titleLabel?.font = Theme.font(.headline)
+        endButton.backgroundColor = Theme.red
+        endButton.contentEdgeInsets = UIEdgeInsets(top: 10, left: 14, bottom: 10, right: 14)
+        endButton.addTarget(self, action: #selector(endTapped), for: .touchUpInside)
+        endButton.setContentHuggingPriority(.required, for: .horizontal)
+        endButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        summaryLabel.numberOfLines = 2
+        let texts = VStack([etaLabel, summaryLabel], spacing: 2)
+        let row = HStack([texts, Spacer(), searchButton, shareButton, endButton], spacing: 8)
+        content.addSubview(row)
+        row.pin(to: content, insets: UIEdgeInsets(top: 16, left: 16, bottom: 16, right: 16))
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        endButton.layer.cornerRadius = endButton.bounds.height / 2
+    }
+
+    func update(_ model: AppModel, _ settings: AppSettings) {
+        applyHud(settings)
+        let text = settings.hudText
+        etaLabel.text = L("Ankunft %@", model.hud.etaText)
+        etaLabel.font = settings.largeHud ? Theme.font(.title2, .bold) : Theme.font(.title3, .bold)
+        etaLabel.textColor = text
+        summaryLabel.text = model.hud.summaryText
+        summaryLabel.font = settings.largeHud ? Theme.font(.headline) : Theme.font(.subheadline)
+        summaryLabel.textColor = text
+        for button in [searchButton, shareButton] {
+            button.tintColor = text
+            button.backgroundColor = text.withAlphaComponent(0.18)
+        }
+    }
+
+    @objc private func searchTapped() { model?.openAlongRoute() }
+    @objc private func shareTapped() { model?.shareEta() }
+    @objc private func endTapped() { model?.endNavigationByUser() }
+}
+
+/** Hinweis, wenn sich die geteilte Ankunftszeit um mehr als 5 Minuten verschoben hat. */
+final class EtaShiftBanner: HudPanel {
+    private let icon = UIImageView(image: Icon.image("clock.badge.exclamationmark", size: 15, weight: .semibold))
+    private let label = UILabel()
+    private let shareButton = UIButton(type: .system)
+    private let closeButton = UIButton(type: .system)
+    private weak var model: AppModel?
+
+    init(model: AppModel) {
+        self.model = model
+        super.init(cornerRadius: 14)
+        label.font = Theme.font(.subheadline, .semibold)
+        label.numberOfLines = 2
+        shareButton.setTitle(L("Neu teilen"), for: .normal)
+        shareButton.titleLabel?.font = Theme.font(.subheadline, .bold)
+        shareButton.addTarget(self, action: #selector(shareTapped), for: .touchUpInside)
+        closeButton.setImage(Icon.image("xmark", size: 12, weight: .bold), for: .normal)
+        closeButton.accessibilityLabel = L("Hinweis schließen")
+        closeButton.addTarget(self, action: #selector(closeTapped), for: .touchUpInside)
+        closeButton.size(width: 28, height: 28)
+        icon.setContentHuggingPriority(.required, for: .horizontal)
+        shareButton.setContentHuggingPriority(.required, for: .horizontal)
+        let row = HStack([icon, label, Spacer(minLength: 4), shareButton, closeButton], spacing: 10)
+        content.addSubview(row)
+        row.pin(to: content, insets: UIEdgeInsets(top: 10, left: 14, bottom: 10, right: 14))
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func update(newEta: String, settings: AppSettings) {
+        applyHud(settings)
+        let text = settings.hudText
+        label.text = L("Ankunft jetzt %@", newEta)
+        for view in [icon, shareButton, closeButton] as [UIView] { view.tintColor = text }
+        label.textColor = text
+        shareButton.setTitleColor(text, for: .normal)
+    }
+
+    @objc private func shareTapped() { model?.shareEta() }
+    @objc private func closeTapped() { model?.dismissEtaShift() }
+}
+
+/** Verkehrszeichen: rot umrandetes Limit bzw. „Ende aller Streckenverbote“ bei unbegrenzt. */
+final class SpeedLimitSignView: UIView {
+    private var limit: SpeedLimit?
+    private var ringHex: UInt32 = ColorKeys.defaultSpeedSign
+    let side: CGFloat
+
+    init(size: CGFloat = 60) {
+        side = size
+        super.init(frame: .zero)
+        backgroundColor = .clear
+        self.size(width: size, height: size)
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.3
+        layer.shadowRadius = 1.5
+        layer.shadowOffset = CGSize(width: 0, height: 1)
+        isAccessibilityElement = true
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func set(_ limit: SpeedLimit, ringHex: UInt32) {
+        guard limit != self.limit || ringHex != self.ringHex else { return }
+        self.limit = limit
+        self.ringHex = ringHex
+        accessibilityLabel = limit.kmhValue.map { L("Tempolimit %lld", $0) } ?? L("Kein Tempolimit")
+        setNeedsDisplay()
+    }
+
+    override func draw(_ rect: CGRect) {
+        guard let limit = limit, let cg = UIGraphicsGetCurrentContext() else { return }
+        let size = bounds.width
+        let circle = bounds.insetBy(dx: 0.5, dy: 0.5)
+        UIColor.white.setFill()
+        cg.fillEllipse(in: circle)
+        switch limit {
+        case .kmh(let value):
+            let ring = size * 0.12
+            UIColor(hex: ringHex).setStroke()
+            cg.setLineWidth(ring)
+            cg.strokeEllipse(in: bounds.insetBy(dx: ring / 2, dy: ring / 2))
+            let font = Theme.system(size * (value >= 100 ? 0.34 : 0.4), .bold, rounded: true)
+            let text = NSAttributedString(string: "\(value)", attributes: [.font: font, .foregroundColor: UIColor.black])
+            let measured = text.size()
+            text.draw(at: CGPoint(x: (size - measured.width) / 2, y: (size - measured.height) / 2))
+        case .unlimited:
+            UIColor.gray.withAlphaComponent(0.6).setStroke()
+            cg.setLineWidth(1.5)
+            cg.strokeEllipse(in: bounds.insetBy(dx: 0.75, dy: 0.75))
+            cg.saveGState()
+            cg.addEllipse(in: circle)
+            cg.clip()
+            cg.translateBy(x: size / 2, y: size / 2)
+            cg.rotate(by: -.pi / 4)
+            UIColor.black.withAlphaComponent(0.75).setFill()
+            for i in -2..<3 {
+                let y = CGFloat(i) * size * 0.08
+                cg.fill(CGRect(x: -size * 0.45, y: y - 1.1, width: size * 0.9, height: 2.2))
+            }
+            cg.restoreGState()
+        }
+    }
+}
+
+/** Tempolimit-Schild + aktuelle Geschwindigkeit. */
+final class SpeedIndicatorView: PassThroughView {
+    private let sign = SpeedLimitSignView()
+    private let speedBox = UIView()
+    private let speedBlur = BlurView(shadowRadius: 3)
+    private let speedLabel = UILabel()
+    private let unitLabel = UILabel()
+    private let stack: UIStackView
+
+    override init(frame: CGRect) {
+        stack = UIStackView()
+        super.init(frame: frame)
+        speedBox.size(width: 60, height: 54)
+        speedBox.layer.cornerRadius = 14
+        speedBox.layer.shadowColor = UIColor.black.cgColor
+        speedBox.layer.shadowOpacity = 0.22
+        speedBox.layer.shadowRadius = 1.5
+        speedBox.layer.shadowOffset = CGSize(width: 0, height: 2)
+        speedBlur.cornerRadius = 14
+        speedBox.addSubview(speedBlur)
+        speedBlur.pin(to: speedBox)
+        speedLabel.font = Theme.system(24, .bold, rounded: true, monospaced: true)
+        unitLabel.font = Theme.system(11, .semibold)
+        unitLabel.text = "km/h"
+        let texts = VStack([speedLabel, unitLabel], spacing: -2, alignment: .center)
+        speedBox.addSubview(texts)
+        texts.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([texts.centerXAnchor.constraint(equalTo: speedBox.centerXAnchor),
+                                     texts.centerYAnchor.constraint(equalTo: speedBox.centerYAnchor)])
+        stack.axis = .vertical
+        stack.spacing = 8
+        stack.alignment = .center
+        stack.addArrangedSubview(sign)
+        stack.addArrangedSubview(speedBox)
+        addSubview(stack)
+        stack.pin(to: self)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func update(_ model: AppModel, _ settings: AppSettings) {
+        if settings.showSpeedLimit, let limit = model.speedLimit {
+            sign.set(limit, ringHex: settings.speedSignHex)
+            sign.setVisible(true)
+        } else {
+            sign.setVisible(false)
+        }
+        if settings.showCurrentSpeed, let kmh = model.speedKmh {
+            speedBox.isHidden = false
+            speedLabel.text = "\(kmh)"
+            let speeding = model.isSpeeding
+            let color = speeding ? UIColor(hex: HexColor.contrastText(on: settings.speedingHex)) : Theme.label
+            speedLabel.textColor = color
+            unitLabel.textColor = color
+            speedBlur.isHidden = speeding
+            speedBox.backgroundColor = speeding ? UIColor(hex: settings.speedingHex) : .clear
+        } else {
+            speedBox.isHidden = true
+        }
+    }
+
+    var hasContent: Bool { !sign.isHidden || !speedBox.isHidden }
+}
+
+/** Name der aktuellen Straße (wie bei Google Maps). */
+final class RoadNamePill: UIView {
+    private let label = UILabel()
+    private let background = UIView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        addSubview(background)
+        background.pin(to: self)
+        label.lineBreakMode = .byTruncatingTail
+        label.textAlignment = .center
+        addSubview(label)
+        label.pin(to: self, insets: UIEdgeInsets(top: 8, left: 16, bottom: 8, right: 16))
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.22
+        layer.shadowRadius = 2
+        layer.shadowOffset = CGSize(width: 0, height: 2)
+        isUserInteractionEnabled = false
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func update(name: String, settings: AppSettings) {
+        label.text = name
+        label.font = Theme.system(settings.largeHud ? 20 : 17, .semibold)
+        label.textColor = settings.hudText
+        background.backgroundColor = settings.hudBackground.withAlphaComponent(CGFloat(settings.hudOpacity))
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        background.layer.cornerRadius = bounds.height / 2
+    }
+}
+
+/** Gefahrenstelle voraus: Warnschild-Look (gelb, rot umrandetes Symbol) mit Entfernung. */
+final class HazardPillView: UIView {
+    private let iconBox = UIView()
+    private let icon = UIImageView()
+    private let titleLabel = UILabel()
+    private let distanceLabel = UILabel()
+    private var symbol = ""
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = UIColor(red: 1, green: 0.8, blue: 0.1, alpha: 1)
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.25
+        layer.shadowRadius = 1.5
+        layer.shadowOffset = CGSize(width: 0, height: 1)
+        iconBox.backgroundColor = .white
+        iconBox.layer.cornerRadius = 15
+        iconBox.layer.borderWidth = 3
+        iconBox.layer.borderColor = UIColor(red: 0.8, green: 0.05, blue: 0.05, alpha: 1).cgColor
+        iconBox.size(width: 30, height: 30)
+        iconBox.addSubview(icon)
+        icon.contentMode = .center
+        icon.tintColor = .black
+        icon.pin(to: iconBox)
+        titleLabel.textColor = .black
+        distanceLabel.textColor = .black
+        let row = HStack([iconBox, titleLabel, distanceLabel], spacing: 8)
+        addSubview(row)
+        row.pin(to: self, insets: UIEdgeInsets(top: 5, left: 6, bottom: 5, right: 14))
+        isAccessibilityElement = true
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func update(_ hazard: HazardAhead, settings: AppSettings) {
+        let large = settings.largeHud
+        if hazard.kind.symbol != symbol {
+            symbol = hazard.kind.symbol
+            icon.image = Icon.image(symbol, size: large ? 17 : 15, weight: .bold)
+        }
+        titleLabel.text = hazard.kind.label
+        titleLabel.font = Theme.system(large ? 18 : 16, .bold)
+        distanceLabel.text = hazard.distanceText
+        distanceLabel.font = Theme.system(large ? 18 : 16, .semibold, monospaced: true)
+        accessibilityLabel = "\(hazard.kind.label) \(hazard.distanceText)"
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.cornerRadius = bounds.height / 2
+    }
+}
+
+/** Autobahn-Leiste: die nächsten Ausfahrten und Rastanlagen mit Entfernung. */
+final class MotorwayBarView: HudPanel {
+    private let stack = UIStackView()
+    static let signBlue = UIColor(red: 0.0, green: 0.31, blue: 0.62, alpha: 1)
+
+    init() {
+        super.init(cornerRadius: 16)
+        stack.axis = .vertical
+        stack.spacing = 6
+        content.addSubview(stack)
+        stack.pin(to: content, insets: UIEdgeInsets(top: 9, left: 12, bottom: 9, right: 12))
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func update(_ items: [MotorwayAheadItem], settings: AppSettings) {
+        applyHud(settings)
+        stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for item in items { stack.addArrangedSubview(row(item, settings)) }
+    }
+
+    private func row(_ item: MotorwayAheadItem, _ settings: AppSettings) -> UIView {
+        let large = settings.largeHud
+        let text = settings.hudText
+        let symbol = UIImageView(image: Icon.image(item.poi.symbol, size: large ? 15 : 13, weight: .bold))
+        symbol.tintColor = .white
+        symbol.contentMode = .center
+        symbol.backgroundColor = Self.signBlue
+        symbol.layer.cornerRadius = 5
+        symbol.clipsToBounds = true
+        symbol.size(width: 24, height: 24)
+        var views: [UIView] = [symbol]
+        if let ref = item.poi.ref {
+            let refLabel = makeLabel(ref, font: Theme.system(large ? 15 : 13, .bold, rounded: true), color: .white)
+            let box = refLabel.padded(UIEdgeInsets(top: 2, left: 5, bottom: 2, right: 5))
+            box.backgroundColor = Self.signBlue
+            box.layer.cornerRadius = 4
+            box.layer.borderColor = UIColor.white.cgColor
+            box.layer.borderWidth = 1
+            box.setContentHuggingPriority(.required, for: .horizontal)
+            views.append(box)
+        }
+        let title = makeLabel(item.poi.title, font: Theme.system(large ? 18 : 15, item.poi.isOurExit ? .bold : .semibold), color: text)
+        var texts: [UIView] = [title]
+        if item.poi.isOurExit {
+            let hint = makeLabel(L("Deine Ausfahrt").uppercased(), font: Theme.system(11, .heavy), color: text.withAlphaComponent(0.85))
+            texts.append(hint)
+        }
+        let textStack = VStack(texts, spacing: 0, alignment: .leading)
+        textStack.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let distance = makeLabel(item.distanceText, font: Theme.system(large ? 18 : 15, .bold, monospaced: true), color: text)
+        distance.setContentHuggingPriority(.required, for: .horizontal)
+        distance.setContentCompressionResistancePriority(.required, for: .horizontal)
+        views += [textStack, Spacer(minLength: 6), distance]
+        let line = HStack(views, spacing: 8)
+        if item.poi.isOurExit {
+            let wrapper = line.padded(UIEdgeInsets(top: 3, left: 6, bottom: 3, right: 6))
+            wrapper.backgroundColor = text.withAlphaComponent(0.16)
+            wrapper.layer.cornerRadius = 8
+            return wrapper
+        }
+        return line
+    }
+}
+
+/** Wetter-Symbol auf blauem Kästchen. */
+final class WeatherBadgeView: UIView {
+    private let icon = UIImageView()
+    private let gradient = CAGradientLayer()
+
+    init(size: CGFloat = 40) {
+        super.init(frame: .zero)
+        gradient.colors = [UIColor(red: 0.36, green: 0.55, blue: 0.80, alpha: 1).cgColor, UIColor(red: 0.22, green: 0.38, blue: 0.62, alpha: 1).cgColor]
+        gradient.cornerRadius = size * 0.24
+        layer.addSublayer(gradient)
+        icon.contentMode = .center
+        icon.tintColor = .white
+        addSubview(icon)
+        icon.pin(to: self)
+        self.size(width: size, height: size)
+        tag = Int(size)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func set(code: Int) {
+        let size = CGFloat(tag) * 0.5
+        let name = WeatherCode.symbol(code)
+        if #available(iOS 15.0, *) {
+            let config = UIImage.SymbolConfiguration(pointSize: size).applying(UIImage.SymbolConfiguration.preferringMulticolor())
+            if let image = UIImage(systemName: name, withConfiguration: config) {
+                icon.image = image
+                return
+            }
+        }
+        icon.image = Icon.image(name, size: size)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        gradient.frame = bounds
+    }
+}
+
+/**
+ * Spritpreis wie an der Preistafel: dunkles Schild, Sorte klein darüber, „1,73“ in gelben
+ * Leuchtziffern und die dritte Nachkommastelle hochgestellt. Ohne „Preistafel“: grüner Text.
+ */
+final class FuelPriceView: UIView {
+    private static let ledYellow = UIColor(red: 1.0, green: 0.78, blue: 0.0, alpha: 1)
+
+    init(type: FuelType, price: Double?) {
+        super.init(frame: .zero)
+        let plainText: String = price.map { "\(type.label) " + FormatUtils.decimal($0, digits: 3) + " €" } ?? L("%@ geschlossen", type.label)
+        isAccessibilityElement = true
+        accessibilityLabel = plainText
+        setContentHuggingPriority(.required, for: .horizontal)
+        setContentCompressionResistancePriority(.required, for: .horizontal)
+        let asSign = UserDefaults.standard.object(forKey: "fuel_price_sign") as? Bool ?? true
+        guard asSign else {
+            let label = makeLabel(plainText, font: Theme.font(.caption1, .semibold), color: price != nil ? Theme.green : Theme.secondaryLabel)
+            addSubview(label)
+            label.pin(to: self)
+            return
+        }
+        let gradient = CAGradientLayer()
+        gradient.colors = [UIColor(white: 0.16, alpha: 1).cgColor, UIColor(white: 0.06, alpha: 1).cgColor]
+        gradient.cornerRadius = 6
+        gradient.borderColor = UIColor(white: 0.45, alpha: 1).cgColor
+        gradient.borderWidth = 1
+        layer.addSublayer(gradient)
+        self.gradient = gradient
+        let typeLabel = makeLabel(type.label.uppercased(), font: Theme.system(8, .heavy), color: UIColor.white.withAlphaComponent(0.85))
+        typeLabel.adjustsFontSizeToFitWidth = true
+        typeLabel.minimumScaleFactor = 0.7
+        var rows: [UIView] = [typeLabel]
+        if let price = price {
+            let text = FormatUtils.decimal(price, digits: 3)
+            let main = makeLabel(String(text.dropLast()), font: Theme.system(20, .bold, rounded: true, monospaced: true), color: Self.ledYellow)
+            let tenth = makeLabel(String(text.suffix(1)), font: Theme.system(11, .bold, rounded: true, monospaced: true), color: Self.ledYellow)
+            for label in [main, tenth] {
+                label.layer.shadowColor = Self.ledYellow.cgColor
+                label.layer.shadowOpacity = 0.55
+                label.layer.shadowRadius = 1.5
+                label.layer.shadowOffset = .zero
+            }
+            let tenthBox = UIView()
+            tenthBox.addSubview(tenth)
+            tenth.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                tenth.topAnchor.constraint(equalTo: tenthBox.topAnchor, constant: 4),
+                tenth.leadingAnchor.constraint(equalTo: tenthBox.leadingAnchor),
+                tenth.trailingAnchor.constraint(equalTo: tenthBox.trailingAnchor),
+                tenth.bottomAnchor.constraint(lessThanOrEqualTo: tenthBox.bottomAnchor),
+            ])
+            rows.append(HStack([main, tenthBox], spacing: 1, alignment: .fill))
+        } else {
+            let closed = makeLabel(L("geschlossen"), font: Theme.system(10, .semibold), color: UIColor.white.withAlphaComponent(0.5))
+            closed.size(height: 24)
+            rows.append(closed)
+        }
+        let stack = VStack(rows, spacing: 1, alignment: .center)
+        addSubview(stack)
+        stack.pin(to: self, insets: UIEdgeInsets(top: 4, left: 7, bottom: 4, right: 7))
+        translatesAutoresizingMaskIntoConstraints = false
+        widthAnchor.constraint(greaterThanOrEqualToConstant: 78).isActive = true
+    }
+
+    private var gradient: CAGradientLayer?
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        gradient?.frame = bounds
+    }
+}

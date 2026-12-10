@@ -1,18 +1,29 @@
 # LumoGo (iOS) – Arbeitsnotizen für Claude
 
-SwiftUI-Navi-App (Anzeigename **LumoGo**, intern `OsmNav`/`com.jannehorst.osmnav`, iOS 16+). Karte: MapLibre,
+**iOS-12-Ausgabe** der Navi-App (Anzeigename **LumoGo**, intern `OsmNav`/`com.jannehorst.osmnav`, **UIKit, iOS 12+**).
+Abgeleitet vom SwiftUI-Stand für iOS 16 (Commit 71deabc). Karte: MapLibre 6.31.0,
 Routing: OSRM, Suche: Nominatim/Overpass. Details: `README.md`. Sprache der Oberfläche/Doku: **Deutsch**
 (Quellsprache), Englisch über String-Kataloge. Der Nutzer schreibt Deutsch → auf Deutsch antworten.
 
 > **Hinweis:** Es gibt eine iOS-15-Kopie in `/Users/janneshorst/Downloads/LumoGo-iOS15` (abgeleitet von diesem Stand,
 > Siri/Live-Aktivität/Sperrbildschirm-Widgets nur ab iOS 16). Änderungen hier nicht automatisch dort.
 
+## iOS-12-Umbau (wichtig)
+- **Kein SwiftUI, kein async/await, keine Widgets/Live-Aktivität/App Intents.** Ersatz:
+  `L("…")`/`Fmt.*` (`Shared/Compat.swift`), `Job`/`Future`/`awaitCallback` (`Shared/Job.swift`),
+  `@Live` + `Changes.observe` statt `@Published` (`UI/Live.swift`), Siri über NSUserActivity + „Zu Siri hinzufügen“.
+- Oberfläche in `OsmNav/UI/`: `Theme` (hell/dunkel selbst), `Icon.image` (SF Symbols ab iOS 13, sonst Material-Font
+  über `IconMap`), `FormViewController` (Ersatz für `Form`), `presentSheet` (Halb-Blatt), `Settings/`, `Sheets/`, `Main/`.
+- Neue Symbole: SF-Symbol-Name benutzen und in `UI/IconMap.swift` einen Material-Codepoint eintragen.
+- Kein Xcode auf dem Windows-Rechner: kompiliert wird nur in GitHub Actions (`build-ipa.yml`, Xcode 16, Log als Artefakt).
+- Übersetzungen: `python3 Tools/l10n_keys.py .` findet `L()`-Schlüssel, die im Katalog fehlen.
+
 ## Rahmenbedingungen (wichtig)
 - **Kostenloses Apple-Developer-Konto** → *keine* iCloud-Entitlements (Signing bricht). `CloudSync.swift` ist
   vorhanden, aber **ausgeschaltet** (kein Schalter in den Einstellungen, kein Entitlement). Nicht wieder einbauen,
   außer der Nutzer hat ein bezahltes Konto. Ersatz: Datensicherung als Datei (`BackupManager`).
 - Kein CarPlay, kein PiP (siehe README).
-- **Kein Git-Repo.** Sicherungen vor großen Umbauten manuell in den Scratchpad kopieren.
+- Git-Repo `Jannes123948/LumoGO-iOS12` (privat). Committen/pushen nur nach Zustimmung des Nutzers.
 - Der Nutzer wählt Features aus Vorschlagslisten („nr 1 nr 3 …“) – nicht ungefragt Neues einbauen.
 
 ## Bauen / Prüfen

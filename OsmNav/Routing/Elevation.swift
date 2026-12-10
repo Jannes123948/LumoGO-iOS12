@@ -16,13 +16,13 @@ struct ElevationProfile {
 enum ElevationClient {
     private static let session = HTTP.session(requestTimeout: 20)
 
-    static func fetchElevations(_ points: [LatLon]) async throws -> [Double] {
+    static func fetchElevations(_ points: [LatLon]) throws -> [Double] {
         var request = URLRequest(url: URL(string: "https://api.open-elevation.com/api/v1/lookup")!)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let body = ["locations": points.map { ["latitude": $0.latitude, "longitude": $0.longitude] }]
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let data = try await HTTP.data(session, for: request)
+        let data = try HTTP.data(session, for: request)
         struct Response: Decodable {
             struct Item: Decodable { let elevation: Double }
             let results: [Item]

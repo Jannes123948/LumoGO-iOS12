@@ -14,30 +14,30 @@ struct RouteFetchResult {
  */
 enum RouteFetcher {
     static func getRoutes(_ points: [LatLon], alternatives: Bool, profile: RoutingProfile,
-                          avoid: RouteAvoidOptions = .none) async throws -> RouteFetchResult {
+                          avoid: RouteAvoidOptions = .none) throws -> RouteFetchResult {
         var avoidNote: String?
         if avoid.isActive, profile == .car {
             do {
-                return try await getAvoidingRoute(points, avoid: avoid)
+                return try getAvoidingRoute(points, avoid: avoid)
             } catch {
-                if Task.isCancelled { throw error }
+                if Job.isCancelled { throw error }
                 // Valhalla nicht erreichbar o.ä.: normale Route statt gar keiner — mit Hinweis.
-                avoidNote = String(localized: "Meiden gerade nicht möglich – normale Route berechnet.")
+                avoidNote = L("Meiden gerade nicht möglich – normale Route berechnet.")
             }
         }
         do {
-            let routes = try await OsrmClient.getRoutes(points, alternatives: alternatives, profile: profile)
+            let routes = try OsrmClient.getRoutes(points, alternatives: alternatives, profile: profile)
             guard !routes.isEmpty else { throw AppError.noResults }
             return RouteFetchResult(routes: routes, usedOfflineRouting: false, avoidNote: avoidNote)
         } catch {
-            if Task.isCancelled { throw error }
+            if Job.isCancelled { throw error }
             // Nur ausweichen, wenn OSRM nicht erreichbar war — eine echte Antwort wie „NoRoute“
             // (Ziel unerreichbar) soll nicht still durch eine Offline-Route ersetzt werden.
-            guard isConnectivityError(error), await OfflineRouter.shared.hasAnyData else { throw error }
-            let route = try await OfflineRouter.shared.route(points, profile: profile)
+            guard isConnectivityError(error), OfflineRouter.shared.hasAnyData else { throw error }
+            let route = try OfflineRouter.shared.route(points, profile: profile)
             return RouteFetchResult(routes: [route], usedOfflineRouting: true,
                                     avoidNote: avoid.isActive && profile == .car
-                                        ? String(localized: "Offline wird „Meiden“ nicht berücksichtigt.") : nil)
+                                        ? L("Offline wird „Meiden“ nicht berücksichtigt.") : nil)
         }
     }
 
@@ -46,8 +46,8 @@ enum RouteFetcher {
      * (höchstens ≈ 45 je Route, mind. 3 km Abstand), durch die OSRM die Route mit allen Hinweisen
      * rechnet. Die Zwischenpunkte verschwinden danach wieder (keine „Ziel erreicht“-Ansage dort).
      */
-    private static func getAvoidingRoute(_ points: [LatLon], avoid: RouteAvoidOptions) async throws -> RouteFetchResult {
-        let plan = try await ValhallaClient.plan(points, avoid: avoid)
+    private static func getAvoidingRoute(_ points: [LatLon], avoid: RouteAvoidOptions) throws -> RouteFetchResult {
+        let plan = try ValhallaClient.plan(points, avoid: avoid)
         let total = plan.legs.reduce(0.0) { sum, leg in
             sum + zip(leg, leg.dropFirst()).reduce(0.0) { $0 + GeoUtils.distanceMeters($1.0, $1.1) }
         }
@@ -60,11 +60,11 @@ enum RouteFetcher {
             expanded.append(points[index + 1])
             groups.append(via.count + 1)
         }
-        let routes = try await OsrmClient.getRoutes(expanded, alternatives: false, profile: .car)
+        let routes = try OsrmClient.getRoutes(expanded, alternatives: false, profile: .car)
         guard let first = routes.first else { throw AppError.noResults }
         var notes: [String] = []
-        if avoid.tolls, plan.hasToll { notes.append(String(localized: "Maut ist auf dieser Strecke nicht vermeidbar.")) }
-        if avoid.ferries, plan.hasFerry { notes.append(String(localized: "Fähre ist auf dieser Strecke nicht vermeidbar.")) }
+        if avoid.tolls, plan.hasToll { notes.append(L("Maut ist auf dieser Strecke nicht vermeidbar.")) }
+        if avoid.ferries, plan.hasFerry { notes.append(L("Fähre ist auf dieser Strecke nicht vermeidbar.")) }
         return RouteFetchResult(routes: [first.mergingLegs(groups: groups)], usedOfflineRouting: false,
                                 avoidNote: notes.isEmpty ? nil : notes.joined(separator: " "))
     }

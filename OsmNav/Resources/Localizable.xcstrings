@@ -161,6 +161,22 @@
         }
       }
     },
+    "%@ markieren": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ markieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark %@"
+          }
+        }
+      }
+    },
     "%@ markiert.": {
       "localizations": {
         "de": {
@@ -881,6 +897,22 @@
         }
       }
     },
+    "Aktion antippen und einen eigenen Satz einsprechen — danach reicht „Hey Siri“ und der Satz, auch auf dem Sperrbildschirm. „Nach Hause“ braucht ein gespeichertes Zuhause in den Favoriten.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktion antippen und einen eigenen Satz einsprechen — danach reicht „Hey Siri“ und der Satz, auch auf dem Sperrbildschirm. „Nach Hause“ braucht ein gespeichertes Zuhause in den Favoriten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap an action and record your own phrase — after that, “Hey Siri” plus the phrase is enough, even on the lock screen. “Take me home” needs a saved home in your favorites."
+          }
+        }
+      }
+    },
     "Aktuelle Position": {
       "localizations": {
         "de": {
@@ -941,6 +973,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reset all settings"
+          }
+        }
+      }
+    },
+    "Alle Fahrten löschen?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Fahrten löschen?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete all trips?"
           }
         }
       }
@@ -1181,6 +1229,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Arrival now %@"
+          }
+        }
+      }
+    },
+    "Ankunft teilen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ankunft teilen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share arrival"
+          }
+        }
+      }
+    },
+    "Ankunft teilen: Knopf in der unteren Navi-Leiste; verschiebt sich die Ankunft danach um mehr als 5 Minuten, erscheint „Neu teilen“.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ankunft teilen: Knopf in der unteren Navi-Leiste; verschiebt sich die Ankunft danach um mehr als 5 Minuten, erscheint „Neu teilen“."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share arrival: button in the bottom navigation bar; if the arrival time then shifts by more than 5 minutes, “Share again” appears."
           }
         }
       }
@@ -1565,6 +1645,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search along the route"
+          }
+        }
+      }
+    },
+    "Auf der Route suchen mit LumoGo": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf der Route suchen mit LumoGo"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search along the route with LumoGo"
           }
         }
       }
@@ -2045,6 +2141,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Edit"
+          }
+        }
+      }
+    },
+    "Beende die Navigation mit LumoGo": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beende die Navigation mit LumoGo"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop navigation with LumoGo"
           }
         }
       }
@@ -3697,6 +3809,22 @@
         }
       }
     },
+    "Favoriten": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favoriten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorites"
+          }
+        }
+      }
+    },
     "Favoriten & Routen": {
       "localizations": {
         "de": {
@@ -5154,6 +5282,22 @@
         }
       }
     },
+    "In der Nähe": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In der Nähe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nearby"
+          }
+        }
+      }
+    },
     "In der Nähe suchen": {
       "localizations": {
         "de": {
@@ -6178,6 +6322,22 @@
         }
       }
     },
+    "LumoGo Ansagen umschalten": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LumoGo Ansagen umschalten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toggle LumoGo voice guidance"
+          }
+        }
+      }
+    },
     "LumoGo ist gerade nicht bereit.": {
       "localizations": {
         "de": {
@@ -6270,6 +6430,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mark ${kind} here"
+          }
+        }
+      }
+    },
+    "Markiere mit LumoGo %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markiere mit LumoGo %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark %@ with LumoGo"
+          }
+        }
+      }
+    },
+    "Markiere mit LumoGo Blitzer": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markiere mit LumoGo Blitzer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark speed camera with LumoGo"
           }
         }
       }
@@ -6574,6 +6766,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mint"
+          }
+        }
+      }
+    },
+    "Mit LumoGo nach Hause": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit LumoGo nach Hause"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take me home with LumoGo"
+          }
+        }
+      }
+    },
+    "Mit LumoGo zu %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit LumoGo zu %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go to %@ with LumoGo"
+          }
+        }
+      }
+    },
+    "Mit LumoGo zu Favorit": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit LumoGo zu Favorit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go to favorite with LumoGo"
+          }
+        }
+      }
+    },
+    "Mit LumoGo zum Auto": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit LumoGo zum Auto"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Walk to my car with LumoGo"
           }
         }
       }
@@ -9268,6 +9524,38 @@
         }
       }
     },
+    "Siri": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siri"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siri"
+          }
+        }
+      }
+    },
+    "Siri & Teilen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siri & Teilen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siri & Sharing"
+          }
+        }
+      }
+    },
     "Siri & Widget": {
       "localizations": {
         "de": {
@@ -10196,6 +10484,22 @@
         }
       }
     },
+    "Suche mit LumoGo": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suche mit LumoGo"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search with LumoGo"
+          }
+        }
+      }
+    },
     "Suchen": {
       "localizations": {
         "de": {
@@ -10432,6 +10736,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fuel stations nearby"
+          }
+        }
+      }
+    },
+    "Tankstellen in der Nähe mit LumoGo": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tankstellen in der Nähe mit LumoGo"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gas stations nearby with LumoGo"
           }
         }
       }
@@ -11092,6 +11412,22 @@
         }
       }
     },
+    "Wann komme ich mit LumoGo an": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wann komme ich mit LumoGo an"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When will I arrive with LumoGo"
+          }
+        }
+      }
+    },
     "Warnung": {
       "localizations": {
         "de": {
@@ -11236,6 +11572,22 @@
         }
       }
     },
+    "Wie geht es weiter mit LumoGo": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie geht es weiter mit LumoGo"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What's next with LumoGo"
+          }
+        }
+      }
+    },
     "Wie geht es weiter?": {
       "localizations": {
         "de": {
@@ -11312,6 +11664,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Loading …"
+          }
+        }
+      }
+    },
+    "Wo ist mein Auto mit LumoGo": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wo ist mein Auto mit LumoGo"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where is my car with LumoGo"
           }
         }
       }
@@ -11600,6 +11968,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zoom levels"
+          }
+        }
+      }
+    },
+    "Zu %@ navigieren": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu %@ navigieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navigate to %@"
           }
         }
       }
@@ -11957,6 +12341,22 @@
         }
       }
     },
+    "lädt …": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "lädt …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "loading …"
+          }
+        }
+      }
+    },
     "morgen um %@": {
       "localizations": {
         "de": {
@@ -11969,6 +12369,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "tomorrow at %@"
+          }
+        }
+      }
+    },
+    "pausiert": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pausiert"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "paused"
           }
         }
       }

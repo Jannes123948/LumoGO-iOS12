@@ -39,12 +39,19 @@ enum FormatUtils {
 
     static func formatDuration(_ seconds: Double) -> String {
         let minutes = Int((seconds / 60).rounded())
-        return minutes >= 60 ? String(localized: "\(minutes / 60) Std. \(minutes % 60) Min.") : String(localized: "\(minutes) Min.")
+        return minutes >= 60 ? L("%lld Std. %lld Min.", Int(minutes / 60), Int(minutes % 60)) : L("%lld Min.", Int(minutes))
     }
 
     /** Zahl mit festen Nachkommastellen im Format der App-Sprache („1,5“ bzw. „1.5“). */
     static func decimal(_ value: Double, digits: Int) -> String {
-        value.formatted(.number.precision(.fractionLength(digits)).grouping(.never).locale(AppLanguage.locale))
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.usesGroupingSeparator = false
+        formatter.minimumFractionDigits = digits
+        formatter.maximumFractionDigits = digits
+        formatter.roundingMode = .halfEven
+        formatter.locale = AppLanguage.locale
+        return formatter.string(from: NSNumber(value: value)) ?? String(format: "%.\(digits)f", value)
     }
 
     /** „8,40 €“ bzw. „8.40 €“. */

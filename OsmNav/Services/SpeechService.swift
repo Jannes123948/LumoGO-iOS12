@@ -7,10 +7,11 @@ struct VoiceOption: Identifiable, Hashable {
     let quality: AVSpeechSynthesisVoiceQuality
 
     var qualityLabel: String {
-        switch quality {
-        case .premium: return String(localized: "Premium")
-        case .enhanced: return String(localized: "Erweitert")
-        default: return String(localized: "Standard")
+        // `.premium` (rawValue 3) gibt es als Konstante erst ab iOS 16.
+        switch quality.rawValue {
+        case 3...: return L("Premium")
+        case AVSpeechSynthesisVoiceQuality.enhanced.rawValue: return L("Erweitert")
+        default: return L("Standard")
         }
     }
 }
@@ -23,15 +24,12 @@ struct VoiceOption: Identifiable, Hashable {
  * Standard) — `AVSpeechSynthesisVoice(language: "de-DE")` liefert sonst meist die blecherne
  * "kompakte" Variante, auch wenn bessere Stimmen auf dem Gerät liegen.
  *
- * `@MainActor`: `AVSpeechSynthesizerDelegate` macht die Klasse implizit `Sendable`, der
- * Synthesizer selbst ist es aber nicht — ohne feste Actor-Bindung meldet der Compiler das
- * (in Swift 6 als Fehler). Der Delegate-Callback ist `nonisolated` und nutzt nur seine Parameter.
+ * Wird nur vom Main-Thread benutzt; die Delegate-Callbacks springen per `DispatchQueue.main` zurück.
  */
-@MainActor
 final class SpeechService: NSObject, AVSpeechSynthesizerDelegate {
 
     /** Standard-Sprechtempo — etwas zügiger als iOS' Vorgabe (0,5), wirkt beim Fahren natürlicher. */
-    nonisolated static let defaultRate: Float = 0.52
+    static let defaultRate: Float = 0.52
 
     private let synthesizer = AVSpeechSynthesizer()
 
@@ -89,16 +87,16 @@ final class SpeechService: NSObject, AVSpeechSynthesizerDelegate {
         utterance.voice = Self.resolveVoice(voiceIdentifier)
         utterance.rate = rate
         utterance.volume = volume
-        utterance.prefersAssistiveTechnologySettings = false
+        if #available(iOS 14.0, *) { utterance.prefersAssistiveTechnologySettings = false }
         synthesizer.speak(utterance)
     }
 
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        Task { @MainActor in self.scheduleRelease() }
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        DispatchQueue.main.async { self.scheduleRelease() }
     }
 
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
-        Task { @MainActor in self.scheduleRelease() }
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        DispatchQueue.main.async { self.scheduleRelease() }
     }
 
     // MARK: - Musik wieder lauter
@@ -114,8 +112,7 @@ final class SpeechService: NSObject, AVSpeechSynthesizerDelegate {
      */
     private func scheduleRelease(attempt: Int = 0) {
         let generation = releaseGeneration
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: attempt == 0 ? 300_000_000 : 700_000_000)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (attempt == 0 ? 0.3 : 0.7)) {
             guard generation == self.releaseGeneration, !self.synthesizer.isSpeaking else { return }
             do {
                 try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)

@@ -1,0 +1,506 @@
+import UIKit
+import MapLibre
+
+/** Hauptbildschirm: Karte + Suchleiste/Ziele oben, Routen-Panel unten, Knöpfe an den Seiten. */
+final class MainViewController: UIViewController {
+    let model: AppModel
+    private var settings: AppSettings { model.settings }
+
+    private var mapView: MLNMapView?
+    private let column = PassThroughStackView()
+
+    // Oben
+    private let hud = NavHudPanel()
+    private let hazardPill = HazardPillView()
+    private lazy var hazardRow = hazardPill.centeredRow()
+    private let deadReckoningPill = PillView(blur: false)
+    private lazy var deadReckoningRow = deadReckoningPill.centeredRow()
+    private let motorwayBar = MotorwayBarView()
+    private lazy var motorwayRow = motorwayBar.trailingRow(maxWidth: 340)
+    private lazy var searchPanel = SearchPanelView(model: model, onOpenDownloads: { [weak self] in self?.show(.offline) })
+    private let offlinePill = PillView(blur: true)
+    private lazy var offlineRow = offlinePill.centeredRow()
+    private let pickingPill = PillView(blur: true)
+    private lazy var pickingRow = pickingPill.centeredRow()
+
+    // Unten
+    private let speedIndicator = SpeedIndicatorView()
+    private let leftColumn = PassThroughStackView()
+    private let leftButtons = PassThroughStackView()
+    private let rightButtons = PassThroughStackView()
+    private lazy var carButton = MapButton(symbol: "car.fill", accessibility: L("Mein Auto")) { [weak self] in self?.show(.parking) }
+    private let compassButton = CompassButton()
+    private lazy var weatherButton = MapButton(symbol: "cloud.sun.fill", accessibility: L("Wetter")) { [weak self] in self?.show(.weather) }
+    private lazy var threeDButton = MapButton(text: "3D") { [weak self] in self?.model.toggle3D() }
+    private lazy var locateButton = MapButton(symbol: "location.fill") { [weak self] in self?.model.recenter() }
+    private lazy var etaBanner = EtaShiftBanner(model: model)
+    private let roadPill = RoadNamePill()
+    private lazy var roadRow = roadPill.centeredRow()
+    private lazy var navBottomBar = NavBottomBar(model: model)
+    private lazy var routePanel = RoutePanelView(model: model)
+
+    // Schwebend
+    private let floatingRoadPill = RoadNamePill()
+    private var floatingRoadY: NSLayoutConstraint!
+    private var floatingRoadFraction: CGFloat = 0.5
+    private let toastLabel = UILabel()
+    private let toastBox = UIView()
+
+    // Blätter
+    private var activeSheet: ActiveSheet?
+    private weak var activeSheetController: UIViewController?
+    private weak var poiSheet: UIViewController?
+    private weak var favoriteSheet: UIViewController?
+    private weak var instructionsSheet: UIViewController?
+    private var markerDialogShown: String?
+    private var alertShown = false
+    private var lastParkingMemory: Bool?
+    private var lastFavoritesOnMap: Bool?
+    private var lastNavigationActive = false
+
+    init(model: AppModel) {
+        self.model = model
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var preferredStatusBarStyle: UIStatusBarStyle { Theme.isDark ? .lightContent : .default }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        applyTheme()
+        let map = model.map.makeMapView(engine: settings.mapEngine, dark: Theme.isDark)
+        map.frame = view.bounds
+        view.addSubview(map)
+        mapView = map
+
+        buildOverlay()
+        Changes.observe(self) { [weak self] in self?.refresh() }
+        NotificationCenter.default.addObserver(self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
+        refresh()
+        model.start()
+        model.checkSharedInbox()
+    }
+
+    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+        super.traitCollectionDidChange(previous)
+        refresh()
+    }
+
+    @objc private func becameActive() {
+        // Ort aus einer anderen App geteilt, während LumoGo im Hintergrund war; Systemdesign evtl. geändert.
+        model.checkSharedInbox()
+        refresh()
+    }
+
+    // MARK: Aufbau
+
+    private func buildOverlay() {
+        column.axis = .vertical
+        column.spacing = 8
+        view.addSubview(column)
+        column.pin(to: view.safeAreaLayoutGuide, insets: UIEdgeInsets(top: 8, left: 12, bottom: 8, right: 12))
+
+        leftButtons.axis = .vertical
+        leftButtons.spacing = 10
+        for button in [carButton,
+                       MapButton(symbol: "location.magnifyingglass", accessibility: L("In der Nähe")) { [weak self] in self?.show(.nearby) },
+                       MapButton(symbol: "star.fill", accessibility: L("Favoriten")) { [weak self] in self?.show(.favorites) },
+                       MapButton(symbol: "mappin.and.ellipse", accessibility: L("Markierungen")) { [weak self] in self?.show(.markers) },
+                       MapButton(symbol: "icloud.and.arrow.down", accessibility: L("Offline-Karten")) { [weak self] in self?.show(.offline) },
+                       MapButton(symbol: "gearshape.fill", accessibility: L("Einstellungen")) { [weak self] in self?.show(.settings) }] {
+            leftButtons.addArrangedSubview(button)
+        }
+        leftColumn.axis = .vertical
+        leftColumn.spacing = 10
+        leftColumn.alignment = .leading
+        leftColumn.addArrangedSubview(speedIndicator)
+        leftColumn.addArrangedSubview(leftButtons)
+
+        compassButton.onTap = { [weak self] in self?.model.compassTapped() }
+        rightButtons.axis = .vertical
+        rightButtons.spacing = 10
+        for button in [compassButton, weatherButton, threeDButton, locateButton] { rightButtons.addArrangedSubview(button) }
+
+        let bottomRow = HStack([leftColumn, Spacer(), rightButtons], spacing: 8, alignment: .bottom)
+
+        for view in [hud, hazardRow, deadReckoningRow, motorwayRow, searchPanel, offlineRow, pickingRow,
+                     Spacer(), bottomRow, etaBanner, roadRow, navBottomBar, routePanel] {
+            column.addArrangedSubview(view)
+        }
+
+        // Straßenname direkt unter dem Pfeil (die Kamera hält den Pfeil beim Folgen fest).
+        view.addSubview(floatingRoadPill)
+        floatingRoadPill.translatesAutoresizingMaskIntoConstraints = false
+        floatingRoadY = floatingRoadPill.centerYAnchor.constraint(equalTo: view.topAnchor)
+        NSLayoutConstraint.activate([
+            floatingRoadPill.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            floatingRoadPill.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -120),
+            floatingRoadY,
+        ])
+        floatingRoadPill.isHidden = true
+
+        toastBox.backgroundColor = UIColor.black.withAlphaComponent(0.8)
+        toastBox.isUserInteractionEnabled = false
+        toastLabel.font = Theme.font(.subheadline)
+        toastLabel.textColor = .white
+        toastLabel.numberOfLines = 0
+        toastLabel.textAlignment = .center
+        toastBox.addSubview(toastLabel)
+        toastLabel.pin(to: toastBox, insets: UIEdgeInsets(top: 10, left: 16, bottom: 10, right: 16))
+        view.addSubview(toastBox)
+        toastBox.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            toastBox.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            toastBox.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -40),
+            toastBox.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -140),
+        ])
+        toastBox.isHidden = true
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        floatingRoadY.constant = view.bounds.height * floatingRoadFraction + MapController.puckLabelOffset + 18
+        toastBox.layer.cornerRadius = toastBox.bounds.height / 2
+    }
+
+    // MARK: Design
+
+    private func applyTheme() {
+        var systemDark = false
+        if #available(iOS 13.0, *) { systemDark = UIScreen.main.traitCollection.userInterfaceStyle == .dark }
+        let dark = settings.mapTheme.forcedDark ?? systemDark
+        Theme.update(dark: dark,
+                     tint: UIColor(hex: settings.textTintHex(dark: dark)),
+                     accent: settings.accent,
+                     buttonText: settings.buttonText)
+        if let window = view.window {
+            window.tintColor = Theme.tint
+            if #available(iOS 13.0, *) { window.overrideUserInterfaceStyle = dark ? .dark : .light }
+        }
+        setNeedsStatusBarAppearanceUpdate()
+    }
+
+    // MARK: Aktualisieren
+
+    /** Pfeil steht fest unten im Bild → Namensleiste direkt darunter; sonst über der Ankunftsleiste. */
+    private var roadNameUnderPuck: Bool { settings.navPuckLow && model.followEnabled }
+
+    /** Namensleiste ohne Navigation: nur solange die Karte dem Pfeil folgt (Pfeil in der Bildmitte). */
+    private var freeRoadName: String? {
+        guard !model.navigationActive, settings.roadNameFreeMode, model.followEnabled, model.waypoints.isEmpty,
+              !model.showSearchResults else { return nil }
+        return model.freeRoadName
+    }
+
+    /** Kompass nur in der drehbaren Karte: frei bei gedrehter Karte, in der Navigation immer. */
+    private var showCompass: Bool {
+        settings.showCompassButton && model.mapRotatable &&
+            (model.navigationActive || abs(model.mapDirection) >= 1 && abs(model.mapDirection - 360) >= 1)
+    }
+
+    func refresh() {
+        guard isViewLoaded else { return }
+        applyTheme()
+        model.map.setStyle(engine: settings.mapEngine, dark: Theme.isDark)
+        model.map.apply(MapAppearance(
+            emphasizeStreetNames: settings.emphasizeStreetNames,
+            widerMotorways: settings.widerMotorways,
+            buildings3D: settings.buildings3D,
+            routeColor: settings.routeHex,
+            puckColor: settings.puckHex,
+            osmRotatable: settings.osmRotatable
+        ))
+
+        let nav = model.navigationActive
+        let animate = nav != lastNavigationActive
+        lastNavigationActive = nav
+        let changes = { self.updateOverlay(nav: nav) }
+        if animate {
+            UIView.transition(with: column, duration: 0.2, options: [.transitionCrossDissolve, .allowUserInteraction], animations: changes)
+        } else {
+            changes()
+        }
+        updateFloating(nav: nav)
+        updateToast()
+        handleSettingChanges()
+        handleSheets()
+    }
+
+    private func updateOverlay(nav: Bool) {
+        hud.isHidden = !nav
+        if nav { hud.update(model, settings) }
+
+        if nav, let hazard = model.hazardAhead {
+            hazardPill.update(hazard, settings: settings)
+            hazardRow.setVisible(true)
+        } else {
+            hazardRow.setVisible(false, animated: !hazardRow.isHidden)
+        }
+        if nav, let reckoning = model.deadReckoning {
+            deadReckoningPill.set(reckoning.inTunnel ? L("Tunnel – Position geschätzt") : L("Kein GPS – Position geschätzt"),
+                                  icon: reckoning.inTunnel ? "road.lanes" : "location.slash.fill",
+                                  font: Theme.font(.footnote, .semibold), color: settings.hudText,
+                                  fill: settings.hudBackground.withAlphaComponent(CGFloat(settings.hudOpacity)))
+            deadReckoningRow.setVisible(true)
+        } else {
+            deadReckoningRow.setVisible(false)
+        }
+        if nav, !model.motorwayAhead.isEmpty {
+            motorwayBar.update(model.motorwayAhead, settings: settings)
+            if motorwayRow.isHidden { UIView.animate(withDuration: 0.25) { self.motorwayRow.isHidden = false } }
+        } else if !motorwayRow.isHidden {
+            UIView.animate(withDuration: 0.25) { self.motorwayRow.isHidden = true }
+        }
+
+        searchPanel.isHidden = nav
+        if !nav { searchPanel.refresh() }
+        let offline = settings.offlineMapsOnly || settings.fullyOffline
+        offlineRow.isHidden = nav || !offline
+        if offline {
+            offlinePill.set(settings.fullyOffline ? L("Komplett offline") : L("Nur Offline-Karten"), icon: "wifi.slash",
+                            font: Theme.font(.caption1, .semibold), color: Theme.label)
+        }
+        pickingRow.isHidden = nav || !model.pickingFavoriteLocation
+        if model.pickingFavoriteLocation {
+            pickingPill.set(L("Lange auf die Karte drücken, um den Favoriten zu setzen"), icon: "hand.tap",
+                            font: Theme.font(.footnote), color: Theme.label)
+        }
+
+        // Unten links: Tempo + Knöpfe (frei) bzw. nur Tempo (Navigation).
+        speedIndicator.update(model, settings)
+        if nav {
+            leftButtons.isHidden = true
+            speedIndicator.isHidden = !(settings.showSpeedLimit || settings.showCurrentSpeed) || !speedIndicator.hasContent
+        } else {
+            leftButtons.isHidden = false
+            speedIndicator.isHidden = !(settings.showCurrentSpeed && settings.speedInFreeMode && model.speedKmh != nil)
+        }
+        let showCar = settings.parkingMemory && model.parkedCar != nil
+        if carButton.isHidden == showCar {
+            UIView.animate(withDuration: 0.2) { self.carButton.isHidden = !showCar }
+        }
+
+        let compass = showCompass
+        if compassButton.isHidden == compass {
+            UIView.animate(withDuration: 0.2) { self.compassButton.isHidden = !compass }
+        }
+        compassButton.set(direction: model.mapDirection, northUp: model.northUpNavigation)
+        weatherButton.isHidden = !settings.weatherButton
+        threeDButton.isHidden = !settings.mapEngine.supports3D
+        threeDButton.set(symbol: nil, text: model.is3DEnabled ? "2D" : "3D")
+        locateButton.isHidden = model.followEnabled
+
+        if nav, let newEta = model.etaShiftedTo {
+            etaBanner.update(newEta: newEta, settings: settings)
+            if etaBanner.isHidden { UIView.animate(withDuration: 0.25) { self.etaBanner.isHidden = false } }
+        } else if !etaBanner.isHidden {
+            UIView.animate(withDuration: 0.25) { self.etaBanner.isHidden = true }
+        }
+        if nav, !roadNameUnderPuck, let road = model.hud.roadName {
+            roadPill.update(name: road, settings: settings)
+            roadRow.setVisible(true)
+        } else {
+            roadRow.setVisible(false)
+        }
+        navBottomBar.isHidden = !nav
+        if nav { navBottomBar.update(model, settings) }
+        routePanel.isHidden = nav || model.waypoints.isEmpty
+        if !routePanel.isHidden { routePanel.refresh() }
+    }
+
+    private func updateFloating(nav: Bool) {
+        var name: String?
+        if nav, roadNameUnderPuck, let road = model.hud.roadName {
+            name = road
+            floatingRoadFraction = CGFloat(MapController.puckLowScreenFraction)
+        } else if let road = freeRoadName {
+            name = road
+            floatingRoadFraction = 0.5
+        }
+        if let name = name {
+            floatingRoadPill.update(name: name, settings: settings)
+            floatingRoadY.constant = view.bounds.height * floatingRoadFraction + MapController.puckLabelOffset + 18
+        }
+        floatingRoadPill.setVisible(name != nil)
+    }
+
+    private func updateToast() {
+        if let toast = model.toast {
+            toastLabel.text = toast
+            toastBox.setVisible(true)
+        } else {
+            toastBox.setVisible(false)
+        }
+    }
+
+    private func handleSettingChanges() {
+        if let last = lastParkingMemory, last != settings.parkingMemory { model.parkingSettingChanged() }
+        lastParkingMemory = settings.parkingMemory
+        if let last = lastFavoritesOnMap, last != settings.favoritesOnMap { model.refreshFavoriteMarkers() }
+        lastFavoritesOnMap = settings.favoritesOnMap
+    }
+
+    // MARK: Blätter
+
+    private func handleSheets() {
+        // Deep Link / Kurzbefehl: `.some(nil)` = alle Blätter schließen.
+        if let request = model.requestedSheet {
+            model.requestedSheet = nil
+            if let sheet = request {
+                show(sheet)
+            } else {
+                dismissAllSheets()
+            }
+        }
+
+        if model.poiSelection != nil, poiSheet == nil {
+            let controller = PoiDetailViewController(model: model)
+            poiSheet = controller
+            presentSheet(controller, detents: [.medium, .large]) { [weak self] in
+                self?.model.poiSelection = nil
+            }
+        } else if model.poiSelection == nil, let sheet = poiSheet, !sheet.isBeingDismissed {
+            sheet.navigationController?.dismiss(animated: true)
+            poiSheet = nil
+        }
+
+        if let pending = model.pendingFavorite, favoriteSheet == nil {
+            let controller = FavoriteNameViewController(model: model, pending: pending)
+            favoriteSheet = controller
+            presentSheet(controller, detents: [.medium]) { [weak self] in
+                self?.model.pendingFavorite = nil
+            }
+        }
+
+        if model.showInstructions, instructionsSheet == nil {
+            let controller = InstructionsViewController(instructions: model.instructions, route: model.lastRoute)
+            instructionsSheet = controller
+            presentSheet(controller, detents: [.medium, .large]) { [weak self] in
+                self?.model.showInstructions = false
+            }
+        }
+
+        if let marker = model.selectedMarker, markerDialogShown != marker.id {
+            markerDialogShown = marker.id
+            let menu = UIAlertController(title: marker.title, message: marker.kind.label, preferredStyle: .actionSheet)
+            menu.addAction(menuAction(L("Hierhin navigieren")) { [weak self] in
+                self?.model.selectedMarker = nil
+                self?.model.navigateNow(to: Favorite(id: marker.id, name: marker.title, point: marker.point, isHome: false))
+            })
+            menu.addAction(menuAction(L("Markierung löschen"), destructive: true) { [weak self] in
+                self?.model.selectedMarker = nil
+                self?.model.removeMarker(id: marker.id)
+            })
+            menu.addAction(UIAlertAction(title: L("Abbrechen"), style: .cancel) { [weak self] _ in
+                self?.model.selectedMarker = nil
+            })
+            presentActionSheet(menu)
+        } else if model.selectedMarker == nil {
+            markerDialogShown = nil
+        }
+
+        if let message = model.alertMessage, !alertShown {
+            alertShown = true
+            showAlert(L("Hinweis"), message: message) { [weak self] in
+                self?.alertShown = false
+                self?.model.alertMessage = nil
+            }
+        }
+    }
+
+    func show(_ sheet: ActiveSheet) {
+        view.endEditing(true)
+        if let current = activeSheetController, current.presentingViewController != nil {
+            current.dismiss(animated: true) { [weak self] in self?.present(sheet) }
+            return
+        }
+        if presentedViewController != nil {
+            dismiss(animated: true) { [weak self] in self?.present(sheet) }
+            return
+        }
+        present(sheet)
+    }
+
+    private func dismissAllSheets() {
+        if presentedViewController != nil { dismiss(animated: true) }
+    }
+
+    private func present(_ sheet: ActiveSheet) {
+        let controller: UIViewController
+        var detents: [SheetDetent] = [.large]
+        switch sheet {
+        case .settings: controller = SettingsViewController(model: model, openTrips: { [weak self] in self?.show(.trips) })
+        case .favorites: controller = FavoritesViewController(model: model)
+        case .nearby: controller = NearbyViewController(model: model); detents = [.medium, .large]
+        case .trips: controller = TripHistoryViewController(model: model)
+        case .offline: controller = OfflineMapsViewController(model: model)
+        case .alongRoute: controller = AlongRouteViewController(model: model); detents = [.medium, .large]
+        case .weather: controller = WeatherViewController(model: model); detents = [.medium, .large]
+        case .parking: controller = ParkingViewController(model: model); detents = [.medium, .large]
+        case .arrivalPlanner: controller = ArrivalPlannerViewController(model: model); detents = [.medium, .large]
+        case .markers: controller = MarkersViewController(model: model); detents = [.medium, .large]
+        }
+        activeSheet = sheet
+        let nav = presentSheet(controller, detents: detents) { [weak self] in
+            if self?.activeSheet == sheet { self?.activeSheet = nil }
+        }
+        activeSheetController = nav
+    }
+}
+
+/** Kompass-Knopf: Nadel zeigt nach Norden; in „Norden oben“ während der Navigation hervorgehoben. */
+final class CompassButton: UIControl {
+    private let blur = BlurView(shadowRadius: 3)
+    private let rotor = UIView()
+    private let needle = UIImageView(image: Icon.image("location.north.fill", size: 20, weight: .semibold))
+    private let north = UILabel()
+    private var northUp = false
+    var onTap: (() -> Void)?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        blur.circle = true
+        blur.isUserInteractionEnabled = false
+        addSubview(blur)
+        blur.pin(to: self)
+        rotor.isUserInteractionEnabled = false
+        rotor.frame = CGRect(x: 0, y: 0, width: 48, height: 48)
+        addSubview(rotor)
+        needle.frame = rotor.bounds
+        needle.contentMode = .center
+        rotor.addSubview(needle)
+        north.text = "N"
+        north.font = Theme.system(9, .heavy)
+        north.textAlignment = .center
+        north.frame = CGRect(x: 0, y: 24 - 17 - 6, width: 48, height: 12)
+        rotor.addSubview(north)
+        size(width: 48, height: 48)
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+        addTarget(self, action: #selector(tapped), for: .touchUpInside)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func set(direction: Double, northUp: Bool) {
+        self.northUp = northUp
+        rotor.transform = CGAffineTransform(rotationAngle: CGFloat(-direction * .pi / 180))
+        needle.tintColor = northUp ? Theme.tint : Theme.red
+        north.textColor = Theme.label
+        accessibilityLabel = northUp ? L("Kompass, Norden oben") : L("Kompass")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let transform = rotor.transform
+        rotor.transform = .identity
+        rotor.frame = bounds
+        rotor.transform = transform
+    }
+
+    override var isHighlighted: Bool { didSet { alpha = isHighlighted ? 0.6 : 1 } }
+
+    @objc private func tapped() { onTap?() }
+}

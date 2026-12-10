@@ -27,7 +27,7 @@ enum TilePlacesBuilder {
 
     /** Lädt die Kacheln (zuerst aus MapLibres Datenbank) blockweise und extrahiert die Suchdaten. */
     static func download(_ bbox: BoundingBox, databasePath: String?, preferNetwork: Bool = false,
-                         progress: @escaping (Double) -> Void) async throws -> [OverpassPlace] {
+                         progress: @escaping (Double) -> Void) throws -> [OverpassPlace] {
         let range = VectorTileSource.tileRange(bbox)
         func starts(_ r: ClosedRange<Int>) -> [Int] { Array(stride(from: r.lowerBound, through: r.upperBound, by: blockTiles)) }
         var blocks: [(xs: ClosedRange<Int>, ys: ClosedRange<Int>)] = []
@@ -40,9 +40,9 @@ enum TilePlacesBuilder {
         var done = 0
         var result: [OverpassPlace] = []
         for block in blocks {
-            try Task.checkCancellation()
+            try Job.checkCancellation()
             let offset = done
-            let tiles = try await VectorTileSource.load(block, databasePath: databasePath, preferNetwork: preferNetwork) { loaded, _ in
+            let tiles = try VectorTileSource.load(block, databasePath: databasePath, preferNetwork: preferNetwork) { loaded, _ in
                 progress(0.95 * Double(offset + loaded) / Double(max(total, 1)))
             }
             done += block.xs.count * block.ys.count

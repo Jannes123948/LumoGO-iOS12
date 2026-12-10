@@ -12,7 +12,7 @@ enum NominatimClient {
      * [near] gibt der Suche eine Standort-Vorrangzone (`viewbox`, `bounded=0` — nur Bevorzugung,
      * keine harte Einschränkung), damit z.B. "McDonalds" eine Filiale in der Nähe zuerst zeigt.
      */
-    static func search(_ query: String, near: LatLon? = nil) async throws -> [SearchResult] {
+    static func search(_ query: String, near: LatLon? = nil) throws -> [SearchResult] {
         var params: [(String, String)] = [
             ("q", query),
             ("format", "json"),
@@ -24,7 +24,7 @@ enum NominatimClient {
             params.append(("viewbox", "\(near.longitude - delta),\(near.latitude + delta),\(near.longitude + delta),\(near.latitude - delta)"))
             params.append(("bounded", "0"))
         }
-        let data = try await HTTP.data(session, for: URLRequest(url: HTTP.url("https://nominatim.openstreetmap.org/search", params)))
+        let data = try HTTP.data(session, for: URLRequest(url: HTTP.url("https://nominatim.openstreetmap.org/search", params)))
         guard let items = try? JSONDecoder().decode([Item].self, from: data) else { throw AppError.parse }
         return items.compactMap { item in
             guard let lat = Double(item.lat), let lon = Double(item.lon) else { return nil }
@@ -38,10 +38,10 @@ enum NominatimClient {
     }
 
     /** Kurze Adresse eines Punkts („Bautzner Straße 12, Dresden“); nil = nichts gefunden. */
-    static func reverse(_ point: LatLon) async throws -> String? {
+    static func reverse(_ point: LatLon) throws -> String? {
         let params = [("lat", "\(point.latitude)"), ("lon", "\(point.longitude)"), ("format", "jsonv2"),
                       ("zoom", "18"), ("accept-language", AppLanguage.code)]
-        let data = try await HTTP.data(session, for: URLRequest(url: HTTP.url("https://nominatim.openstreetmap.org/reverse", params)))
+        let data = try HTTP.data(session, for: URLRequest(url: HTTP.url("https://nominatim.openstreetmap.org/reverse", params)))
         guard let item = try? JSONDecoder().decode(ReverseItem.self, from: data), let a = item.address else { return nil }
         let street = [a.road ?? a.pedestrian ?? a.square, a.house_number].compactMap { $0 }.joined(separator: " ")
         let place = a.city ?? a.town ?? a.village ?? a.suburb

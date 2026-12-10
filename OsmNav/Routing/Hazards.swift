@@ -6,20 +6,20 @@ enum HazardKind: String, Equatable {
 
     var label: String {
         switch self {
-        case .speedCamera: return String(localized: "Blitzer")
-        case .roadworks: return String(localized: "Baustelle")
-        case .levelCrossing: return String(localized: "Bahnübergang")
-        case .school: return String(localized: "Schule")
-        case .kindergarten: return String(localized: "Kindergarten")
-        case .speedBump: return String(localized: "Bodenschwelle")
-        case .animalCrossing: return String(localized: "Wildwechsel")
-        case .fallingRocks: return String(localized: "Steinschlag")
-        case .slippery: return String(localized: "Rutschgefahr")
-        case .curve: return String(localized: "Scharfe Kurve")
-        case .dangerousJunction: return String(localized: "Gefährliche Kreuzung")
-        case .children: return String(localized: "Kinder")
-        case .cyclists: return String(localized: "Radfahrer")
-        case .generic: return String(localized: "Gefahrenstelle")
+        case .speedCamera: return L("Blitzer")
+        case .roadworks: return L("Baustelle")
+        case .levelCrossing: return L("Bahnübergang")
+        case .school: return L("Schule")
+        case .kindergarten: return L("Kindergarten")
+        case .speedBump: return L("Bodenschwelle")
+        case .animalCrossing: return L("Wildwechsel")
+        case .fallingRocks: return L("Steinschlag")
+        case .slippery: return L("Rutschgefahr")
+        case .curve: return L("Scharfe Kurve")
+        case .dangerousJunction: return L("Gefährliche Kreuzung")
+        case .children: return L("Kinder")
+        case .cyclists: return L("Radfahrer")
+        case .generic: return L("Gefahrenstelle")
         }
     }
 

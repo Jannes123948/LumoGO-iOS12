@@ -1,4 +1,4 @@
-name: Build IPA (unsigned, für AltStore/Sideloadly)
+name: Build IPA iOS 12 (unsigned, für AltStore/Sideloadly)
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Xcode auswählen
-        run: ls /Applications | grep -i xcode; X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); echo "Nutze $X"; sudo xcode-select -s "$X"; xcodebuild -version
+        run: ls /Applications | grep -i xcode; X=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1); echo "Nutze $X"; sudo xcode-select -s "$X"; xcodebuild -version
 
       - name: Bauen (ohne Signierung)
         run: |
@@ -21,16 +21,27 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build 2>&1 | tail -n 60
-          test -d build/Build/Products/Release-iphoneos/OsmNav.app
+            build > build.log 2>&1 || true
+          grep -E "error:|BUILD (SUCCEEDED|FAILED)" build.log | sort -u | head -n 300 || true
+          grep -q "BUILD SUCCEEDED" build.log && test -d build/Build/Products/Release-iphoneos/OsmNav.app
+
+      - name: Build-Log hochladen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
 
       - name: IPA packen
         run: |
+          APP=build/Build/Products/Release-iphoneos/OsmNav.app
+          V=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Info.plist")
+          echo "VERSION=$V" >> "$GITHUB_ENV"
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/OsmNav.app Payload/
-          zip -qry LumoGo.ipa Payload
+          cp -R "$APP" Payload/
+          zip -qry "LumoGo-$V.ipa" Payload
 
       - uses: actions/upload-artifact@v4
         with:
-          name: LumoGo-ipa
-          path: LumoGo.ipa
+          name: LumoGo-${{ env.VERSION }}-ipa
+          path: LumoGo-${{ env.VERSION }}.ipa

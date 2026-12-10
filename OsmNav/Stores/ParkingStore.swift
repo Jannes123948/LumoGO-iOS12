@@ -1,6 +1,5 @@
 import Foundation
 import UserNotifications
-import WidgetKit
 
 /** Wo das Auto steht („Wo hab ich geparkt?“). */
 struct ParkedCar: Codable, Equatable {
@@ -43,12 +42,12 @@ enum ParkingStore {
 
     /** Antwort für Siri „Wo ist mein Auto?“ — [position] = eigener Standort (falls bekannt). */
     static func spokenLocation(from position: LatLon?) -> String {
-        guard let car = load() else { return String(localized: "Es ist kein Parkplatz gemerkt.") }
-        let time = car.date.formatted(date: Calendar.current.isDateInToday(car.date) ? .omitted : .abbreviated, time: .shortened)
-        var text = car.address.map { String(localized: "Dein Auto steht in \($0), geparkt um \(time).") }
-            ?? String(localized: "Dein Auto steht an der gemerkten Stelle, geparkt um \(time).")
+        guard let car = load() else { return L("Es ist kein Parkplatz gemerkt.") }
+        let time = Fmt.smart(car.date)
+        var text = car.address.map { L("Dein Auto steht in %@, geparkt um %@.", "\($0)", "\(time)") }
+            ?? L("Dein Auto steht an der gemerkten Stelle, geparkt um %@.", "\(time)")
         if let position {
-            text += " " + String(localized: "Es ist etwa \(FormatUtils.formatDistance(GeoUtils.distanceMeters(position, car.point))) entfernt.")
+            text += " " + L("Es ist etwa %@ entfernt.", "\(FormatUtils.formatDistance(GeoUtils.distanceMeters(position, car.point)))")
         }
         if let note = car.note { text += " " + note }
         return text
@@ -58,23 +57,24 @@ enum ParkingStore {
     static func publish(_ car: ParkedCar?) {
         ParkedCarShared.save(car.map { ParkedCarSnapshot(latitude: $0.lat, longitude: $0.lon, date: $0.date,
                                                          address: $0.address, note: $0.note, reminder: $0.reminder) })
-        WidgetCenter.shared.reloadTimelines(ofKind: ParkedCarShared.widgetKind)
     }
 
-    /** Erinnerung zum Zeitpunkt [date]; false = Mitteilungen nicht erlaubt. */
-    static func scheduleReminder(at date: Date, address: String?) async -> Bool {
+    /** Erinnerung zum Zeitpunkt [date]; false = Mitteilungen nicht erlaubt. Blockiert — nur im Hintergrund. */
+    static func scheduleReminder(at date: Date, address: String?) -> Bool {
         let center = UNUserNotificationCenter.current()
-        let granted = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+        let granted: Bool = awaitCallback { done in
+            center.requestAuthorization(options: [.alert, .sound]) { granted, _ in done(granted) }
+        }
         guard granted else { return false }
         center.removePendingNotificationRequests(withIdentifiers: [reminderId])
         let content = UNMutableNotificationContent()
-        content.title = String(localized: "Parkzeit läuft ab")
-        content.body = address.map { String(localized: "Dein Auto steht: \($0)") } ?? String(localized: "Zeit, zum Auto zurückzugehen.")
+        content.title = L("Parkzeit läuft ab")
+        content.body = address.map { L("Dein Auto steht: %@", "\($0)") } ?? L("Zeit, zum Auto zurückzugehen.")
         content.sound = .default
         let seconds = max(date.timeIntervalSinceNow, 1)
         let request = UNNotificationRequest(identifier: reminderId, content: content,
                                             trigger: UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false))
-        return (try? await center.add(request)) != nil
+        return awaitCallback { done in center.add(request) { error in done(error == nil) } }
     }
 
     static func cancelReminder() {

@@ -101,11 +101,14 @@ enum SharedLinkParser {
     }
 
     /** Kurzlink → Ziel-URL (folgt den Weiterleitungen). */
-    static func resolve(_ url: URL) async -> URL {
+    static func resolve(_ url: URL) -> URL {
         var request = URLRequest(url: url, timeoutInterval: 8)
         request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)", forHTTPHeaderField: "User-Agent")
-        guard let (_, response) = try? await URLSession.shared.data(for: request), let final = response.url else { return url }
-        return final
+        // Blockiert den (Hintergrund-)Thread, bis die Weiterleitungen durch sind.
+        let final: URL? = awaitCallback { done in
+            URLSession.shared.dataTask(with: request) { _, response, _ in done(response?.url) }.resume()
+        }
+        return final ?? url
     }
 
     // MARK: - Einzelteile

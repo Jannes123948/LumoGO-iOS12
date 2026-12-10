@@ -261,8 +261,8 @@ enum OfflineRoadSource: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .tiles: return String(localized: "Kartenkacheln (schnell)")
-        case .overpass: return String(localized: "Overpass (genauer)")
+        case .tiles: return L("Kartenkacheln (schnell)")
+        case .overpass: return L("Overpass (genauer)")
         }
     }
 
@@ -388,7 +388,7 @@ enum RoadDataBuilder {
 
     /** Lädt + baut die Binärdaten. [progress] bekommt (fertige Kacheln, Kacheln gesamt) — die
      *  Gesamtzahl kann wachsen, wenn Kacheln geteilt werden müssen. */
-    static func download(_ bbox: BoundingBox, includePaths: Bool = false, progress: @escaping (Int, Int) -> Void) async throws -> (Data, Int) {
+    static func download(_ bbox: BoundingBox, includePaths: Bool = false, progress: @escaping (Int, Int) -> Void) throws -> (Data, Int) {
         var pending = chunks(bbox)
         var done = 0
         var ways: [Int64: (WayRecord, [Int64])] = [:]
@@ -396,15 +396,15 @@ enum RoadDataBuilder {
         var restrictions = Set<TurnRestriction>()
 
         // Bis zu [maxParallel] Kacheln gleichzeitig laden; geparst wird nacheinander hier.
-        try await withThrowingTaskGroup(of: ChunkResult.self) { group in
+        try withJobGroup(of: ChunkResult.self) { group in
             var inFlight = 0
             while inFlight < maxParallel, !pending.isEmpty {
                 let part = pending.removeFirst()
                 inFlight += 1
-                group.addTask { try await fetchChunk(part, includePaths: includePaths) }
+                group.addTask { try fetchChunk(part, includePaths: includePaths) }
             }
             progress(done, done + pending.count + inFlight)
-            while let result = try await group.next() {
+            while let result = try group.next() {
                 inFlight -= 1
                 switch result {
                 case .data(let data):
@@ -416,7 +416,7 @@ enum RoadDataBuilder {
                 while inFlight < maxParallel, !pending.isEmpty {
                     let part = pending.removeFirst()
                     inFlight += 1
-                    group.addTask { try await fetchChunk(part, includePaths: includePaths) }
+                    group.addTask { try fetchChunk(part, includePaths: includePaths) }
                 }
                 progress(done, done + pending.count + inFlight)
             }
@@ -439,13 +439,13 @@ enum RoadDataBuilder {
      * nur, wenn Overpass die Abfrage selbst abbricht (`remark: runtime error …` = zu groß; die
      * Antwort ist dann unvollständig und darf nicht übernommen werden).
      */
-    private static func fetchChunk(_ part: BoundingBox, includePaths: Bool) async throws -> ChunkResult {
+    private static func fetchChunk(_ part: BoundingBox, includePaths: Bool) throws -> ChunkResult {
         let isSmall = part.north - part.south <= minChunkDegrees * 1.01 && part.east - part.west <= minChunkDegrees * 1.01
         let q = query(part, includePaths: includePaths)
         var lastError: Error = AppError.parse
         for attempt in 0...backoffSeconds.count {
             do {
-                let data = try await OverpassClient.rawQuery(q, retryCount: 1)
+                let data = try OverpassClient.rawQuery(q, retryCount: 1)
                 if hasRuntimeError(data) {
                     if !isSmall { return .split(part) }
                     throw AppError.server("Overpass: Abfrage abgebrochen")
@@ -453,11 +453,11 @@ enum RoadDataBuilder {
                 return .data(data)
             } catch {
                 lastError = error
-                try Task.checkCancellation()
+                try Job.checkCancellation()
                 if attempt < backoffSeconds.count {
                     // Meldet der Server eine konkrete Wartezeit (429), mindestens so lange warten.
-                    let suggested = min(await OverpassClient.suggestedWaitSeconds() ?? 0, 60)
-                    try await Task.sleep(nanoseconds: max(suggested, backoffSeconds[attempt]) * 1_000_000_000)
+                    let suggested = min(OverpassClient.suggestedWaitSeconds() ?? 0, 60)
+                    try Job.sleep(nanoseconds: max(suggested, backoffSeconds[attempt]) * 1_000_000_000)
                 }
             }
         }

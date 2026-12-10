@@ -26,30 +26,36 @@ enum DeparturePlanner {
         arrival.addingTimeInterval(-durationSeconds - Double(bufferMinutes) * 60)
     }
 
-    /** Erinnerung zur Losfahrzeit (bzw. sofort, wenn die schon vorbei ist); false = Mitteilungen aus. */
-    static func scheduleReminder(departure: Date, arrival: Date, destination: String, point: LatLon) async -> Bool {
+    /** Erinnerung zur Losfahrzeit (bzw. sofort, wenn die schon vorbei ist); false = Mitteilungen aus.
+     *  Blockiert — nur im Hintergrund aufrufen. */
+    static func scheduleReminder(departure: Date, arrival: Date, destination: String, point: LatLon) -> Bool {
         let center = UNUserNotificationCenter.current()
-        let granted = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+        let granted: Bool = awaitCallback { done in
+            center.requestAuthorization(options: [.alert, .sound]) { granted, _ in done(granted) }
+        }
         guard granted else { return false }
         center.removePendingNotificationRequests(withIdentifiers: [notificationId])
         let content = UNMutableNotificationContent()
-        content.title = String(localized: "Zeit zum Losfahren")
-        let time = arrival.formatted(date: .omitted, time: .shortened)
-        content.body = String(localized: "Für \(destination) um \(time) jetzt losfahren. Tippen startet die Navigation.")
+        content.title = L("Zeit zum Losfahren")
+        let time = Fmt.time(arrival)
+        content.body = L("Für %@ um %@ jetzt losfahren. Tippen startet die Navigation.", "\(destination)", "\(time)")
         content.sound = .default
         content.categoryIdentifier = category
         content.userInfo = ["lat": point.latitude, "lon": point.longitude, "name": destination]
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(departure.timeIntervalSinceNow, 1), repeats: false)
-        return (try? await center.add(UNNotificationRequest(identifier: notificationId, content: content, trigger: trigger))) != nil
+        let request = UNNotificationRequest(identifier: notificationId, content: content, trigger: trigger)
+        return awaitCallback { done in center.add(request) { error in done(error == nil) } }
     }
 
     static func cancelReminder() {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [notificationId])
     }
 
-    /** Geplante Losfahr-Erinnerung (Zeitpunkt), nil = keine. */
-    static func pendingReminder() async -> Date? {
-        let requests = await UNUserNotificationCenter.current().pendingNotificationRequests()
+    /** Geplante Losfahr-Erinnerung (Zeitpunkt), nil = keine. Blockiert — nur im Hintergrund aufrufen. */
+    static func pendingReminder() -> Date? {
+        let requests: [UNNotificationRequest] = awaitCallback { done in
+            UNUserNotificationCenter.current().getPendingNotificationRequests { done($0) }
+        }
         guard let request = requests.first(where: { $0.identifier == notificationId }),
               let trigger = request.trigger as? UNTimeIntervalNotificationTrigger else { return nil }
         return trigger.nextTriggerDate()
@@ -59,14 +65,12 @@ enum DeparturePlanner {
 
     private static let store = EKEventStore()
 
-    /** Zugriff auf den Kalender erfragen (iOS 17: „Vollzugriff“, iOS 16: klassisch). */
-    static func requestCalendarAccess() async -> Bool {
+    /** Zugriff auf den Kalender erfragen (iOS 17: „Vollzugriff“, davor klassisch). Blockiert — nur im Hintergrund. */
+    static func requestCalendarAccess() -> Bool {
         if #available(iOS 17.0, *) {
-            return (try? await store.requestFullAccessToEvents()) ?? false
+            return awaitCallback { done in store.requestFullAccessToEvents { granted, _ in done(granted) } }
         }
-        return await withCheckedContinuation { continuation in
-            store.requestAccess(to: .event) { granted, _ in continuation.resume(returning: granted) }
-        }
+        return awaitCallback { done in store.requestAccess(to: .event) { granted, _ in done(granted) } }
     }
 
     static var hasCalendarAccess: Bool {
@@ -85,7 +89,7 @@ enum DeparturePlanner {
             .prefix(20)
             .map { event in
                 let geo = event.structuredLocation?.geoLocation?.coordinate
-                return CalendarTrip(id: event.eventIdentifier ?? UUID().uuidString, title: event.title ?? String(localized: "Termin"),
+                return CalendarTrip(id: event.eventIdentifier ?? UUID().uuidString, title: event.title ?? L("Termin"),
                                     start: event.startDate,
                                     location: event.location?.replacingOccurrences(of: "\n", with: ", ") ?? "",
                                     point: geo.map { LatLon($0) })
@@ -99,7 +103,8 @@ final class NotificationHandler: NSObject, UNUserNotificationCenterDelegate {
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([.banner, .sound])
+        // `.banner` gibt es erst ab iOS 14.
+        completionHandler([.alert, .sound])
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
@@ -107,8 +112,8 @@ final class NotificationHandler: NSObject, UNUserNotificationCenterDelegate {
         let info = response.notification.request.content.userInfo
         if response.notification.request.content.categoryIdentifier == DeparturePlanner.category,
            let lat = info["lat"] as? Double, let lon = info["lon"] as? Double {
-            let name = info["name"] as? String ?? String(localized: "Ziel")
-            Task { @MainActor in
+            let name = info["name"] as? String ?? L("Ziel")
+            DispatchQueue.main.async {
                 AppModel.current?.navigateNow(to: Favorite(id: "departure", name: name, point: LatLon(lat, lon), isHome: false))
             }
         }

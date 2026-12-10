@@ -7,9 +7,9 @@ enum FuelType: String, CaseIterable, Identifiable, Codable {
 
     var label: String {
         switch self {
-        case .e5: return String(localized: "Super E5")
-        case .e10: return String(localized: "Super E10")
-        case .diesel: return String(localized: "Diesel")
+        case .e5: return L("Super E5")
+        case .e10: return L("Super E10")
+        case .diesel: return L("Diesel")
         }
     }
 }
@@ -45,7 +45,7 @@ enum TankerkoenigClient {
     static let maxRadiusKm = 25.0
 
     static func stations(near center: LatLon, radiusKm: Double, fuel: FuelType, sortByPrice: Bool,
-                         apiKey: String) async throws -> [FuelStation] {
+                         apiKey: String) throws -> [FuelStation] {
         let url = HTTP.url("https://creativecommons.tankerkoenig.de/json/list.php", [
             ("lat", String(center.latitude)),
             ("lng", String(center.longitude)),
@@ -54,9 +54,9 @@ enum TankerkoenigClient {
             ("type", fuel.rawValue),
             ("apikey", apiKey.trimmingCharacters(in: .whitespacesAndNewlines))
         ])
-        let data = try await HTTP.data(session, for: URLRequest(url: url))
+        let data = try HTTP.data(session, for: URLRequest(url: url))
         guard let response = try? JSONDecoder().decode(Response.self, from: data) else { throw AppError.parse }
-        guard response.ok else { throw AppError.server(response.message ?? String(localized: "Tankerkönig: unbekannter Fehler")) }
+        guard response.ok else { throw AppError.server(response.message ?? L("Tankerkönig: unbekannter Fehler")) }
         return (response.stations ?? []).map { s in
             FuelStation(
                 id: s.id,

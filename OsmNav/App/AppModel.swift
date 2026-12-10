@@ -1,4 +1,4 @@
-import SwiftUI
+import UIKit
 import CoreLocation
 import MapLibre
 
@@ -18,8 +18,7 @@ struct NavHudState {
  * Zentrale App-Logik — Pendant zu `MainActivity.kt` ohne die Android-UI: Suche, Ziele,
  * Routenberechnung, Navigation (Fortschritt, Ansagen, Re-Routing), Favoriten, Fahrtenbuch.
  */
-@MainActor
-final class AppModel: ObservableObject {
+final class AppModel {
 
     static let rerouteThresholdMeters = 50.0
     static let navTilt = 60.0
@@ -30,14 +29,12 @@ final class AppModel: ObservableObject {
 
     let settings: AppSettings
     let map = MapController()
-    private let liveActivity = LiveActivityController()
-    private let navWidget = NavWidgetPublisher()
     let location = LocationService()
     private let speech = SpeechService()
     private let roadSnapper = RoadSnapper()
     private let announcer = AnnouncementPlanner()
     private let speedLimits = SpeedLimitMap()
-    private var speedLimitTask: Task<Void, Never>?
+    private var speedLimitTask: Job?
     private var speedingSince: Date?
     /** Vorheriger GPS-Fix — Geschwindigkeit selbst berechnen, wenn das iPhone keine liefert. */
     private var previousFix: CLLocation?
@@ -49,31 +46,31 @@ final class AppModel: ObservableObject {
     private var lastSpeedWarning: (limit: Int, at: Date)?
 
     // Suche
-    @Published var searchText = "" { didSet { onSearchTextChanged() } }
-    @Published var searchResults: [SearchResult] = []
-    @Published var showSearchResults = false
-    @Published var searchFocused = false { didSet { if searchFocused { showRecentSearchesIfEmpty() } } }
-    private var searchTask: Task<Void, Never>?
+    @Live var searchText = "" { didSet { onSearchTextChanged() } }
+    @Live var searchResults: [SearchResult] = []
+    @Live var showSearchResults = false
+    @Live var searchFocused = false { didSet { if searchFocused { showRecentSearchesIfEmpty() } } }
+    private var searchTask: Job?
     private var suppressSearch = false
     /** Läuft gerade eine Suche (Ladekreis in der Suchleiste). */
-    @Published private(set) var searching = false
+    @Live private(set) var searching = false
     /** Zuletzt gefundene Ergebnisse je Suchtext + grober Position — Rücktaste/erneutes Tippen zeigt
      *  sie sofort, an einem anderen Ort wird neu gesucht (Treffer sind nach Nähe sortiert). */
     private var searchCache: [String: (results: [SearchResult], at: Date)] = [:]
 
     // Ziele & Route
-    @Published private(set) var waypoints: [Waypoint] = []
-    @Published private(set) var routeOptions: [OsrmRoute] = []
-    @Published private(set) var selectedRouteIndex = 0
-    @Published private(set) var lastRoute: OsrmRoute?
-    @Published private(set) var instructions: [PreviewInstruction] = []
-    @Published var showInstructions = false
-    @Published private(set) var elevationProfile: ElevationProfile?
-    @Published private(set) var routeLoading = false
+    @Live private(set) var waypoints: [Waypoint] = []
+    @Live private(set) var routeOptions: [OsrmRoute] = []
+    @Live private(set) var selectedRouteIndex = 0
+    @Live private(set) var lastRoute: OsrmRoute?
+    @Live private(set) var instructions: [PreviewInstruction] = []
+    @Live var showInstructions = false
+    @Live private(set) var elevationProfile: ElevationProfile?
+    @Live private(set) var routeLoading = false
     /** Wetter entlang der Route (Open-Meteo), nil = keins/lädt. */
-    @Published private(set) var routeWeather: RouteWeather?
+    @Live private(set) var routeWeather: RouteWeather?
     /** Laufende GPX-Tour (nil = normale Ziele). */
-    @Published private(set) var activeTour: Tour?
+    @Live private(set) var activeTour: Tour?
     /** Index des nächsten noch nicht erreichten Durchgangspunkts der Tour. */
     private var tourProgress = 0
     /** Unterwegs eingefügter Halt während einer Tour (danach geht die Tour weiter). */
@@ -86,42 +83,42 @@ final class AppModel: ObservableObject {
     private var waypointOffset = 0
 
     // Navigation
-    @Published private(set) var navigationActive = false
-    @Published private(set) var hud = NavHudState()
-    @Published private(set) var followEnabled = true
+    @Live private(set) var navigationActive = false
+    @Live private(set) var hud = NavHudState()
+    @Live private(set) var followEnabled = true
     /** Straße an der eigenen Position ohne Navigation (Namensleiste unter dem Pfeil). */
-    @Published private(set) var freeRoadName: String?
+    @Live private(set) var freeRoadName: String?
     /** Tempolimit an der aktuellen Position (nil = unbekannt) und GPS-Geschwindigkeit. */
-    @Published private(set) var speedLimit: SpeedLimit?
-    @Published private(set) var speedKmh: Int?
-    @Published private(set) var isSpeeding = false
-    @Published private(set) var is3DEnabled = true
+    @Live private(set) var speedLimit: SpeedLimit?
+    @Live private(set) var speedKmh: Int?
+    @Live private(set) var isSpeeding = false
+    @Live private(set) var is3DEnabled = true
     /** Aktuelle Kartenrichtung in Grad (0 = Norden oben), für den Kompass-Knopf. */
-    @Published private(set) var mapDirection = 0.0
+    @Live private(set) var mapDirection = 0.0
     /** Navigation mit genordeter Karte statt in Fahrtrichtung (Antippen des Kompasses). */
-    @Published private(set) var northUpNavigation = false
-    @Published var pickingFavoriteLocation = false
+    @Live private(set) var northUpNavigation = false
+    @Live var pickingFavoriteLocation = false
     /** Blatt, das ein Deep Link/Kurzbefehl öffnen will; `.some(nil)` = alle Blätter schließen.
      *  ContentView setzt es nach dem Anwenden wieder auf nil. */
-    @Published var requestedSheet: ActiveSheet??
+    @Live var requestedSheet: ActiveSheet??
     /** Route zum gesetzten Ziel berechnen + Navigation starten, sobald der erste Standort da ist. */
     private var pendingAutoNavigation = false
     /** Geteilte Ankunftszeit hat sich um > 5 min verschoben → Knopf „Neue Ankunftszeit teilen“. */
-    @Published private(set) var etaShiftedTo: String?
+    @Live private(set) var etaShiftedTo: String?
 
     /** Literpreis für die Spritkosten: Durchschnitt der Tankstellen am Start (Tankerkönig) oder eigener Preis. */
-    @Published private(set) var fuelPrice: (price: Double, live: Bool)?
+    @Live private(set) var fuelPrice: (price: Double, live: Bool)?
     private var fuelPriceFetchedAt = Date.distantPast
-    private var fuelPriceTask: Task<Void, Never>?
+    private var fuelPriceTask: Job?
 
     // Kreuzungsansicht + Abbiegepfeil
-    @Published private(set) var junction: JunctionState?
+    @Live private(set) var junction: JunctionState?
     /** Laufende Kreuzungsansicht: Manöver + Startentfernung (bleibt beim Abbremsen bestehen). */
     private var junctionSticky: (index: Int, trigger: Double)?
     private var arrowManeuverIndex: Int?
 
     // Gefahrenstellen
-    @Published private(set) var hazardAhead: HazardAhead?
+    @Live private(set) var hazardAhead: HazardAhead?
     private var routeHazards: [HazardOnRoute] = []
     private var markerHazards: [HazardOnRoute] = []
     private var announcedExitHints = Set<String>()
@@ -131,15 +128,15 @@ final class AppModel: ObservableObject {
     private var lastMoveAt = Date()
     private var lastBreakTick: Date?
     /** Tipp auf eine eigene Markierung (Aktionen: navigieren, löschen). */
-    @Published var selectedMarker: MapMarker?
+    @Live var selectedMarker: MapMarker?
     private var curveHazards: [HazardOnRoute] = []
     private var announcedHazards = Set<String>()
 
     // Autobahn-Leiste
-    @Published private(set) var motorwayAhead: [MotorwayAheadItem] = []
+    @Live private(set) var motorwayAhead: [MotorwayAheadItem] = []
     private var motorwayPois: [MotorwayPoi] = []
     private var restAreaPlaces: [MotorwayInfo.RestAreaPlace] = []
-    private var restAreaTask: Task<Void, Never>?
+    private var restAreaTask: Job?
     private var routeCumulative: (routeId: UUID, distances: [Double])?
 
     // Tunnel-Modus
@@ -147,7 +144,7 @@ final class AppModel: ObservableObject {
         /** Laut OSM-Daten liegt ein Tunnel auf der Route (sonst: GPS einfach weg). */
         let inTunnel: Bool
     }
-    @Published private(set) var deadReckoning: DeadReckoning?
+    @Live private(set) var deadReckoning: DeadReckoning?
     /** Letzter genauer Fix auf der Route: Zeit, Strecke ab Routenstart, Tempo. */
     private var lastGoodFix: (time: Date, along: Double, speed: Double)?
     private var lastRawFixAt = Date.distantPast
@@ -155,16 +152,16 @@ final class AppModel: ObservableObject {
     private var tunnelTimer: Timer?
 
     // Parken
-    @Published private(set) var parkedCar: ParkedCar?
+    @Live private(set) var parkedCar: ParkedCar?
     /** Läuft gerade „Zu Fuß zum Auto“: Profil vorher (wird danach zurückgesetzt). */
     private var profileBeforeWalk: RoutingProfile?
     /** Während der Navigation geteilter Ort — wird danach übernommen. */
     private var pendingSharedPlace: SharedPlace?
 
     // Meldungen
-    @Published var toast: String?
-    @Published var alertMessage: String?
-    private var toastTask: Task<Void, Never>?
+    @Live var toast: String?
+    @Live var alertMessage: String?
+    private var toastTask: DispatchWorkItem?
 
     private(set) var lastLocation: CLLocation?
     private var hasCenteredOnFirstFix = false
@@ -190,7 +187,7 @@ final class AppModel: ObservableObject {
         map.onTap = { [weak self] tap in self?.onMapTap(tap) }
         map.onDirectionChange = { [weak self] direction in
             guard let self else { return }
-            // Nur spürbare Änderungen veröffentlichen — sonst zeichnet SwiftUI bei jedem Frame neu.
+            // Nur spürbare Änderungen veröffentlichen — sonst zeichnet die Oberfläche bei jedem Frame neu.
             let delta = abs(direction - self.mapDirection).truncatingRemainder(dividingBy: 360)
             if min(delta, 360 - delta) >= 1 || (direction == 0) != (self.mapDirection == 0) {
                 self.mapDirection = direction
@@ -203,14 +200,14 @@ final class AppModel: ObservableObject {
             if self.followEnabled { self.followEnabled = false }
         }
         location.onLocation = { [weak self] loc in
-            Task { @MainActor in self?.onLocationUpdate(loc) }
+            self?.onLocationUpdate(loc)
         }
         location.onHeading = { [weak self] heading in
-            Task { @MainActor in self?.onCompassHeading(heading) }
+            self?.onCompassHeading(heading)
         }
         map.onFavoriteTap = { [weak self] id in self?.onFavoriteTap(id) }
         NotificationCenter.default.addObserver(forName: FavoritesStore.changed, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.refreshFavoriteMarkers() }
+            self?.refreshFavoriteMarkers()
         }
         refreshFavoriteMarkers()
         parkedCar = ParkingStore.load()
@@ -225,12 +222,10 @@ final class AppModel: ObservableObject {
         // stehen — nach 4 s ohne Fix gilt 0 km/h.
         speedWatchdog?.invalidate()
         speedWatchdog = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, self.lastLocation != nil, Date().timeIntervalSince(self.lastFixAt) > 4 else { return }
-                if self.speedKmh != 0 { self.speedKmh = 0 }
-                if self.isSpeeding { self.isSpeeding = false }
-                self.speedingSince = nil
-            }
+            guard let self, self.lastLocation != nil, Date().timeIntervalSince(self.lastFixAt) > 4 else { return }
+            if self.speedKmh != 0 { self.speedKmh = 0 }
+            if self.isSpeeding { self.isSpeeding = false }
+            self.speedingSince = nil
         }
     }
 
@@ -241,10 +236,9 @@ final class AppModel: ObservableObject {
     func showToast(_ text: String) {
         toast = text
         toastTask?.cancel()
-        toastTask = Task {
-            try? await Task.sleep(nanoseconds: 2_500_000_000)
-            if !Task.isCancelled { toast = nil }
-        }
+        let work = DispatchWorkItem { [weak self] in self?.toast = nil }
+        toastTask = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: work)
     }
 
     // MARK: - Suche
@@ -266,10 +260,11 @@ final class AppModel: ObservableObject {
         }
         searching = true
         // Live-Vorschläge, gedrosselt (Nominatim: max. ~1 Anfrage/Sekunde).
-        searchTask = Task {
-            try? await Task.sleep(nanoseconds: 500_000_000)
-            if Task.isCancelled { return }
-            await performSearch(showErrors: false)
+        let query = searchText.trimmingCharacters(in: .whitespaces)
+        let near = currentPosition
+        searchTask = Job.run { [weak self] in
+            try Job.sleep(nanoseconds: 500_000_000)
+            self?.performSearch(query: query, near: near, showErrors: false)
         }
     }
 
@@ -281,7 +276,9 @@ final class AppModel: ObservableObject {
 
     func submitSearch() {
         searchTask?.cancel()
-        searchTask = Task { await performSearch(showErrors: true) }
+        let query = searchText.trimmingCharacters(in: .whitespaces)
+        let near = currentPosition
+        searchTask = Job.run { [weak self] in self?.performSearch(query: query, near: near, showErrors: true) }
     }
 
     private func showRecentSearchesIfEmpty() {
@@ -291,22 +288,35 @@ final class AppModel: ObservableObject {
         showSearchResults = !recent.isEmpty
     }
 
-    private func performSearch(showErrors: Bool) async {
-        let query = searchText.trimmingCharacters(in: .whitespaces)
+    /** Läuft im Hintergrund (in [searchTask]); Zustand nur über `onMain`. */
+    private func performSearch(query: String, near: LatLon?, showErrors: Bool) {
         guard !query.isEmpty else { return }
-        let cacheKey = searchCacheKey(query)
-        searching = true
-        defer { if !Task.isCancelled { searching = false } }
+        let cacheKey = onMain { searchCacheKey(query) }
+        onMain { searching = true }
+        defer { onMain { if !Job.isCancelled { searching = false } } }
         do {
-            let result = try await SearchFetcher.search(query, near: currentPosition) { [weak self] partial in
+            let result = try SearchFetcher.search(query, near: near) { [weak self] partial in
                 // Nominatim-Treffer sofort zeigen, die Marken-/POI-Suche kommt danach dazu.
-                guard let self, !partial.isEmpty, self.isStillSearching(query, explicit: showErrors) else { return }
-                self.searchResults = partial
-                self.showSearchResults = true
-                // Ergebnisse sind da — die Marken-Ergänzung läuft still im Hintergrund weiter.
-                self.searching = false
+                onMain {
+                    guard let self, !Job.isCancelled, !partial.isEmpty, self.isStillSearching(query, explicit: showErrors) else { return }
+                    self.searchResults = partial
+                    self.showSearchResults = true
+                    // Ergebnisse sind da — die Marken-Ergänzung läuft still im Hintergrund weiter.
+                    self.searching = false
+                }
             }
-            if Task.isCancelled { return }
+            onMain { applySearchResult(result, query: query, cacheKey: cacheKey, showErrors: showErrors) }
+        } catch {
+            onMain {
+                if Job.isCancelled { return }
+                if showErrors { showToast(L("Suche fehlgeschlagen. Internetverbindung prüfen.")) }
+            }
+        }
+    }
+
+    private func applySearchResult(_ result: SearchFetchResult, query: String, cacheKey: String, showErrors: Bool) {
+        do {
+            if Job.isCancelled { return }
             if !result.usedOfflineSearch {
                 if searchCache.count > 50 { searchCache.removeAll() }
                 searchCache[cacheKey] = (result.results, Date())
@@ -316,11 +326,8 @@ final class AppModel: ObservableObject {
             guard isStillSearching(query, explicit: showErrors) else { return }
             searchResults = result.results
             showSearchResults = !result.results.isEmpty
-            if result.results.isEmpty && showErrors { showToast(String(localized: "Keine Ergebnisse gefunden.")) }
-            if result.usedOfflineSearch { showToast(String(localized: "Treffer aus den Offline-Daten (heruntergeladene Kartenpakete).")) }
-        } catch {
-            if Task.isCancelled { return }
-            if showErrors { showToast(String(localized: "Suche fehlgeschlagen. Internetverbindung prüfen.")) }
+            if result.results.isEmpty && showErrors { showToast(L("Keine Ergebnisse gefunden.")) }
+            if result.usedOfflineSearch { showToast(L("Treffer aus den Offline-Daten (heruntergeladene Kartenpakete).")) }
         }
     }
 
@@ -363,22 +370,33 @@ final class AppModel: ObservableObject {
 
     func searchNearby(_ category: NearbyCategory) {
         guard let center = currentPosition else {
-            showToast(String(localized: "Standort noch nicht verfügbar."))
+            showToast(L("Standort noch nicht verfügbar."))
             return
         }
-        showToast(String(localized: "Suche in der Nähe …"))
-        Task {
-            if category == .fuel, !settings.tankerkoenigKey.trimmingCharacters(in: .whitespaces).isEmpty,
-               await showFuelPrices(center: center) {
+        showToast(L("Suche in der Nähe …"))
+        let hasFuelKey = !settings.tankerkoenigKey.trimmingCharacters(in: .whitespaces).isEmpty
+        Job.run { [self] in
+            if category == .fuel, hasFuelKey, showFuelPrices(center: center) {
                 return
             }
             do {
-                let places = try await OverpassClient.fetchNearby(center: center, radiusMeters: 15_000, tags: category.tags, fallbackName: category.label)
+                let places = try OverpassClient.fetchNearby(center: center, radiusMeters: 15_000, tags: category.tags, fallbackName: category.label)
                 let sorted = places.sorted {
                     GeoUtils.distanceMeters(center, LatLon($0.lat, $0.lon)) < GeoUtils.distanceMeters(center, LatLon($1.lat, $1.lon))
                 }.prefix(30)
+                onMain { applyNearby(Array(sorted), center: center) }
+            } catch AppError.offlineMode {
+                onMain { showToast(L("„In der Nähe“ braucht Internet (Offline-Modus ist an).")) }
+            } catch {
+                onMain { showToast(L("Umkreissuche fehlgeschlagen.")) }
+            }
+        }
+    }
+
+    private func applyNearby(_ sorted: [OverpassPlace], center: LatLon) {
+        do {
                 if sorted.isEmpty {
-                    showToast(String(localized: "Nichts in der Nähe gefunden."))
+                    showToast(L("Nichts in der Nähe gefunden."))
                     return
                 }
                 searchResults = sorted.map { place in
@@ -389,11 +407,6 @@ final class AppModel: ObservableObject {
                 }
                 showSearchResults = true
                 toast = nil
-            } catch AppError.offlineMode {
-                showToast(String(localized: "„In der Nähe“ braucht Internet (Offline-Modus ist an)."))
-            } catch {
-                showToast(String(localized: "Umkreissuche fehlgeschlagen."))
-            }
         }
     }
 
@@ -401,31 +414,36 @@ final class AppModel: ObservableObject {
      * Tankstellen mit aktuellem Preis (Tankerkönig, 10 km). false = ging nicht (Schlüssel falsch,
      * kein Netz) — dann sucht [searchNearby] wie ohne Schlüssel in OpenStreetMap.
      */
-    private func showFuelPrices(center: LatLon) async -> Bool {
+    /** Läuft im Hintergrund. */
+    private func showFuelPrices(center: LatLon) -> Bool {
+        let (fuelType, sortByPrice, apiKey) = onMain { (settings.fuelType, settings.fuelSortByPrice, settings.tankerkoenigKey) }
         do {
-            let stations = try await TankerkoenigClient.stations(near: center, radiusKm: 10, fuel: settings.fuelType,
-                                                                 sortByPrice: settings.fuelSortByPrice, apiKey: settings.tankerkoenigKey)
+            let stations = try TankerkoenigClient.stations(near: center, radiusKm: 10, fuel: fuelType,
+                                                                 sortByPrice: sortByPrice, apiKey: apiKey)
             guard !stations.isEmpty else { return false }
             // Bei „nach Preis“ liefert die API nur offene Tankstellen mit Preis; geschlossene ans Ende.
             let sorted = stations.filter { $0.price != nil } + stations.filter { $0.price == nil }
-            searchResults = sorted.prefix(30).map { station in
+            let results = sorted.prefix(30).map { station -> SearchResult in
                 let name = station.place.map { "\(station.name) (\($0))" } ?? station.name
                 let distance = FormatUtils.formatDistance(station.distanceKm * 1000)
                 // Preis steht als Tafel rechts in der Zeile (FuelPriceView), nicht im Text.
                 return SearchResult(displayName: "\(name) · \(distance)", lat: station.lat, lon: station.lon, boundingBox: nil,
-                                    fuelType: settings.fuelType, fuelPrice: station.price)
+                                    fuelType: fuelType, fuelPrice: station.price)
             }
-            showSearchResults = true
-            showToast(settings.tankerkoenigKey.trimmingCharacters(in: .whitespaces) == TankerkoenigClient.demoKey
-                      ? String(localized: "Demo-Schlüssel: Tankstellen echt, Preise nicht.") : String(localized: "Preise: Tankerkönig (MTS-K)"))
+            onMain {
+                searchResults = results
+                showSearchResults = true
+                showToast(apiKey.trimmingCharacters(in: .whitespaces) == TankerkoenigClient.demoKey
+                          ? L("Demo-Schlüssel: Tankstellen echt, Preise nicht.") : L("Preise: Tankerkönig (MTS-K)"))
+            }
             return true
         } catch AppError.server(let message) {
-            showToast(String(localized: "Tankerkönig: \(message) — zeige Tankstellen ohne Preise."))
+            onMain { showToast(L("Tankerkönig: %@ — zeige Tankstellen ohne Preise.", "\(message)")) }
         } catch {
-            showToast(String(localized: "Spritpreise nicht erreichbar — zeige Tankstellen ohne Preise."))
+            onMain { showToast(L("Spritpreise nicht erreichbar — zeige Tankstellen ohne Preise.")) }
         }
         // Meldung kurz stehen lassen, bevor die OSM-Suche ihren eigenen Hinweis zeigt.
-        try? await Task.sleep(nanoseconds: 1_500_000_000)
+        try? Job.sleep(nanoseconds: 1_500_000_000)
         return false
     }
 
@@ -441,10 +459,10 @@ final class AppModel: ObservableObject {
         var failed = false
     }
 
-    @Published var poiSelection: PoiSelection? {
+    @Live var poiSelection: PoiSelection? {
         didSet { if poiSelection == nil { poiTask?.cancel(); map.setSelectedPoi(nil) } }
     }
-    private var poiTask: Task<Void, Never>?
+    private var poiTask: Job?
 
     private func onMapTap(_ tap: MapTap) {
         guard !navigationActive, !pickingFavoriteLocation else { return }
@@ -460,21 +478,27 @@ final class AppModel: ObservableObject {
         } else if !tap.hasPoiSymbols {
             // Karte ohne POI-Symbole: nächsten benannten Ort suchen, Blatt erst bei Treffer öffnen.
             poiTask?.cancel()
-            poiTask = Task {
+            poiTask = Job.run { [weak self] in
                 do {
-                    guard let details = try await PoiDetailsClient.fetchNearest(tap.point, radiusMeters: tap.radiusMeters) else {
-                        if !Task.isCancelled { showToast(String(localized: "Hier ist kein Ort mit Namen eingetragen.")) }
-                        return
+                    let found = try PoiDetailsClient.fetchNearest(tap.point, radiusMeters: tap.radiusMeters)
+                    onMain {
+                        guard let self else { return }
+                        guard let details = found else {
+                            if !Job.isCancelled { self.showToast(L("Hier ist kein Ort mit Namen eingetragen.")) }
+                            return
+                        }
+                        if Job.isCancelled { return }
+                        var selection = PoiSelection(name: details.name, point: details.point)
+                        selection.details = details
+                        selection.loading = false
+                        self.poiSelection = selection
+                        self.map.setSelectedPoi(details.point)
                     }
-                    if Task.isCancelled { return }
-                    var selection = PoiSelection(name: details.name, point: details.point)
-                    selection.details = details
-                    selection.loading = false
-                    poiSelection = selection
-                    map.setSelectedPoi(details.point)
                 } catch {
-                    if !Task.isCancelled {
-                        showToast(NetworkPolicy.fullyOffline ? String(localized: "Ort-Infos brauchen Internet (Offline-Modus ist an).") : String(localized: "Ort-Infos konnten nicht geladen werden."))
+                    onMain {
+                        if !Job.isCancelled {
+                            self?.showToast(NetworkPolicy.fullyOffline ? L("Ort-Infos brauchen Internet (Offline-Modus ist an).") : L("Ort-Infos konnten nicht geladen werden."))
+                        }
                     }
                 }
             }
@@ -490,20 +514,22 @@ final class AppModel: ObservableObject {
         poiSelection = selection
         let id = selection.id
         poiTask?.cancel()
-        poiTask = Task {
+        poiTask = Job.run { [weak self] in
             let details: PoiDetails?
             let failed: Bool
             do {
-                details = try await PoiDetailsClient.fetch(name: selection.name, near: selection.point)
+                details = try PoiDetailsClient.fetch(name: selection.name, near: selection.point)
                 failed = false
             } catch {
                 details = nil
                 failed = true
             }
-            guard !Task.isCancelled, poiSelection?.id == id else { return }
-            poiSelection?.details = details
-            poiSelection?.loading = false
-            poiSelection?.failed = failed
+            onMain {
+                guard let self, !Job.isCancelled, self.poiSelection?.id == id else { return }
+                self.poiSelection?.details = details
+                self.poiSelection?.loading = false
+                self.poiSelection?.failed = failed
+            }
         }
     }
 
@@ -518,10 +544,9 @@ final class AppModel: ObservableObject {
     func savePoiAsFavorite(_ selection: PoiSelection) {
         let point = selection.details?.point ?? selection.point
         poiSelection = nil
-        // Zweites Blatt erst öffnen, wenn das Detail-Blatt zu ist (sonst zeigt SwiftUI es nicht).
-        Task {
-            try? await Task.sleep(nanoseconds: 600_000_000)
-            pendingFavorite = PendingFavorite(name: selection.name, point: point)
+        // Zweites Blatt erst öffnen, wenn das Detail-Blatt zu ist.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            self?.pendingFavorite = PendingFavorite(name: selection.name, point: point)
         }
     }
 
@@ -537,7 +562,7 @@ final class AppModel: ObservableObject {
     }
 
     static func defaultLabel(_ point: LatLon) -> String {
-        String(format: String(localized: "Kartenpunkt (%.4f, %.4f)"), point.latitude, point.longitude)
+        String(format: L("Kartenpunkt (%.4f, %.4f)"), point.latitude, point.longitude)
     }
 
     func addDestination(_ point: LatLon, label: String? = nil) {
@@ -548,12 +573,15 @@ final class AppModel: ObservableObject {
     }
 
     func removeWaypoints(at offsets: IndexSet) {
-        waypoints.remove(atOffsets: offsets)
+        for index in offsets.sorted(by: >) where waypoints.indices.contains(index) { waypoints.remove(at: index) }
         waypointsChanged()
     }
 
-    func moveWaypoints(from source: IndexSet, to destination: Int) {
-        waypoints.move(fromOffsets: source, toOffset: destination)
+    /** Ein Ziel von [source] nach [destination] verschieben (Zielindex nach dem Entfernen, wie UITableView). */
+    func moveWaypoint(from source: Int, to destination: Int) {
+        guard waypoints.indices.contains(source) else { return }
+        let item = waypoints.remove(at: source)
+        waypoints.insert(item, at: min(max(destination, 0), waypoints.count))
         waypointsChanged()
     }
 
@@ -593,11 +621,11 @@ final class AppModel: ObservableObject {
     /** [startNavigationAfter] = gleich losnavigieren (Widget/Siri „Nach Hause“); [afterSuccess] = danach ausführen. */
     func calculateRoute(startNavigationAfter: Bool = false, afterSuccess: (() -> Void)? = nil) {
         guard !waypoints.isEmpty else {
-            showToast(String(localized: "Bitte zuerst ein Ziel wählen."))
+            showToast(L("Bitte zuerst ein Ziel wählen."))
             return
         }
         guard let start = currentPosition else {
-            showToast(String(localized: "Standort noch nicht verfügbar."))
+            showToast(L("Standort noch nicht verfügbar."))
             return
         }
         if navigationActive { stopNavigation() }
@@ -606,25 +634,35 @@ final class AppModel: ObservableObject {
         // OSRM liefert Alternativrouten nur bei genau Start + Ziel (kein Zwischenstopp, keine Tour).
         let alternatives = request.points.count == 2 && activeTour == nil && settings.alternativeRoutes
         routeLoading = true
-        Task {
+        let profile = settings.routingProfile
+        let avoid = activeTour == nil ? settings.avoidOptions : .none
+        Job.run { [self] in
+            let outcome = Result { try RouteFetcher.getRoutes(request.points, alternatives: alternatives, profile: profile, avoid: avoid) }
+            onMain { applyRouteResult(outcome, request: request, startNavigationAfter: startNavigationAfter, afterSuccess: afterSuccess) }
+        }
+    }
+
+    private func applyRouteResult(_ outcome: Result<RouteFetchResult, Error>, request: (points: [LatLon], finish: (OsrmRoute) -> OsrmRoute),
+                                  startNavigationAfter: Bool, afterSuccess: (() -> Void)?) {
+        do {
             defer { routeLoading = false }
             do {
-                let result = try await RouteFetcher.getRoutes(request.points, alternatives: alternatives, profile: settings.routingProfile, avoid: activeTour == nil ? settings.avoidOptions : .none)
+                let result = try outcome.get()
                 routeOptions = result.routes.map(request.finish)
                 selectRoute(0)
                 fitRouteInView(routeOptions[0])
-                if result.usedOfflineRouting { showToast(String(localized: "Offline-Route berechnet.")) }
+                if result.usedOfflineRouting { showToast(L("Offline-Route berechnet.")) }
                 if let note = result.avoidNote { showToast(note) }
                 if startNavigationAfter { startNavigation() }
                 afterSuccess?()
             } catch let error as OfflineRoutingError {
                 restoreWalkProfile()
-                alertMessage = String(localized: "Keine Internetverbindung – und offline ging es auch nicht:\n\(error.localizedDescription)")
+                alertMessage = L("Keine Internetverbindung – und offline ging es auch nicht:\n%@", "\(error.localizedDescription)")
             } catch {
                 restoreWalkProfile()
                 alertMessage = RouteFetcher.isConnectivityError(error)
-                    ? String(localized: "Route konnte nicht berechnet werden. Internetverbindung prüfen oder unter „Offline-Karten“ ein Paket für dieses Gebiet herunterladen.")
-                    : String(localized: "Keine Route gefunden. Ist das Ziel mit „\(settings.routingProfile.label)“ erreichbar?")
+                    ? L("Route konnte nicht berechnet werden. Internetverbindung prüfen oder unter „Offline-Karten“ ein Paket für dieses Gebiet herunterladen.")
+                    : L("Keine Route gefunden. Ist das Ziel mit „%@“ erreichbar?", "\(settings.routingProfile.label)")
             }
         }
     }
@@ -651,19 +689,19 @@ final class AppModel: ObservableObject {
         guard let route = lastRoute else { return }
         let corridor = RouteCorridor.chunks(route.geometry)
         guard !corridor.isEmpty else { return }
-        let destination = waypoints.last.map { $0.label.components(separatedBy: ",").first ?? $0.label } ?? String(localized: "Ziel")
-        let date = Date().formatted(date: .abbreviated, time: .omitted)
-        let dark = UITraitCollection.current.userInterfaceStyle == .dark
-        OfflineMapsManager.shared.downloadCorridor(name: String(localized: "Route nach \(destination) (\(date))"), corridor: corridor,
+        let destination = waypoints.last.map { $0.label.components(separatedBy: ",").first ?? $0.label } ?? L("Ziel")
+        let date = Fmt.date(Date())
+        let dark = Theme.isDark
+        OfflineMapsManager.shared.downloadCorridor(name: L("Route nach %@ (%@)", "\(destination)", "\(date)"), corridor: corridor,
                                                    styleURL: dark ? MapController.darkStyleURL : MapController.lightStyleURL)
         let tiles = RouteCorridor.tileCount(corridor, minZoom: 6, maxZoom: 14)
-        showToast(String(localized: "Route wird offline gesichert (≈ \(tiles.formatted()) Kacheln) — App dabei geöffnet lassen."))
+        showToast(L("Route wird offline gesichert (≈ %@ Kacheln) — App dabei geöffnet lassen.", "\(Fmt.number(tiles))"))
     }
 
     // MARK: - Ankommen um …
 
     /** Vorgabe für das Blatt „Ankommen um …“ (z.B. Terminbeginn); nil = jetzt + Fahrzeit. */
-    @Published var plannedArrival: Date?
+    @Live var plannedArrival: Date?
 
     func openArrivalPlanner() {
         guard lastRoute != nil else { return }
@@ -673,13 +711,20 @@ final class AppModel: ObservableObject {
     /** Termin aus dem Kalender: Ort als Ziel, Route berechnen, dann „Ankommen um“ mit Terminbeginn öffnen. */
     func planTrip(_ trip: CalendarTrip) {
         requestedSheet = .some(nil)
-        Task {
+        let near = currentPosition
+        Job.run { [weak self] in
             var point = trip.point
             if point == nil {
-                point = try? await NominatimClient.search(trip.location, near: currentPosition).first?.point
+                point = try? NominatimClient.search(trip.location, near: near).first?.point
             }
+            onMain { self?.applyTripPlace(trip, point: point) }
+        }
+    }
+
+    private func applyTripPlace(_ trip: CalendarTrip, point: LatLon?) {
+        do {
             guard let point else {
-                showToast(String(localized: "Ort des Termins nicht gefunden: \(trip.location)"))
+                showToast(L("Ort des Termins nicht gefunden: %@", "\(trip.location)"))
                 return
             }
             if navigationActive { stopNavigation() }
@@ -689,8 +734,7 @@ final class AppModel: ObservableObject {
             map.ease(center: point, zoom: 14)
             plannedArrival = trip.start
             calculateRoute(afterSuccess: { [weak self] in
-                Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 700_000_000)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
                     self?.openArrivalPlanner()
                 }
             })
@@ -702,11 +746,14 @@ final class AppModel: ObservableObject {
         guard let route = lastRoute, let destination = waypoints.last else { return }
         let departure = DeparturePlanner.departure(arrival: arrival, durationSeconds: route.duration, bufferMinutes: settings.departureBuffer)
         let name = destination.label.components(separatedBy: ",").first ?? destination.label
-        Task {
-            if await DeparturePlanner.scheduleReminder(departure: departure, arrival: arrival, destination: name, point: destination.point) {
-                showToast(String(localized: "Erinnerung um \(departure.formatted(date: .omitted, time: .shortened)) gestellt."))
-            } else {
-                showToast(String(localized: "Mitteilungen sind für LumoGo aus — in den iPhone-Einstellungen erlauben."))
+        Job.run { [weak self] in
+            let ok = DeparturePlanner.scheduleReminder(departure: departure, arrival: arrival, destination: name, point: destination.point)
+            onMain {
+                if ok {
+                    self?.showToast(L("Erinnerung um %@ gestellt.", "\(Fmt.time(departure))"))
+                } else {
+                    self?.showToast(L("Mitteilungen sind für LumoGo aus — in den iPhone-Einstellungen erlauben."))
+                }
             }
         }
     }
@@ -729,13 +776,16 @@ final class AppModel: ObservableObject {
         guard settings.fuelCostEnabled, !key.isEmpty, key != TankerkoenigClient.demoKey,
               Date().timeIntervalSince(fuelPriceFetchedAt) > 30 * 60, let center = currentPosition else { return }
         fuelPriceTask?.cancel()
-        fuelPriceTask = Task {
-            guard let stations = try? await TankerkoenigClient.stations(near: center, radiusKm: 5, fuel: settings.fuelType,
+        let fuelType = settings.fuelType
+        fuelPriceTask = Job.run { [weak self] in
+            guard let stations = try? TankerkoenigClient.stations(near: center, radiusKm: 5, fuel: fuelType,
                                                                         sortByPrice: false, apiKey: key) else { return }
             let prices = stations.compactMap(\.price).filter { $0 > 0.5 && $0 < 4 }
-            guard !prices.isEmpty, !Task.isCancelled else { return }
-            fuelPrice = (prices.reduce(0, +) / Double(prices.count), true)
-            fuelPriceFetchedAt = Date()
+            onMain {
+                guard let self, !prices.isEmpty, !Job.isCancelled else { return }
+                self.fuelPrice = (prices.reduce(0, +) / Double(prices.count), true)
+                self.fuelPriceFetchedAt = Date()
+            }
         }
     }
 
@@ -759,10 +809,12 @@ final class AppModel: ObservableObject {
     private func updateRouteWeather(_ route: OsrmRoute) {
         routeWeather = nil
         guard settings.routeWeather else { return }
-        Task {
-            guard let weather = try? await WeatherClient.forecast(along: route.geometry, durationSeconds: route.duration),
-                  lastRoute == route else { return }
-            routeWeather = weather
+        Job.run { [weak self] in
+            guard let weather = try? WeatherClient.forecast(along: route.geometry, durationSeconds: route.duration) else { return }
+            onMain {
+                guard let self, self.lastRoute == route else { return }
+                self.routeWeather = weather
+            }
         }
     }
 
@@ -783,11 +835,13 @@ final class AppModel: ObservableObject {
         elevationProfile = nil
         guard settings.routePreviewEnabled else { return }
         let samples = ElevationProfileBuilder.samplePoints(route.geometry)
-        Task {
-            guard let elevations = try? await ElevationClient.fetchElevations(samples.map(\.0)),
-                  elevations.count == samples.count,
-                  lastRoute == route else { return }
-            elevationProfile = ElevationProfileBuilder.build(samples, elevations)
+        Job.run { [weak self] in
+            guard let elevations = try? ElevationClient.fetchElevations(samples.map(\.0)),
+                  elevations.count == samples.count else { return }
+            onMain {
+                guard let self, self.lastRoute == route else { return }
+                self.elevationProfile = ElevationProfileBuilder.build(samples, elevations)
+            }
         }
     }
 
@@ -795,7 +849,7 @@ final class AppModel: ObservableObject {
 
     func startNavigation() {
         guard let route = lastRoute else {
-            showToast(String(localized: "Bitte zuerst eine Route berechnen."))
+            showToast(L("Bitte zuerst eine Route berechnen."))
             return
         }
         let newTracker = RouteProgressTracker(route: route)
@@ -837,53 +891,6 @@ final class AppModel: ObservableObject {
             updateHud(current, newTracker)
             map.ease(center: current, zoom: navZoom(loc.speed), pitch: currentTilt(), heading: cameraHeading())
         }
-        if settings.liveActivityEnabled {
-            liveActivity.start(destination: waypoints.last.map { $0.label.components(separatedBy: ",").first ?? $0.label } ?? String(localized: "Ziel"),
-                               backgroundHex: settings.resolvedHudBackgroundHex,
-                               textHex: settings.hudTextHex ?? HexColor.contrastText(on: settings.resolvedHudBackgroundHex),
-                               state: liveActivityState())
-        }
-    }
-
-    /** Zustand fürs Navigations-Widget: HUD-Texte + schematische Route um die Position (Fahrtrichtung oben). */
-    private func navWidgetState(_ current: LatLon, _ tracker: RouteProgressTracker, displayed: NavStep) -> NavWidgetState {
-        // „Danach“: das Manöver nach dem gerade angezeigten.
-        let shownIsNext = displayed.maneuverPoint == tracker.nextManeuver().maneuverPoint
-        let then = tracker.maneuver(after: shownIsNext ? 2 : 1)
-        let route = NavWidgetPublisher.localMeters(tracker.geometryAround(current), origin: current, heading: navBearing)
-        let maneuver = NavWidgetPublisher.localMeters([displayed.maneuverPoint], origin: current, heading: navBearing).first
-        let background = settings.resolvedHudBackgroundHex
-        return NavWidgetState(
-            active: true,
-            distanceText: hud.distanceText,
-            instruction: hud.instruction,
-            symbolName: hud.icon.symbolName,
-            symbolRotation: hud.icon.rotationDegrees,
-            thenInstruction: then.flatMap { $0.maneuverType == "arrive" ? String(localized: "Ziel erreichen") : $0.instruction },
-            etaText: hud.etaText,
-            remainingText: hud.summaryText,
-            destination: waypoints.last.map { $0.label.components(separatedBy: ",").first ?? $0.label } ?? String(localized: "Ziel"),
-            updatedAt: Date(),
-            backgroundHex: Int(background),
-            textHex: Int(settings.hudTextHex ?? HexColor.contrastText(on: background)),
-            routeHex: Int(settings.routeHex),
-            route: route,
-            maneuver: maneuver
-        )
-    }
-
-    /** Anzeige für Sperrbildschirm/Dynamic Island — dieselben Texte wie das HUD. */
-    private func liveActivityState() -> NavActivityAttributes.ContentState {
-        let instruction = hud.instruction.isEmpty ? (tracker?.currentInstruction() ?? "") : hud.instruction
-        return NavActivityAttributes.ContentState(
-            distanceText: hud.distanceText,
-            instruction: instruction,
-            symbolName: hud.icon.symbolName,
-            symbolRotation: hud.icon.rotationDegrees,
-            etaText: hud.etaText,
-            remainingText: hud.summaryText,
-            arrived: false
-        )
     }
 
     /** „Beenden“-Knopf: wie [stopNavigation], merkt aber den Parkplatz, wenn man schon am Ziel ist. */
@@ -899,7 +906,7 @@ final class AppModel: ObservableObject {
             if profileBeforeWalk != nil {
                 if arrived {
                     forgetParking()
-                    showToast(String(localized: "Am Auto angekommen."))
+                    showToast(L("Am Auto angekommen."))
                 }
                 restoreWalkProfile()
             } else if settings.parkingMemory, settings.routingProfile == .car, let pos = currentPosition,
@@ -915,8 +922,6 @@ final class AppModel: ObservableObject {
         resetGuidanceExtras()
         restAreaTask?.cancel()
         restAreaTask = nil
-        liveActivity.end(arrived: arrived)
-        navWidget.clear()
         navigationActive = false
         arrivalDate = nil
         sharedArrival = nil
@@ -933,9 +938,8 @@ final class AppModel: ObservableObject {
         map.ease(pitch: currentTilt(), heading: 0)
         if wasNavigating, let shared = pendingSharedPlace {
             pendingSharedPlace = nil
-            Task {
-                try? await Task.sleep(nanoseconds: 1_500_000_000)
-                applySharedPlace(shared)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                self?.applySharedPlace(shared)
             }
         }
     }
@@ -1071,7 +1075,7 @@ final class AppModel: ObservableObject {
         }
 
         if tracker.isFinished && tracker.distanceToNextManeuver(display) < 15 {
-            say(profileBeforeWalk != nil ? String(localized: "Sie sind an Ihrem Auto.") : String(localized: "Sie haben Ihr Ziel erreicht."))
+            say(profileBeforeWalk != nil ? L("Sie sind an Ihrem Auto.") : L("Sie haben Ihr Ziel erreicht."))
             if profileBeforeWalk == nil { logCompletedTrip() }
             stopNavigation(arrived: true)
             return
@@ -1113,9 +1117,9 @@ final class AppModel: ObservableObject {
         guard !route.nodeLegs.isEmpty else { return }
         let routeId = route.id
         let includeHazards = settings.hazardWarnings || settings.speedCameraWarnings
-        speedLimitTask = Task {
-            await SpeedLimitMap.load(nodeLegs: route.nodeLegs, geometry: route.geometry, includeHazards: includeHazards) { [weak self] segments, junctions, hazards in
-                guard let self, self.navigationActive, self.lastRoute?.id == routeId else { return }
+        speedLimitTask = Job.run {
+            SpeedLimitMap.load(nodeLegs: route.nodeLegs, geometry: route.geometry, includeHazards: includeHazards) { [weak self] segments, junctions, hazards in
+                guard let self, !Job.isCancelled, self.navigationActive, self.lastRoute?.id == routeId else { return }
                 self.speedLimits.replace(segments, junctions: junctions, hazards: hazards)
                 self.updateMotorwayPois(route)
                 self.routeHazards = HazardDetector.project(hazards, line: route.geometry, cumulative: self.cumulativeDistances(route))
@@ -1141,11 +1145,13 @@ final class AppModel: ObservableObject {
             speedLimits.peekSegment(at: point, maxDistanceMeters: 40)?.motorway ?? false
         }
         guard restAreaTask == nil, settings.motorwayBar, speedLimits.segments.contains(where: \.motorway) else { return }
-        restAreaTask = Task {
-            guard let places = try? await MotorwayInfo.fetchRestAreas(line: route.geometry, cumulative: cumulative),
-                  !Task.isCancelled, navigationActive, lastRoute?.id == route.id else { return }
-            restAreaPlaces = places
-            updateMotorwayPois(route)
+        restAreaTask = Job.run { [weak self] in
+            guard let places = try? MotorwayInfo.fetchRestAreas(line: route.geometry, cumulative: cumulative) else { return }
+            onMain {
+                guard let self, !Job.isCancelled, self.navigationActive, self.lastRoute?.id == route.id else { return }
+                self.restAreaPlaces = places
+                self.updateMotorwayPois(route)
+            }
         }
     }
 
@@ -1263,11 +1269,11 @@ final class AppModel: ObservableObject {
         }
         guard movingSeconds >= Double(settings.breakReminderMinutes * 60 * (breaksAnnounced + 1)) else { return }
         breaksAnnounced += 1
-        var text = String(localized: "Du fährst seit \(FormatUtils.formatDuration((movingSeconds / 60).rounded() * 60)). Zeit für eine Pause.")
+        var text = L("Du fährst seit %@. Zeit für eine Pause.", "\(FormatUtils.formatDuration((movingSeconds / 60).rounded() * 60))")
         if let tracker, let position = lastDisplayPosition {
             let traveled = tracker.traveled(position)
             if let rest = motorwayPois.filter({ ($0.kind == .services || $0.kind == .restArea) && $0.along > traveled + 500 }).min(by: { $0.along < $1.along }) {
-                text += " " + String(localized: "Nächste Rastmöglichkeit: \(rest.title) in \(FormatUtils.formatDistance(rest.along - traveled)).")
+                text += " " + L("Nächste Rastmöglichkeit: %@ in %@.", "\(rest.title)", "\(FormatUtils.formatDistance(rest.along - traveled))")
             }
         }
         say(text)
@@ -1279,7 +1285,7 @@ final class AppModel: ObservableObject {
         lastGoodFix = nil
         deadReckoning = nil
         tunnelTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.tunnelTick() }
+            self?.tunnelTick()
         }
     }
 
@@ -1377,7 +1383,7 @@ final class AppModel: ObservableObject {
               now.timeIntervalSince(speedingSince!) >= 3 else { return }
         if let last = lastSpeedWarning, last.limit == limit, now.timeIntervalSince(last.at) < 120 { return }
         lastSpeedWarning = (limit, now)
-        say(String(localized: "Achtung, Tempolimit \(limit)."))
+        say(L("Achtung, Tempolimit %lld.", Int(limit)))
     }
 
     /** Kompass dreht den Pfeil nur im freien Modus und nur, wenn gerade kein GPS-Kurs vorliegt. */
@@ -1401,11 +1407,20 @@ final class AppModel: ObservableObject {
         let request = routeRequest(from: current)
         guard request.points.count >= 2 else { return }
         reroutingInProgress = true
-        if announce { say(String(localized: "Route wird neu berechnet."), interrupt: true) }
-        Task {
+        if announce { say(L("Route wird neu berechnet."), interrupt: true) }
+        let profile = settings.routingProfile
+        let avoid = activeTour == nil ? settings.avoidOptions : .none
+        Job.run { [weak self] in
+            let outcome = Result { try RouteFetcher.getRoutes(request.points, alternatives: false, profile: profile, avoid: avoid) }
+            onMain { self?.applyReroute(outcome, request: request) }
+        }
+    }
+
+    private func applyReroute(_ outcome: Result<RouteFetchResult, Error>, request: (points: [LatLon], finish: (OsrmRoute) -> OsrmRoute)) {
+        do {
             defer { reroutingInProgress = false }
             do {
-                let result = try await RouteFetcher.getRoutes(request.points, alternatives: false, profile: settings.routingProfile, avoid: activeTour == nil ? settings.avoidOptions : .none)
+                let result = try outcome.get()
                 guard navigationActive, let raw = result.routes.first else { return }
                 let route = request.finish(raw)
                 lastRoute = route
@@ -1421,7 +1436,7 @@ final class AppModel: ObservableObject {
                 say(newTracker.currentInstruction())
                 loadSpeedLimits(route)
             } catch {
-                showToast(String(localized: "Neuberechnung fehlgeschlagen."))
+                showToast(L("Neuberechnung fehlgeschlagen."))
             }
         }
     }
@@ -1447,10 +1462,6 @@ final class AppModel: ObservableObject {
             lanes: settings.laneGuidance && distanceToNext <= 400 ? (next.lanes ?? []) : [],
             roadName: settings.showRoadName ? tracker.currentRoadName(current) : nil
         )
-        if navigationActive {
-            liveActivity.update(liveActivityState())
-            if settings.navWidgetEnabled { navWidget.publish(navWidgetState(current, tracker, displayed: next)) }
-        }
     }
 
     // MARK: - Ankunftszeit teilen
@@ -1458,12 +1469,12 @@ final class AppModel: ObservableObject {
     /** „Ich bin voraussichtlich um 17:42 in … (noch 12 km).“ + Kartenlink zum Ziel. */
     private func etaShareText() -> String? {
         guard navigationActive, let arrival = arrivalDate, let destination = waypoints.last else { return nil }
-        let time = arrival.formatted(date: .omitted, time: .shortened)
+        let time = Fmt.time(arrival)
         let name = destination.label.components(separatedBy: ",").first ?? destination.label
-        let rest = hud.summaryText.components(separatedBy: " · ").first.map { String(localized: " (noch \($0))") } ?? ""
+        let rest = hud.summaryText.components(separatedBy: " · ").first.map { L(" (noch %@)", "\($0)") } ?? ""
         let p = destination.point
         let link = String(format: "https://www.openstreetmap.org/?mlat=%.5f&mlon=%.5f#map=17/%.5f/%.5f", p.latitude, p.longitude, p.latitude, p.longitude)
-        return String(localized: "Ich bin voraussichtlich um \(time) in \(name)\(rest).\n\(link)")
+        return L("Ich bin voraussichtlich um %@ in %@%@.\n%@", "\(time)", "\(name)", "\(rest)", "\(link)")
     }
 
     /** Teilen-Menü; nur wenn wirklich geteilt wurde, gilt die Zeit als „geteilt“ (für den Verschiebe-Hinweis). */
@@ -1511,9 +1522,15 @@ final class AppModel: ObservableObject {
         return 0.75 + 0.25 * t
     }
 
+    /** Antwort auf einen Siri-Kurzbefehl: als Hinweis zeigen und (auch bei stummen Ansagen) vorlesen. */
+    func speakAnswer(_ text: String) {
+        showToast(text)
+        say(text, interrupt: true, force: true)
+    }
+
     /** Hörprobe für die Einstellungen (auch wenn Ansagen aus sind). */
     func previewVoice() {
-        say(String(localized: "In 300 Metern rechts abbiegen auf Hauptstraße. Danach links halten."), interrupt: true, force: true)
+        say(L("In 300 Metern rechts abbiegen auf Hauptstraße. Danach links halten."), interrupt: true, force: true)
     }
 
     /** Kleinster Winkel zwischen zwei Richtungen (0…180°). */
@@ -1562,7 +1579,7 @@ final class AppModel: ObservableObject {
     func compassTapped() {
         if navigationActive {
             northUpNavigation.toggle()
-            showToast(northUpNavigation ? String(localized: "Norden oben") : String(localized: "In Fahrtrichtung"))
+            showToast(northUpNavigation ? L("Norden oben") : L("In Fahrtrichtung"))
             map.ease(heading: cameraHeading(), duration: 0.5)
         } else {
             map.ease(heading: 0, duration: 0.5)
@@ -1582,14 +1599,14 @@ final class AppModel: ObservableObject {
         let point: LatLon
     }
 
-    @Published var pendingFavorite: PendingFavorite?
+    @Live var pendingFavorite: PendingFavorite?
 
     func saveCurrentPositionAsFavorite() {
         guard let pos = currentPosition else {
-            showToast(String(localized: "Standort noch nicht verfügbar."))
+            showToast(L("Standort noch nicht verfügbar."))
             return
         }
-        pendingFavorite = PendingFavorite(name: String(localized: "Mein Standort"), point: pos)
+        pendingFavorite = PendingFavorite(name: L("Mein Standort"), point: pos)
     }
 
     func saveSearchResultAsFavorite(_ result: SearchResult) {
@@ -1605,7 +1622,7 @@ final class AppModel: ObservableObject {
         } else {
             FavoritesStore.add(name: finalName, point: point, symbol: symbol, colorHex: colorHex, group: cleanGroup)
         }
-        showToast(asHome ? String(localized: "Als Zuhause gespeichert.") : String(localized: "Favorit gespeichert."))
+        showToast(asHome ? L("Als Zuhause gespeichert.") : L("Favorit gespeichert."))
     }
 
     /** Favoriten-Pins auf der Karte (Einstellung „Favoriten auf der Karte“). */
@@ -1619,13 +1636,13 @@ final class AppModel: ObservableObject {
     @discardableResult
     func addMarker(_ kind: MarkerKind, note: String = "", at point: LatLon? = nil) -> Bool {
         guard let point = point ?? currentPosition else {
-            showToast(String(localized: "Standort noch nicht verfügbar."))
+            showToast(L("Standort noch nicht verfügbar."))
             return false
         }
         MarkerStore.add(MapMarker(id: UUID().uuidString, kind: kind, note: note, lat: point.latitude, lon: point.longitude, createdAt: Date()))
         refreshFavoriteMarkers()
         if let route = lastRoute, navigationActive { updateMarkerHazards(route) }
-        showToast(String(localized: "\(kind.label) markiert."))
+        showToast(L("%@ markiert.", "\(kind.label)"))
         return true
     }
 
@@ -1682,12 +1699,16 @@ final class AppModel: ObservableObject {
         return RouteProgressTracker(route: route).geometryAround(start, behindMeters: 0, aheadMeters: meters)
     }
 
-    func searchAlongRoute(_ category: AlongRouteCategory) async throws -> [AlongRoutePlace] {
+    /** Auf dem Main-Thread aufrufen; die zurückgegebene Suche dann im Hintergrund ausführen. */
+    func searchAlongRoute(_ category: AlongRouteCategory) -> () throws -> [AlongRoutePlace] {
         let line = routeAhead(meters: Double(settings.alongRouteKm) * 1000)
-        guard line.count >= 2 else { return [] }
         let key = settings.tankerkoenigKey.trimmingCharacters(in: .whitespaces)
-        return try await AlongRouteSearch.search(category, ahead: line, corridorMeters: Double(settings.alongRouteCorridor),
-                                                 fuel: key.isEmpty ? nil : (key, settings.fuelType))
+        let corridor = Double(settings.alongRouteCorridor)
+        let fuel: (String, FuelType)? = key.isEmpty ? nil : (key, settings.fuelType)
+        return {
+            guard line.count >= 2 else { return [] }
+            return try AlongRouteSearch.search(category, ahead: line, corridorMeters: corridor, fuel: fuel)
+        }
     }
 
     /** Ort von „Auf der Route“ als nächsten Halt in der passenden Etappe einfügen und neu berechnen. */
@@ -1698,7 +1719,7 @@ final class AppModel: ObservableObject {
             refreshDestinationMarkers()
             if navigationActive, let raw = lastLocation.map({ LatLon($0.coordinate) }) {
                 reroute(from: raw, legIndex: 0, announce: false)
-                say(String(localized: "Zwischenstopp \(place.name) hinzugefügt."), interrupt: true)
+                say(L("Zwischenstopp %@ hinzugefügt.", "\(place.name)"), interrupt: true)
             } else {
                 calculateRoute()
             }
@@ -1709,7 +1730,7 @@ final class AppModel: ObservableObject {
             waypoints.insert(stop, at: min(waypointOffset + leg, waypoints.count - 1))
             refreshDestinationMarkers()
             reroute(from: raw, legIndex: tracker.currentLegIndex(), announce: false)
-            say(String(localized: "Zwischenstopp \(place.name) hinzugefügt."), interrupt: true)
+            say(L("Zwischenstopp %@ hinzugefügt.", "\(place.name)"), interrupt: true)
         } else {
             let leg = lastRoute.flatMap { route in route.geometry.first.map { RouteProgressTracker(route: route).legIndex(aheadMeters: place.alongMeters, from: $0) } } ?? 0
             var updated = waypoints
@@ -1718,7 +1739,7 @@ final class AppModel: ObservableObject {
             waypointsChanged()
             calculateRoute()
         }
-        showToast(String(localized: "„\(place.name)“ als Zwischenstopp eingefügt."))
+        showToast(L("„%@“ als Zwischenstopp eingefügt.", "\(place.name)"))
     }
 
     // MARK: - GPX-Touren & gespeicherte Routen
@@ -1753,7 +1774,7 @@ final class AppModel: ObservableObject {
         SavedRoutesStore.add(SavedRoute(id: UUID().uuidString, name: tour.name, stops: [], profile: settings.routingProfile.rawValue,
                                         tourId: tour.id, createdAt: Date()))
         startTour(tour)
-        showToast(String(localized: "Tour „\(tour.name)“ (\(FormatUtils.formatDistance(tour.lengthMeters))) geladen."))
+        showToast(L("Tour „%@“ (%@) geladen.", "\(tour.name)", "\(FormatUtils.formatDistance(tour.lengthMeters))"))
         return true
     }
 
@@ -1769,10 +1790,10 @@ final class AppModel: ObservableObject {
         } else {
             guard !waypoints.isEmpty else { return }
             let stops = waypoints.map { SavedStop(label: $0.label, lat: $0.point.latitude, lon: $0.point.longitude) }
-            SavedRoutesStore.add(SavedRoute(id: UUID().uuidString, name: trimmed.isEmpty ? (waypoints.last?.label ?? String(localized: "Route")) : trimmed,
+            SavedRoutesStore.add(SavedRoute(id: UUID().uuidString, name: trimmed.isEmpty ? (waypoints.last?.label ?? L("Route")) : trimmed,
                                             stops: stops, profile: settings.routingProfile.rawValue, tourId: nil, createdAt: Date()))
         }
-        showToast(String(localized: "Route gespeichert."))
+        showToast(L("Route gespeichert."))
     }
 
     /** Gespeicherte Route/Tour laden und berechnen. */
@@ -1780,7 +1801,7 @@ final class AppModel: ObservableObject {
         if let profile = RoutingProfile(rawValue: saved.profile) { settings.routingProfile = profile }
         if let tourId = saved.tourId {
             guard let tour = TourStore.load(id: tourId) else {
-                showToast(String(localized: "Die Tour-Datei fehlt."))
+                showToast(L("Die Tour-Datei fehlt."))
                 return
             }
             startTour(tour)
@@ -1806,14 +1827,14 @@ final class AppModel: ObservableObject {
         switch link {
         case .home:
             guard let home = FavoritesStore.home() else {
-                showToast(String(localized: "Noch kein Zuhause gespeichert — in den Favoriten festlegen."))
+                showToast(L("Noch kein Zuhause gespeichert — in den Favoriten festlegen."))
                 requestedSheet = .some(.favorites)
                 return
             }
             navigateNow(to: home)
         case .favorite(let id):
             guard let favorite = FavoritesStore.list().first(where: { $0.id == id }) else {
-                showToast(String(localized: "Diesen Favoriten gibt es nicht mehr."))
+                showToast(L("Diesen Favoriten gibt es nicht mehr."))
                 return
             }
             navigateNow(to: favorite)
@@ -1830,12 +1851,12 @@ final class AppModel: ObservableObject {
             checkSharedInbox()
         case .car:
             if parkedCar == nil {
-                showToast(String(localized: "Kein Parkplatz gemerkt"))
+                showToast(L("Kein Parkplatz gemerkt"))
             } else {
                 requestedSheet = .some(.parking)
             }
         case .walkToCar:
-            if parkedCar == nil { showToast(String(localized: "Kein Parkplatz gemerkt")) } else { walkToCar() }
+            if parkedCar == nil { showToast(L("Kein Parkplatz gemerkt")) } else { walkToCar() }
         case .open:
             break
         }
@@ -1850,7 +1871,7 @@ final class AppModel: ObservableObject {
         addDestination(favorite.point, label: favorite.name)
         if currentPosition == nil {
             pendingAutoNavigation = true
-            showToast(String(localized: "Warte auf den Standort …"))
+            showToast(L("Warte auf den Standort …"))
         } else {
             calculateRoute(startNavigationAfter: true)
         }
@@ -1865,15 +1886,15 @@ final class AppModel: ObservableObject {
         guard navigationActive, let tracker, let position = lastDisplayPosition else { return nil }
         let distance = FormatUtils.formatDistance(tracker.remainingDistance(position))
         let duration = FormatUtils.formatDuration(tracker.remainingDuration(position))
-        let destination = waypoints.last.map { $0.label.components(separatedBy: ",").first ?? $0.label } ?? String(localized: "Ziel")
-        return String(localized: "Ankunft in \(destination) um \(hud.etaText) – noch \(distance), etwa \(duration).")
+        let destination = waypoints.last.map { $0.label.components(separatedBy: ",").first ?? $0.label } ?? L("Ziel")
+        return L("Ankunft in %@ um %@ – noch %@, etwa %@.", "\(destination)", "\(hud.etaText)", "\(distance)", "\(duration)")
     }
 
     /** Für Siri „Wie geht es weiter?“; nil = keine Navigation. */
     func nextInstructionSentence() -> String? {
         guard navigationActive, let tracker, let position = lastDisplayPosition else { return nil }
         let next = tracker.displayedManeuver(position)
-        return String(localized: "In \(FormatUtils.formatDistance(next.distance)): \(next.step.instruction)")
+        return L("In %@: %@", "\(FormatUtils.formatDistance(next.distance))", "\(next.step.instruction)")
     }
 
     /** Für Siri „Navigation beenden“; false = lief keine. */
@@ -1900,24 +1921,27 @@ final class AppModel: ObservableObject {
         ParkingStore.save(car)
         parkedCar = car
         refreshParkedCarMarker()
-        if announce { showToast(String(localized: "Parkplatz gemerkt – das Auto-Symbol zeigt, wo es steht.")) }
-        Task {
-            guard let address = try? await NominatimClient.reverse(point), parkedCar?.date == car.date else { return }
-            car.address = address
-            car.note = parkedCar?.note
-            car.reminder = parkedCar?.reminder
-            parkedCar = car
-            ParkingStore.save(car)
+        if announce { showToast(L("Parkplatz gemerkt – das Auto-Symbol zeigt, wo es steht.")) }
+        Job.run { [weak self] in
+            guard let address = try? NominatimClient.reverse(point) else { return }
+            onMain {
+                guard let self, self.parkedCar?.date == car.date else { return }
+                car.address = address
+                car.note = self.parkedCar?.note
+                car.reminder = self.parkedCar?.reminder
+                self.parkedCar = car
+                ParkingStore.save(car)
+            }
         }
     }
 
     func rememberParkingHere() {
         guard let pos = currentPosition else {
-            showToast(String(localized: "Standort noch nicht verfügbar."))
+            showToast(L("Standort noch nicht verfügbar."))
             return
         }
         rememberParking(at: pos)
-        showToast(String(localized: "Parkplatz hier gemerkt."))
+        showToast(L("Parkplatz hier gemerkt."))
     }
 
     func forgetParking() {
@@ -1942,12 +1966,15 @@ final class AppModel: ObservableObject {
         parkedCar = car
         ParkingStore.save(car)
         guard let date = car.reminder else { return }
-        Task {
-            if await !ParkingStore.scheduleReminder(at: date, address: car.address) {
-                showToast(String(localized: "Mitteilungen sind für LumoGo aus — in den iPhone-Einstellungen erlauben."))
-                if var current = parkedCar {
+        let address = car.address
+        Job.run { [weak self] in
+            guard !ParkingStore.scheduleReminder(at: date, address: address) else { return }
+            onMain {
+                guard let self else { return }
+                self.showToast(L("Mitteilungen sind für LumoGo aus — in den iPhone-Einstellungen erlauben."))
+                if var current = self.parkedCar {
                     current.reminder = nil
-                    parkedCar = current
+                    self.parkedCar = current
                     ParkingStore.save(current)
                 }
             }
@@ -1968,14 +1995,14 @@ final class AppModel: ObservableObject {
         requestedSheet = .some(nil)
         clearSearch()
         waypoints = []
-        addDestination(car.point, label: car.address.map { String(localized: "Mein Auto, \($0)") } ?? String(localized: "Mein Auto"))
+        addDestination(car.point, label: car.address.map { L("Mein Auto, %@", "\($0)") } ?? L("Mein Auto"))
         if settings.routingProfile != .foot {
             profileBeforeWalk = settings.routingProfile
             settings.routingProfile = .foot
         }
         if currentPosition == nil {
             pendingAutoNavigation = true
-            showToast(String(localized: "Warte auf den Standort …"))
+            showToast(L("Warte auf den Standort …"))
         } else {
             calculateRoute(startNavigationAfter: true)
         }
@@ -1995,7 +2022,7 @@ final class AppModel: ObservableObject {
         guard settings.sharedPlaces else { return }
         if navigationActive {
             pendingSharedPlace = place
-            showToast(String(localized: "„\(place.displayName)“ wird nach der Navigation übernommen."))
+            showToast(L("„%@“ wird nach der Navigation übernommen.", "\(place.displayName)"))
             return
         }
         applySharedPlace(place)

@@ -7,9 +7,9 @@ enum OfflineRoutingError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noData: return String(localized: "Für dieses Gebiet sind keine Offline-Routingdaten heruntergeladen.")
-        case .notOnRoadNetwork: return String(localized: "Start oder Ziel liegt nicht in der Nähe einer offline verfügbaren Straße.")
-        case .noRoute: return String(localized: "Offline wurde keine Verbindung gefunden (evtl. liegt die Strecke teilweise außerhalb der heruntergeladenen Gebiete).")
+        case .noData: return L("Für dieses Gebiet sind keine Offline-Routingdaten heruntergeladen.")
+        case .notOnRoadNetwork: return L("Start oder Ziel liegt nicht in der Nähe einer offline verfügbaren Straße.")
+        case .noRoute: return L("Offline wurde keine Verbindung gefunden (evtl. liegt die Strecke teilweise außerhalb der heruntergeladenen Gebiete).")
         }
     }
 }
@@ -21,13 +21,18 @@ enum OfflineRoutingError: LocalizedError {
  * Autobahn-Ausfahrten). Liefert ein ganz normales [OsrmRoute] — Fortschritt, HUD, Ansagen und
  * Re-Routing funktionieren dadurch unverändert, genau wie beim BRouter-Fallback auf Android.
  */
-actor OfflineRouter {
+final class OfflineRouter {
     static let shared = OfflineRouter()
+
+    /** Ersatz für die frühere `actor`-Isolation: alle Zugriffe nacheinander. */
+    private let lock = NSRecursiveLock()
 
     private var graph: RoadGraph?
     private var loadedIds: [String] = []
 
     func invalidate() {
+        lock.lock()
+        defer { lock.unlock() }
         graph = nil
         loadedIds = []
     }
@@ -55,6 +60,8 @@ actor OfflineRouter {
     }
 
     func route(_ points: [LatLon], profile: RoutingProfile) throws -> OsrmRoute {
+        lock.lock()
+        defer { lock.unlock() }
         guard points.count >= 2 else { throw OfflineRoutingError.noRoute }
         let g = try graph(covering: points)
         var legs: [OsrmLeg] = []
@@ -78,6 +85,8 @@ actor OfflineRouter {
 
     /** Nächste Straße im Offline-Straßennetz: Punkt + Name (sonst Nummer, z.B. „B 170“). */
     func nearestRoad(_ point: LatLon) -> (point: LatLon, name: String)? {
+        lock.lock()
+        defer { lock.unlock() }
         guard let g = try? graph(covering: [point]), let snap = nearestEdge(g, point, .car, maxRings: 1) else { return nil }
         return (snap.point, g.displayName(way: Int(g.edgeWay[snap.edge])))
     }

@@ -6,10 +6,10 @@ import UIKit
  * Pendant zu Androids FusedLocationProvider). Während der Navigation laufen die Updates auch im
  * Hintergrund weiter (`UIBackgroundModes: location`), damit Ansagen bei gesperrtem Display kommen.
  */
-final class LocationService: NSObject, ObservableObject, CLLocationManagerDelegate {
+final class LocationService: NSObject, CLLocationManagerDelegate {
 
     private let manager = CLLocationManager()
-    @Published private(set) var authorizationStatus: CLAuthorizationStatus = .notDetermined
+    @Live private(set) var authorizationStatus: CLAuthorizationStatus = .notDetermined
     var onLocation: ((CLLocation) -> Void)?
     var onHeading: ((Double) -> Void)?
     /** Letzte verlässliche Kompassrichtung (Grad, geografisch Nord), nil = keine/zu ungenau. */
@@ -23,7 +23,7 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
         manager.activityType = .automotiveNavigation
         manager.pausesLocationUpdatesAutomatically = false
         manager.headingFilter = 3
-        authorizationStatus = manager.authorizationStatus
+        authorizationStatus = CLLocationManager.authorizationStatus()
         // Kompasswerte beziehen sich auf die Geräte-Oberkante — bei Querformat umrechnen lassen.
         UIDevice.current.beginGeneratingDeviceOrientationNotifications()
         NotificationCenter.default.addObserver(self, selector: #selector(orientationChanged), name: UIDevice.orientationDidChangeNotification, object: nil)
@@ -40,7 +40,7 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
     }
 
     func start() {
-        if manager.authorizationStatus == .notDetermined {
+        if CLLocationManager.authorizationStatus() == .notDetermined {
             manager.requestWhenInUseAuthorization()
         }
         // Sofort die letzte bekannte Position liefern, statt bis zum ersten frischen Fix zu warten.
@@ -76,9 +76,10 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
         onHeading?(heading)
     }
 
-    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        authorizationStatus = manager.authorizationStatus
-        if manager.authorizationStatus == .authorizedWhenInUse || manager.authorizationStatus == .authorizedAlways {
+    /** Die ältere Variante — wird auf iOS 12 bis heute aufgerufen. */
+    func locationManager(_ manager: CLLocationManager, didChangeAuthorization status: CLAuthorizationStatus) {
+        authorizationStatus = status
+        if status == .authorizedWhenInUse || status == .authorizedAlways {
             manager.startUpdatingLocation()
         }
     }

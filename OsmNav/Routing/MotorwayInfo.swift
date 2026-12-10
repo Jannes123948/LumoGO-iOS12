@@ -68,7 +68,7 @@ enum MotorwayInfo {
             // In Deutschland haben echte Ausfahrten eine Nummer — ohne Nummer ist es meist ein
             // Parkplatz/eine Rastanlage („Am Steinberg“); [mergeRestAreas] präzisiert das.
             if kind == .exit, junction.ref == nil { kind = .restArea }
-            let title = junction.name ?? (kind == .exit ? String(localized: "Ausfahrt") : String(localized: "Abzweig"))
+            let title = junction.name ?? (kind == .exit ? L("Ausfahrt") : L("Abzweig"))
             // OSRMs Abfahrt-Manöver liegt am Ausfahrt-Knoten oder kurz dahinter.
             let ours = maneuvers.contains { $0 >= along - 50 && $0 <= along + 300 }
             return MotorwayPoi(id: "j\(junction.id)", kind: kind, title: title, ref: kind == .exit ? junction.ref : nil,
@@ -89,11 +89,11 @@ enum MotorwayInfo {
 
     /** Hinweis zur Spur vor der eigenen Ausfahrt; [near] = kurz davor. */
     static func exitHintSentence(_ poi: MotorwayPoi, left: Bool, near: Bool) -> String {
-        let side = left ? String(localized: "links") : String(localized: "rechts")
-        if near { return String(localized: "Jetzt \(side) halten – gleich kommt deine Ausfahrt.") }
+        let side = left ? L("links") : L("rechts")
+        if near { return L("Jetzt %@ halten – gleich kommt deine Ausfahrt.", "\(side)") }
         let label = [poi.ref, poi.title].compactMap { $0 }.joined(separator: " ")
-        let subject = poi.kind == .exit ? String(localized: "Ausfahrt \(label)") : label
-        return String(localized: "Bald \(subject) – bitte \(side) einordnen.")
+        let subject = poi.kind == .exit ? L("Ausfahrt %@", "\(label)") : label
+        return L("Bald %@ – bitte %@ einordnen.", "\(subject)", "\(side)")
     }
 
     /** Roher Treffer der Rastanlagen-Abfrage. */
@@ -108,7 +108,7 @@ enum MotorwayInfo {
      * Rastanlagen (`highway=services`) und Parkplätze (`highway=rest_area`) im Umkreis der Route.
      * [line] = ganze Routenlinie; wird für die Abfrage vereinfacht.
      */
-    static func fetchRestAreas(line: [LatLon], cumulative: [Double]) async throws -> [RestAreaPlace] {
+    static func fetchRestAreas(line: [LatLon], cumulative: [Double]) throws -> [RestAreaPlace] {
         guard line.count >= 2 else { return [] }
         let total = cumulative.last ?? 0
         // ≈ 150 Punkte: mit deutlich mehr bricht der öffentliche Server die Abfrage ab.
@@ -119,7 +119,7 @@ enum MotorwayInfo {
         nwr["highway"~"^(services|rest_area)$"](around:500,\(coords));
         out tags center qt;
         """
-        let data = try await OverpassClient.rawQuery(query, retryCount: 2)
+        let data = try OverpassClient.rawQuery(query, retryCount: 2)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let elements = root["elements"] as? [[String: Any]] else { throw AppError.parse }
         return elements.compactMap { el in
@@ -164,7 +164,7 @@ enum MotorwayInfo {
             }
             if added.contains(where: { abs($0.along - along) < 800 }) { continue }
             added.append(MotorwayPoi(id: place.id, kind: place.services ? .services : .restArea,
-                                     title: place.name ?? (place.services ? String(localized: "Rastanlage") : String(localized: "Parkplatz")), ref: nil, along: along))
+                                     title: place.name ?? (place.services ? L("Rastanlage") : L("Parkplatz")), ref: nil, along: along))
         }
         return (result + added).sorted { $0.along < $1.along }
     }

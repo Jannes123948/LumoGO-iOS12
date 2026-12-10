@@ -15,8 +15,8 @@ struct OverpassPlace: Codable, Hashable {
         guard UserDefaults.standard.object(forKey: "show_open_status") as? Bool ?? true,
               let raw = openingHours, let hours = OpeningHours.parse(raw) else { return nil }
         let status = hours.status()
-        if hours.isAlwaysOpen { return String(localized: "24 h geöffnet") }
-        return status.isOpen ? (status.changesSoon ? String(localized: "schließt bald") : String(localized: "geöffnet")) : "geschlossen"
+        if hours.isAlwaysOpen { return L("24 h geöffnet") }
+        return status.isOpen ? (status.changesSoon ? L("schließt bald") : L("geöffnet")) : "geschlossen"
     }
 }
 
@@ -33,29 +33,29 @@ enum OverpassClient {
 
     /** Orte/POIs mit Namen für die Offline-Suche — bewusst OHNE Straßen und Hausadressen
      *  (würden die Abfrage auf dem öffentlichen Server unzuverlässig machen). */
-    static func fetchNamedPlaces(_ bbox: BoundingBox) async throws -> [OverpassPlace] {
+    static func fetchNamedPlaces(_ bbox: BoundingBox) throws -> [OverpassPlace] {
         let b = "\(bbox.south),\(bbox.west),\(bbox.north),\(bbox.east)"
         let keys = ["place", "amenity", "shop", "tourism", "leisure", "office", "craft", "historic", "railway", "natural", "aeroway"]
         let statements = keys.map { "  node[\"name\"][\"\($0)\"](\(b));" }.joined(separator: "\n")
         let query = "[out:json][timeout:60];\n(\n\(statements)\n);\nout center;"
-        return try await execute(query, fallbackName: nil, retryCount: defaultRetryCount)
+        return try execute(query, fallbackName: nil, retryCount: defaultRetryCount)
     }
 
     /** Umkreissuche für eine feste POI-Kategorie ("In der Nähe"); mehrere [tags] = ODER. */
-    static func fetchNearby(center: LatLon, radiusMeters: Int, tags: [(String, String)], fallbackName: String) async throws -> [OverpassPlace] {
+    static func fetchNearby(center: LatLon, radiusMeters: Int, tags: [(String, String)], fallbackName: String) throws -> [OverpassPlace] {
         let around = "around:\(radiusMeters),\(center.latitude),\(center.longitude)"
         let statements = tags.map { key, value in
             "  node[\"\(key)\"=\"\(value)\"](\(around));\n  way[\"\(key)\"=\"\(value)\"](\(around));"
         }.joined(separator: "\n")
         let query = "[out:json][timeout:25];\n(\n\(statements)\n);\nout center;"
-        return try await execute(query, fallbackName: fallbackName, retryCount: defaultRetryCount)
+        return try execute(query, fallbackName: fallbackName, retryCount: defaultRetryCount)
     }
 
     /**
      * POIs einer Kategorie entlang einer Linie (Overpass `around` mit mehreren Koordinaten = Abstand
      * zur Polylinie, nicht zu einzelnen Punkten). [line] sollte vereinfacht sein (≈ 100 Punkte).
      */
-    static func fetchAlongLine(_ line: [LatLon], radiusMeters: Int, tags: [(String, String)], fallbackName: String) async throws -> [OverpassPlace] {
+    static func fetchAlongLine(_ line: [LatLon], radiusMeters: Int, tags: [(String, String)], fallbackName: String) throws -> [OverpassPlace] {
         guard !line.isEmpty else { return [] }
         let coords = line.map { String(format: "%.5f,%.5f", $0.latitude, $0.longitude) }.joined(separator: ",")
         let around = "around:\(radiusMeters),\(coords)"
@@ -63,17 +63,17 @@ enum OverpassClient {
             "  node[\"\(key)\"=\"\(value)\"](\(around));\n  way[\"\(key)\"=\"\(value)\"](\(around));"
         }.joined(separator: "\n")
         let query = "[out:json][timeout:30];\n(\n\(statements)\n);\nout center;"
-        return try await execute(query, fallbackName: fallbackName, retryCount: 2)
+        return try execute(query, fallbackName: fallbackName, retryCount: 2)
     }
 
     /** Namenssuche (Ketten/Marken, die Nominatim oft nicht findet). Nur ein Versuch: läuft bei
      *  jeder Live-Suchtippunterbrechung, Retry-Pausen würden die Suche spürbar verzögern. */
-    static func searchByName(_ query: String, bbox: BoundingBox) async throws -> [OverpassPlace] {
+    static func searchByName(_ query: String, bbox: BoundingBox) throws -> [OverpassPlace] {
         let b = "\(bbox.south),\(bbox.west),\(bbox.north),\(bbox.east)"
         let regex = fuzzyNameRegex(query)
         guard !regex.isEmpty else { return [] }
         let q = "[out:json][timeout:25];\n(\n  node[\"name\"~\"\(regex)\",i](\(b));\n  way[\"name\"~\"\(regex)\",i](\(b));\n);\nout center;"
-        return try await execute(q, fallbackName: nil, retryCount: 1)
+        return try execute(q, fallbackName: nil, retryCount: 1)
     }
 
     /**
@@ -88,27 +88,32 @@ enum OverpassClient {
             .joined(separator: ".*")
     }
 
-    private static func execute(_ query: String, fallbackName: String?, retryCount: Int) async throws -> [OverpassPlace] {
-        try parse(try await rawQuery(query, retryCount: retryCount), fallbackName: fallbackName)
+    private static func execute(_ query: String, fallbackName: String?, retryCount: Int) throws -> [OverpassPlace] {
+        try parse(try rawQuery(query, retryCount: retryCount), fallbackName: fallbackName)
     }
 
     /**
      * Wann ist beim Server wieder ein Abfrage-Platz frei? Liest `/api/status` ("3 slots available
      * now" → 0, "Slot available after: …, in 34 seconds." → 34). nil = unbekannt.
      */
-    static func suggestedWaitSeconds() async -> UInt64? {
+    static func suggestedWaitSeconds() -> UInt64? {
         let url = URL(string: "https://overpass-api.de/api/status")!
-        guard let data = try? await HTTP.data(statusSession, for: URLRequest(url: url)),
+        guard let data = try? HTTP.data(statusSession, for: URLRequest(url: url)),
               let text = String(data: data, encoding: .utf8) else { return nil }
         if text.range(of: "slots? available now", options: .regularExpression) != nil { return 0 }
-        let waits = text.matches(of: /in (\d+) seconds/).compactMap { UInt64($0.1) }
+        let regex = try? NSRegularExpression(pattern: "in (\\d+) seconds")
+        let range = NSRange(text.startIndex..., in: text)
+        let waits = (regex?.matches(in: text, range: range) ?? []).compactMap { match -> UInt64? in
+            guard let r = Range(match.range(at: 1), in: text) else { return nil }
+            return UInt64(text[r])
+        }
         return waits.min()
     }
 
     private static let statusSession = HTTP.session(requestTimeout: 8)
 
     /** Rohe JSON-Antwort einer Overpass-Abfrage (z.B. Straßennetz fürs Offline-Routing). */
-    static func rawQuery(_ query: String, retryCount: Int = defaultRetryCount) async throws -> Data {
+    static func rawQuery(_ query: String, retryCount: Int = defaultRetryCount) throws -> Data {
         var allowed = CharacterSet.alphanumerics
         allowed.insert(charactersIn: "-._~")
         let body = "data=" + (query.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")
@@ -121,13 +126,13 @@ enum OverpassClient {
         // Der öffentliche Server meldet bei Last 5xx — ein, zwei Versuche mit Pause reichen meist.
         for attempt in 0..<retryCount {
             do {
-                return try await HTTP.data(session, for: request)
+                return try HTTP.data(session, for: request)
             } catch {
-                if Task.isCancelled { throw error }
+                if Job.isCancelled { throw error }
                 lastError = error
             }
             if attempt < retryCount - 1 {
-                try await Task.sleep(nanoseconds: retryDelaySeconds * 1_000_000_000)
+                try Job.sleep(nanoseconds: retryDelaySeconds * 1_000_000_000)
             }
         }
         throw lastError

@@ -755,9 +755,7 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
     // MARK: - Icons
 
     private static func renderPin() -> UIImage {
-        let config = UIImage.SymbolConfiguration(pointSize: 40, weight: .bold)
-        let symbol = UIImage(systemName: "mappin.circle.fill", withConfiguration: config)!
-            .withTintColor(UIColor(red: 0.85, green: 0.1, blue: 0.1, alpha: 1), renderingMode: .alwaysOriginal)
+        let symbol = Icon.image("mappin.circle.fill", size: 34, weight: .bold, color: UIColor(red: 0.85, green: 0.1, blue: 0.1, alpha: 1))
         let size = CGSize(width: 44, height: 56)
         return UIGraphicsImageRenderer(size: size).image { ctx in
             let stem = UIBezierPath()
@@ -769,7 +767,8 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
             stem.fill()
             UIColor.white.setFill()
             ctx.cgContext.fillEllipse(in: CGRect(x: 4, y: 2, width: 36, height: 36))
-            symbol.draw(in: CGRect(x: 2, y: 0, width: 40, height: 40))
+            let s = symbol.size
+            symbol.draw(in: CGRect(x: 22 - s.width / 2, y: 20 - s.height / 2, width: s.width, height: s.height))
         }
     }
 
@@ -797,9 +796,7 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
 
     /** Favorit: Kreis in der Favoriten-Farbe mit weißem Rand und weißem Symbol. */
     private static func renderFavorite(symbol: String, hex: UInt32) -> UIImage {
-        let config = UIImage.SymbolConfiguration(pointSize: 14, weight: .bold)
-        let image = (UIImage(systemName: symbol, withConfiguration: config) ?? UIImage(systemName: "star.fill", withConfiguration: config)!)
-            .withTintColor(.white, renderingMode: .alwaysOriginal)
+        let image = Icon.image(Icon.exists(symbol) ? symbol : "star.fill", size: 14, weight: .bold, color: .white)
         let size: CGFloat = 32
         return UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { ctx in
             let cg = ctx.cgContext
@@ -817,8 +814,7 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
     /** Geparktes Auto: blaue Stecknadel mit Auto-Symbol. */
     private static func renderParkedCar() -> UIImage {
         let blue = UIColor(red: 0.08, green: 0.4, blue: 0.85, alpha: 1)
-        let config = UIImage.SymbolConfiguration(pointSize: 17, weight: .bold)
-        let symbol = UIImage(systemName: "car.fill", withConfiguration: config)!.withTintColor(.white, renderingMode: .alwaysOriginal)
+        let symbol = Icon.image("car.fill", size: 17, weight: .bold, color: .white)
         let size = CGSize(width: 40, height: 50)
         return UIGraphicsImageRenderer(size: size).image { ctx in
             let cg = ctx.cgContext

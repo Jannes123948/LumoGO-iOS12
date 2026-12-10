@@ -8,11 +8,11 @@ enum MarkerKind: String, Codable, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .speedCamera: return String(localized: "Blitzer")
-        case .roadworks: return String(localized: "Baustelle")
-        case .danger: return String(localized: "Gefahrenstelle")
-        case .parking: return String(localized: "Parkplatz")
-        case .note: return String(localized: "Notiz")
+        case .speedCamera: return L("Blitzer")
+        case .roadworks: return L("Baustelle")
+        case .danger: return L("Gefahrenstelle")
+        case .parking: return L("Parkplatz")
+        case .note: return L("Notiz")
         }
     }
 

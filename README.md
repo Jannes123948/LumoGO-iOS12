@@ -5,43 +5,52 @@ Bundle-ID weiter `OsmNav`/`com.jannehorst.osmnav` — eine neue Bundle-ID wäre 
 (Favoriten/Einstellungen weg).
 
 
-SwiftUI-Port der Android-App (Minimum **iOS 16**). Karte: MapLibre Native iOS (Swift Package, wird
-von Xcode beim ersten Öffnen automatisch geladen). Kartenkacheln: OpenFreeMap, Routing: OSRM,
-Suche: Nominatim + Overpass.
+**iOS-12-Ausgabe** (UIKit, Minimum **iOS 12**) — abgeleitet von der SwiftUI-Version für iOS 16
+(Basis-Commit 71deabc), Funktionen 1:1 gleich, ohne Liquid Glass. Karte: MapLibre Native iOS 6.31.0
+(Swift Package, wird von Xcode beim ersten Öffnen automatisch geladen). Kartenkacheln: OpenFreeMap,
+Routing: OSRM, Suche: Nominatim + Overpass.
+
+Was es unter iOS 12 nicht gibt und deshalb fehlt: Widgets, Live-Aktivität (Sperrbildschirm/Dynamic
+Island), App Intents. Siri läuft stattdessen über „Zu Siri hinzufügen“ (Einstellungen → Navigation →
+„Siri & Teilen“). Symbole: ab iOS 13 SF Symbols, unter iOS 12 Material Icons (`Resources/Fonts`,
+Zuordnung in `UI/IconMap.swift`). Hell/Dunkel steuert die App selbst (`UI/Theme.swift`).
 
 ## Öffnen & starten
 1. `OsmNav.xcodeproj` in Xcode öffnen (Swift Package „MapLibre“ wird automatisch aufgelöst).
-2. Targets **OsmNav**, **LumoGoWidgets** UND **LumoGoShare** → *Signing & Capabilities* → jeweils eigenes
-   Team wählen (für echtes iPhone nötig; ggf. Bundle-IDs `com.jannehorst.osmnav` / `….osmnav.widgets` /
-   `….osmnav.share` anpassen — die Erweiterungs-IDs müssen mit der App-ID beginnen). Alle drei nutzen die
-   App Group `group.com.jannehorst.osmnav` (Navigations-Widget, geteilte Orte) — Xcode legt sie beim
+2. Targets **OsmNav** UND **LumoGoShare** → *Signing & Capabilities* → jeweils eigenes
+   Team wählen (für echtes iPhone nötig; ggf. Bundle-IDs `com.jannehorst.osmnav` /
+   `….osmnav.share` anpassen — die Erweiterungs-ID muss mit der App-ID beginnen). Beide nutzen die
+   App Group `group.com.jannehorst.osmnav` (geteilte Orte) — Xcode legt sie beim
    automatischen Signieren an; bei geänderter Bundle-ID auch die Gruppe in `OsmNav.entitlements`,
-   `LumoGoWidgets.entitlements`, `LumoGoShare.entitlements` und `Shared/NavWidgetState.swift` anpassen.
+   `LumoGoShare.entitlements` und `Shared/NavWidgetState.swift` anpassen.
+   Ohne Mac: GitHub Actions (`.github/workflows/build-ipa.yml`, Xcode 16) baut eine unsignierte IPA
+   zum Sideloaden (AltStore/Sideloadly); das Build-Log liegt als Artefakt bei.
 3. Gerät/Simulator wählen → Run (⌘R). Im Simulator Standort über *Features → Location* setzen.
 
 ## Struktur (`OsmNav/`)
 | Ordner | Inhalt (Android-Pendant) |
 |---|---|
-| `App/` | `OsmNavApp` (Einstieg), `AppModel` (Logik aus `MainActivity.kt`) |
+| `App/` | `AppDelegate` (Einstieg), `AppModel` (Logik aus `MainActivity.kt`), Siri (`Shortcuts.swift`) |
 | `Model/`, `Util/` | `LatLon`, OSRM-Modelle, `GeoUtils`, `FormatUtils` |
 | `Network/` | `OsrmClient`, `NominatimClient`, `OverpassClient`, `PoiSearchClient`/`SearchFetcher` |
 | `Routing/` | `RouteProgressTracker`, `InstructionFormatter`, Icons, NavZoom, BearingFilter, RoadSnapper, Höhenprofil |
 | `Stores/` | Favoriten, Suchverlauf, Fahrtenbuch (UserDefaults), Offline-Suchdaten (JSON) |
 | `Services/` | Einstellungen, Standort (CoreLocation), Sprachausgabe (AVSpeechSynthesizer) |
-| `Map/` | `MapController` (MapLibre-Quellen/Layer/Kamera), SwiftUI-Wrapper |
+| `Map/` | `MapController` (MapLibre-Quellen/Layer/Kamera) |
 | `Offline/` | Offline-Kartenpakete (`MLNOfflineStorage`), Straßennetz + Offline-Router |
-| `Views/` | SwiftUI-Oberflächen |
+| `UI/` | UIKit-Oberfläche: Bausteine (`Theme`, `Icon`, `Form`, `Sheet`, `Charts`, `ColorWheel`), `Main/` (Karte, Panels), `Sheets/`, `Settings/` |
 
-Außerdem: `LumoGoWidgets/` = Widget-Erweiterung (Navigation auf Sperrbildschirm/Dynamic Island,
-Schnellzugriff-Widget), `LumoGoShare/` = Teilen-Erweiterung (Orte aus Apple Karten, Google Maps & Co.
-übernehmen), `Shared/` = Code für App UND Erweiterungen (Live-Aktivitäts-Daten, `lumogo://`-Links, geteilte Orte).
+Außerdem: `LumoGoShare/` = Teilen-Erweiterung (Orte aus Apple Karten, Google Maps & Co.
+übernehmen), `Shared/` = Code für App UND Erweiterung (`L()`/`Fmt` statt `String(localized:)`/`.formatted`,
+`Job`/`Future` statt async/await, `lumogo://`-Links, geteilte Orte).
 
 **Sprachen**: Deutsch (Quellsprache) und Englisch — Einstellungen → „Sprache“ (gilt ab dem nächsten Start).
-Übersetzungen in den String-Katalogen `OsmNav/Resources/Localizable.xcstrings`, `LumoGoWidgets/Localizable.xcstrings`,
-`LumoGoShare/Localizable.xcstrings`, Siri-Sätze in `OsmNav/Resources/en.lproj/AppShortcuts.strings`. Nach neuen
-Texten: bauen, dann `python3 Tools/l10n.py check` (zeigt fehlende Übersetzungen und nicht übersetzbare Texte).
+Übersetzungen in den String-Katalogen `OsmNav/Resources/Localizable.xcstrings` und
+`LumoGoShare/Localizable.xcstrings` (Schlüssel = deutscher Text in `L("…")`, Platzhalter `%@`/`%lld`). Nach neuen
+Texten: `python3 Tools/l10n_keys.py .` (zeigt `L("…")`-Schlüssel, die im Katalog fehlen; Xcode
+extrahiert `L()` nicht selbst — neue Einträge mit `de` + `en` von Hand bzw. per Skript ergänzen).
 
-Das Xcode-Projekt nutzt „synchronisierte Ordner“ (Xcode 16): neue Dateien in `OsmNav/`, `Shared/`, `LumoGoWidgets/` und `LumoGoShare/` werden
+Das Xcode-Projekt nutzt „synchronisierte Ordner“ (Xcode 16): neue Dateien in `OsmNav/`, `Shared/` und `LumoGoShare/` werden
 automatisch mitgebaut, ohne sie im Projekt eintragen zu müssen.
 
 ## Unterschiede zur Android-Version

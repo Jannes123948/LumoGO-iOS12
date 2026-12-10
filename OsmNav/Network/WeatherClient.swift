@@ -44,18 +44,18 @@ enum WeatherCode {
 
     static func text(_ code: Int) -> String {
         switch code {
-        case 0: return String(localized: "Sonnig")
-        case 1: return String(localized: "Überwiegend sonnig")
-        case 2: return String(localized: "Teils bewölkt")
-        case 3: return String(localized: "Bewölkt")
-        case 45, 48: return String(localized: "Nebel")
-        case 51...57: return String(localized: "Nieselregen")
-        case 61...67: return code == 66 || code == 67 ? String(localized: "Eisregen") : String(localized: "Regen")
-        case 71...77: return String(localized: "Schnee")
-        case 80...82: return String(localized: "Regenschauer")
-        case 85, 86: return String(localized: "Schneeschauer")
-        case 95...99: return String(localized: "Gewitter")
-        default: return String(localized: "Bewölkt")
+        case 0: return L("Sonnig")
+        case 1: return L("Überwiegend sonnig")
+        case 2: return L("Teils bewölkt")
+        case 3: return L("Bewölkt")
+        case 45, 48: return L("Nebel")
+        case 51...57: return L("Nieselregen")
+        case 61...67: return code == 66 || code == 67 ? L("Eisregen") : L("Regen")
+        case 71...77: return L("Schnee")
+        case 80...82: return L("Regenschauer")
+        case 85, 86: return L("Schneeschauer")
+        case 95...99: return L("Gewitter")
+        default: return L("Bewölkt")
         }
     }
 }
@@ -68,7 +68,7 @@ enum WeatherClient {
     private static let session = HTTP.session(requestTimeout: 15)
     private static let maxPoints = 12
 
-    static func forecast(along line: [LatLon], durationSeconds: Double, departure: Date = Date()) async throws -> RouteWeather {
+    static func forecast(along line: [LatLon], durationSeconds: Double, departure: Date = Date()) throws -> RouteWeather {
         guard line.count >= 2 else { throw AppError.noResults }
         let cumulative = AlongRouteSearch.cumulativeDistances(line)
         let total = cumulative.last ?? 0
@@ -80,18 +80,18 @@ enum WeatherClient {
             return (AlongRouteSearch.point(at: along, on: line, cumulative: cumulative), along,
                     departure.addingTimeInterval(durationSeconds * fraction))
         }
-        return RouteWeather(points: try await fetch(samples))
+        return RouteWeather(points: try fetch(samples))
     }
 
     /** Wetter am Standort jetzt und in einer Stunde (Wetter-Knopf). */
-    static func here(_ point: LatLon, now: Date = Date()) async throws -> (now: RouteWeatherPoint, inOneHour: RouteWeatherPoint) {
-        let points = try await fetch([(point, 0, now), (point, 0, now.addingTimeInterval(3600))])
+    static func here(_ point: LatLon, now: Date = Date()) throws -> (now: RouteWeatherPoint, inOneHour: RouteWeatherPoint) {
+        let points = try fetch([(point, 0, now), (point, 0, now.addingTimeInterval(3600))])
         guard points.count == 2 else { throw AppError.noResults }
         return (points[0], points[1])
     }
 
     /** Eine Anfrage für alle Punkte; je Punkt die Stunde, in die seine Zeit fällt. */
-    private static func fetch(_ samples: [(point: LatLon, along: Double, time: Date)]) async throws -> [RouteWeatherPoint] {
+    private static func fetch(_ samples: [(point: LatLon, along: Double, time: Date)]) throws -> [RouteWeatherPoint] {
         let url = HTTP.url("https://api.open-meteo.com/v1/forecast", [
             ("latitude", samples.map { String(format: "%.4f", $0.point.latitude) }.joined(separator: ",")),
             ("longitude", samples.map { String(format: "%.4f", $0.point.longitude) }.joined(separator: ",")),
@@ -100,7 +100,7 @@ enum WeatherClient {
             ("timeformat", "unixtime"),
             ("timezone", "auto")
         ])
-        let data = try await HTTP.data(session, for: URLRequest(url: url))
+        let data = try HTTP.data(session, for: URLRequest(url: url))
         // Mehrere Orte → Array; ein Ort → einzelnes Objekt.
         let forecasts: [Forecast]
         if let many = try? JSONDecoder().decode([Forecast].self, from: data) {

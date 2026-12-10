@@ -138,7 +138,7 @@ final class SpeedLimitMap {
      * OSM-Knoten Tempolimit und Straßenart.
      */
     static func load(nodeLegs: [[Int64]], geometry: [LatLon] = [], includeHazards: Bool = false,
-                     onUpdate: @escaping @MainActor ([Segment], [Junction], [Hazard]) -> Void) async {
+                     onUpdate: @escaping ([Segment], [Junction], [Hazard]) -> Void) {
         // Routenknoten je Etappe mit Koordinate (falls die Anzahl zur Linie passt).
         let expected = nodeLegs.reduce(0) { $0 + $1.count } - max(nodeLegs.count - 1, 0)
         let coordinatesUsable = geometry.count == expected
@@ -165,7 +165,7 @@ final class SpeedLimitMap {
 
         var start = 0
         while start < orderedNodes.count {
-            if Task.isCancelled { return }
+            if Job.isCancelled { return }
             let chunk = orderedNodes[start..<min(start + chunkSize, orderedNodes.count)]
             start += chunkSize
             let ids = chunk.map(String.init).joined(separator: ",")
@@ -189,7 +189,7 @@ final class SpeedLimitMap {
             );
             out qt;
             """ : "")
-            guard let data = try? await OverpassClient.rawQuery(query, retryCount: 2),
+            guard let data = try? OverpassClient.rawQuery(query, retryCount: 2),
                   let (ways, nodes, foundHazards) = parse(data) else { continue }
             for junction in nodes where junctions[junction.id] == nil {
                 junctions[junction.id] = junction
@@ -226,7 +226,8 @@ final class SpeedLimitMap {
                     }
                 }
             }
-            await onUpdate(pairs.compactMap { found[$0] }, junctionOrder.compactMap { junctions[$0] }, Array(hazards.values))
+            let update = (pairs.compactMap { found[$0] }, junctionOrder.compactMap { junctions[$0] }, Array(hazards.values))
+            onMain { onUpdate(update.0, update.1, update.2) }
         }
     }
 

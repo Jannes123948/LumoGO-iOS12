@@ -28,6 +28,21 @@
 			<string>Lumo</string>
 		</dict>
 	</array>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>com.jannehorst.osmnav.shortcut.home</string>
+		<string>com.jannehorst.osmnav.shortcut.favorite</string>
+		<string>com.jannehorst.osmnav.shortcut.fuel</string>
+		<string>com.jannehorst.osmnav.shortcut.search</string>
+		<string>com.jannehorst.osmnav.shortcut.status</string>
+		<string>com.jannehorst.osmnav.shortcut.car</string>
+		<string>com.jannehorst.osmnav.shortcut.stop</string>
+		<string>com.jannehorst.osmnav.shortcut.next</string>
+		<string>com.jannehorst.osmnav.shortcut.marker</string>
+		<string>com.jannehorst.osmnav.shortcut.walkToCar</string>
+		<string>com.jannehorst.osmnav.shortcut.toggleVoice</string>
+		<string>com.jannehorst.osmnav.shortcut.alongRoute</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

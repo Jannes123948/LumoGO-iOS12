@@ -1,4 +1,4 @@
-import SwiftUI
+import UIKit
 
 /**
  * Karten-Engine wie auf Android: Vektorkarte (MapLibre/OpenFreeMap, 3D) oder klassische
@@ -12,8 +12,8 @@ enum MapEngine: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .vector: return String(localized: "MapLibre (3D, Vektor)")
-        case .osm: return String(localized: "OpenStreetMap (klassisch)")
+        case .vector: return L("MapLibre (3D, Vektor)")
+        case .osm: return L("OpenStreetMap (klassisch)")
         }
     }
 
@@ -27,18 +27,19 @@ enum MapTheme: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .light: return String(localized: "Hell")
-        case .dark: return String(localized: "Dunkel")
-        case .system: return String(localized: "Systemeinstellung")
+        case .light: return L("Hell")
+        case .dark: return L("Dunkel")
+        case .system: return L("Systemeinstellung")
         }
     }
 
     /** Erzwingt das passende Farbschema für die gesamte UI — damit Suchleiste & Co. immer zum
      *  gewählten Kartendesign passen (auf Android war das ein eigener Bug, siehe CLAUDE.md). */
-    var colorScheme: ColorScheme? {
+    /** `true`/`false` = fest dunkel/hell, `nil` = wie das System (iOS 12 kennt kein Dunkel → hell). */
+    var forcedDark: Bool? {
         switch self {
-        case .light: return .light
-        case .dark: return .dark
+        case .light: return false
+        case .dark: return true
         case .system: return nil
         }
     }
@@ -56,26 +57,26 @@ enum ColorPalette {
     }
 
     static let swatches: [Swatch] = [
-        Swatch(name: String(localized: "Weiß"), hex: 0xFFFFFF),
-        Swatch(name: String(localized: "Grau"), hex: 0x8E8E93),
-        Swatch(name: String(localized: "Schwarz"), hex: 0x1C1C1E),
-        Swatch(name: String(localized: "Rot"), hex: 0xD32F2F),
-        Swatch(name: String(localized: "Orange"), hex: 0xF57C00),
-        Swatch(name: String(localized: "Gelb"), hex: 0xFBC02D),
-        Swatch(name: String(localized: "Grün"), hex: 0x2E7D32),
-        Swatch(name: String(localized: "Mint"), hex: 0x00BFA5),
-        Swatch(name: String(localized: "Türkis"), hex: 0x00838F),
-        Swatch(name: String(localized: "Hellblau"), hex: 0x29B6F6),
-        Swatch(name: String(localized: "Blau"), hex: 0x2962FF),
-        Swatch(name: String(localized: "Indigo"), hex: 0x3949AB),
-        Swatch(name: String(localized: "Lila"), hex: 0x7B3FE4),
-        Swatch(name: String(localized: "Pink"), hex: 0xE91E8C),
-        Swatch(name: String(localized: "Braun"), hex: 0x795548),
+        Swatch(name: L("Weiß"), hex: 0xFFFFFF),
+        Swatch(name: L("Grau"), hex: 0x8E8E93),
+        Swatch(name: L("Schwarz"), hex: 0x1C1C1E),
+        Swatch(name: L("Rot"), hex: 0xD32F2F),
+        Swatch(name: L("Orange"), hex: 0xF57C00),
+        Swatch(name: L("Gelb"), hex: 0xFBC02D),
+        Swatch(name: L("Grün"), hex: 0x2E7D32),
+        Swatch(name: L("Mint"), hex: 0x00BFA5),
+        Swatch(name: L("Türkis"), hex: 0x00838F),
+        Swatch(name: L("Hellblau"), hex: 0x29B6F6),
+        Swatch(name: L("Blau"), hex: 0x2962FF),
+        Swatch(name: L("Indigo"), hex: 0x3949AB),
+        Swatch(name: L("Lila"), hex: 0x7B3FE4),
+        Swatch(name: L("Pink"), hex: 0xE91E8C),
+        Swatch(name: L("Braun"), hex: 0x795548),
     ]
 
     /** Name der Farbe, falls sie in der Palette ist (sonst „Eigene Farbe“). */
     static func name(of hex: UInt32) -> String {
-        swatches.first { $0.hex == hex }?.name ?? String(localized: "Eigene Farbe")
+        swatches.first { $0.hex == hex }?.name ?? L("Eigene Farbe")
     }
 }
 
@@ -167,174 +168,160 @@ enum ColorKeys {
     }
 }
 
-extension Color {
-    init(hex: UInt32) {
-        self.init(
-            red: Double((hex >> 16) & 0xFF) / 255,
-            green: Double((hex >> 8) & 0xFF) / 255,
-            blue: Double(hex & 0xFF) / 255
-        )
-    }
-
-    /** Farbwert 0xRRGGBB (sRGB, auf 0…1 begrenzt — das Farbrad kann P3-Farben liefern). */
+extension UIColor {
+    /** Farbwert 0xRRGGBB (sRGB, auf 0…1 begrenzt). */
     var hexValue: UInt32 {
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a)
+        getRed(&r, green: &g, blue: &b, alpha: &a)
         func byte(_ v: CGFloat) -> UInt32 { UInt32((min(max(v, 0), 1) * 255).rounded()) }
         return byte(r) << 16 | byte(g) << 8 | byte(b)
     }
 }
 
 /** Alle Einstellungen der App, persistiert in UserDefaults. */
-final class AppSettings: ObservableObject {
+final class AppSettings {
     private let defaults = UserDefaults.standard
 
-    @Published var mapEngine: MapEngine { didSet { defaults.set(mapEngine.rawValue, forKey: "map_engine") } }
-    @Published var mapTheme: MapTheme { didSet { defaults.set(mapTheme.rawValue, forKey: "map_theme") } }
+    @Live var mapEngine: MapEngine { didSet { defaults.set(mapEngine.rawValue, forKey: "map_engine") } }
+    @Live var mapTheme: MapTheme { didSet { defaults.set(mapTheme.rawValue, forKey: "map_theme") } }
     /** Oberflächenfarbe (Knöpfe, Schalter, Auswahl). */
-    @Published var accentHex: UInt32 { didSet { defaults.set(Int(accentHex), forKey: ColorKeys.accent) } }
-    @Published var routePreviewEnabled: Bool { didSet { defaults.set(routePreviewEnabled, forKey: "route_preview") } }
-    @Published var recentSearchesEnabled: Bool { didSet { defaults.set(recentSearchesEnabled, forKey: "recent_searches") } }
-    @Published var routingProfile: RoutingProfile { didSet { defaults.set(routingProfile.rawValue, forKey: "routing_profile") } }
-    @Published var emphasizeStreetNames: Bool { didSet { defaults.set(emphasizeStreetNames, forKey: "emphasize_street_names") } }
+    @Live var accentHex: UInt32 { didSet { defaults.set(Int(accentHex), forKey: ColorKeys.accent) } }
+    @Live var routePreviewEnabled: Bool { didSet { defaults.set(routePreviewEnabled, forKey: "route_preview") } }
+    @Live var recentSearchesEnabled: Bool { didSet { defaults.set(recentSearchesEnabled, forKey: "recent_searches") } }
+    @Live var routingProfile: RoutingProfile { didSet { defaults.set(routingProfile.rawValue, forKey: "routing_profile") } }
+    @Live var emphasizeStreetNames: Bool { didSet { defaults.set(emphasizeStreetNames, forKey: "emphasize_street_names") } }
     /** Gewählte Navigationsstimme; leer = automatisch die beste installierte deutsche Stimme. */
-    @Published var voiceIdentifier: String { didSet { defaults.set(voiceIdentifier, forKey: "voice_identifier") } }
-    @Published var speechRate: Float { didSet { defaults.set(speechRate, forKey: "speech_rate") } }
+    @Live var voiceIdentifier: String { didSet { defaults.set(voiceIdentifier, forKey: "voice_identifier") } }
+    @Live var speechRate: Float { didSet { defaults.set(speechRate, forKey: "speech_rate") } }
     /** Tempolimit-Schild + aktuelle Geschwindigkeit während der Navigation. */
-    @Published var showSpeedLimit: Bool { didSet { defaults.set(showSpeedLimit, forKey: "show_speed_limit") } }
+    @Live var showSpeedLimit: Bool { didSet { defaults.set(showSpeedLimit, forKey: "show_speed_limit") } }
     /** Ansage „Tempolimit 50“ bei Überschreitung. */
-    @Published var speedWarning: Bool { didSet { defaults.set(speedWarning, forKey: "speed_warning") } }
-    @Published var showCurrentSpeed: Bool { didSet { defaults.set(showCurrentSpeed, forKey: "show_current_speed") } }
+    @Live var speedWarning: Bool { didSet { defaults.set(speedWarning, forKey: "speed_warning") } }
+    @Live var showCurrentSpeed: Bool { didSet { defaults.set(showCurrentSpeed, forKey: "show_current_speed") } }
     /** Geschwindigkeit auch ohne laufende Navigation anzeigen. */
-    @Published var speedInFreeMode: Bool { didSet { defaults.set(speedInFreeMode, forKey: "speed_free_mode") } }
+    @Live var speedInFreeMode: Bool { didSet { defaults.set(speedInFreeMode, forKey: "speed_free_mode") } }
     /** Erst ab Limit + Toleranz gilt man als zu schnell (km/h). */
-    @Published var speedTolerance: Int { didSet { defaults.set(speedTolerance, forKey: "speed_tolerance") } }
+    @Live var speedTolerance: Int { didSet { defaults.set(speedTolerance, forKey: "speed_tolerance") } }
 
     // Karte
-    @Published var start3D: Bool { didSet { defaults.set(start3D, forKey: "start_3d") } }
-    @Published var buildings3D: Bool { didSet { defaults.set(buildings3D, forKey: "buildings_3d") } }
-    @Published var widerMotorways: Bool { didSet { defaults.set(widerMotorways, forKey: "wider_motorways") } }
-    @Published var poiTapEnabled: Bool { didSet { defaults.set(poiTapEnabled, forKey: "poi_tap") } }
+    @Live var start3D: Bool { didSet { defaults.set(start3D, forKey: "start_3d") } }
+    @Live var buildings3D: Bool { didSet { defaults.set(buildings3D, forKey: "buildings_3d") } }
+    @Live var widerMotorways: Bool { didSet { defaults.set(widerMotorways, forKey: "wider_motorways") } }
+    @Live var poiTapEnabled: Bool { didSet { defaults.set(poiTapEnabled, forKey: "poi_tap") } }
     /** Favoriten mit ihrem Symbol auf der Karte zeigen. */
-    @Published var favoritesOnMap: Bool { didSet { defaults.set(favoritesOnMap, forKey: "favorites_on_map") } }
-    @Published var snapToRoad: Bool { didSet { defaults.set(snapToRoad, forKey: "snap_to_road") } }
-    @Published var compassWhenIdle: Bool { didSet { defaults.set(compassWhenIdle, forKey: "compass_idle") } }
-    @Published var showCompassButton: Bool { didSet { defaults.set(showCompassButton, forKey: "show_compass_button") } }
-    @Published var osmRotatable: Bool { didSet { defaults.set(osmRotatable, forKey: "osm_rotatable") } }
+    @Live var favoritesOnMap: Bool { didSet { defaults.set(favoritesOnMap, forKey: "favorites_on_map") } }
+    @Live var snapToRoad: Bool { didSet { defaults.set(snapToRoad, forKey: "snap_to_road") } }
+    @Live var compassWhenIdle: Bool { didSet { defaults.set(compassWhenIdle, forKey: "compass_idle") } }
+    @Live var showCompassButton: Bool { didSet { defaults.set(showCompassButton, forKey: "show_compass_button") } }
+    @Live var osmRotatable: Bool { didSet { defaults.set(osmRotatable, forKey: "osm_rotatable") } }
 
     // Design
-    @Published var routeHex: UInt32 { didSet { defaults.set(Int(routeHex), forKey: ColorKeys.route) } }
-    @Published var puckHex: UInt32 { didSet { defaults.set(Int(puckHex), forKey: ColorKeys.puck) } }
+    @Live var routeHex: UInt32 { didSet { defaults.set(Int(routeHex), forKey: ColorKeys.route) } }
+    @Live var puckHex: UInt32 { didSet { defaults.set(Int(puckHex), forKey: ColorKeys.puck) } }
     /** Rand des Tempolimit-Schilds (von `SpeedLimitSign` per `@AppStorage` gelesen). */
-    @Published var speedSignHex: UInt32 { didSet { defaults.set(Int(speedSignHex), forKey: ColorKeys.speedSign) } }
+    @Live var speedSignHex: UInt32 { didSet { defaults.set(Int(speedSignHex), forKey: ColorKeys.speedSign) } }
     /** Farbe der Geschwindigkeits-Anzeige, wenn man zu schnell ist. */
-    @Published var speedingHex: UInt32 { didSet { defaults.set(Int(speedingHex), forKey: ColorKeys.speeding) } }
+    @Live var speedingHex: UInt32 { didSet { defaults.set(Int(speedingHex), forKey: ColorKeys.speeding) } }
     /** Hintergrund der Navigationsleisten; nil = automatisch (dunklere Oberflächenfarbe). */
-    @Published var hudBackgroundHex: UInt32? { didSet { defaults.set(hudBackgroundHex.map(Int.init) ?? ColorKeys.auto, forKey: ColorKeys.hudBackground) } }
+    @Live var hudBackgroundHex: UInt32? { didSet { defaults.set(hudBackgroundHex.map(Int.init) ?? ColorKeys.auto, forKey: ColorKeys.hudBackground) } }
     /** Schrift in den Navigationsleisten; nil = automatisch (Kontrast zum Hintergrund). */
-    @Published var hudTextHex: UInt32? { didSet { defaults.set(hudTextHex.map(Int.init) ?? ColorKeys.auto, forKey: ColorKeys.hudText) } }
+    @Live var hudTextHex: UInt32? { didSet { defaults.set(hudTextHex.map(Int.init) ?? ColorKeys.auto, forKey: ColorKeys.hudText) } }
     /** Text-Knöpfe („Fertig“), Links und Schalter; nil = automatisch (Oberflächenfarbe, lesbar gemacht). */
-    @Published var textTintHex: UInt32? { didSet { defaults.set(textTintHex.map(Int.init) ?? ColorKeys.auto, forKey: ColorKeys.textTint) } }
+    @Live var textTintHex: UInt32? { didSet { defaults.set(textTintHex.map(Int.init) ?? ColorKeys.auto, forKey: ColorKeys.textTint) } }
     /** Schrift auf Knöpfen in Oberflächenfarbe; nil = automatisch. */
-    @Published var buttonTextHex: UInt32? { didSet { defaults.set(buttonTextHex.map(Int.init) ?? ColorKeys.auto, forKey: ColorKeys.buttonText) } }
+    @Live var buttonTextHex: UInt32? { didSet { defaults.set(buttonTextHex.map(Int.init) ?? ColorKeys.auto, forKey: ColorKeys.buttonText) } }
     /** Deckkraft der Navigationsleisten (0,6–1). */
-    @Published var hudOpacity: Double { didSet { defaults.set(hudOpacity, forKey: "hud_opacity") } }
-    @Published var largeHud: Bool { didSet { defaults.set(largeHud, forKey: "large_hud") } }
-    /** Nur wirksam ab iOS 26 (und mit Xcode 26 gebaut), siehe `LiquidGlass`. */
-    @Published var liquidGlass: Bool { didSet { defaults.set(liquidGlass, forKey: LiquidGlass.settingsKey) } }
+    @Live var hudOpacity: Double { didSet { defaults.set(hudOpacity, forKey: "hud_opacity") } }
+    @Live var largeHud: Bool { didSet { defaults.set(largeHud, forKey: "large_hud") } }
 
     // Navigation
-    @Published var keepScreenOn: Bool { didSet { defaults.set(keepScreenOn, forKey: "keep_screen_on") } }
-    @Published var autoZoom: Bool { didSet { defaults.set(autoZoom, forKey: "auto_zoom") } }
-    @Published var laneGuidance: Bool { didSet { defaults.set(laneGuidance, forKey: "lane_guidance") } }
+    @Live var keepScreenOn: Bool { didSet { defaults.set(keepScreenOn, forKey: "keep_screen_on") } }
+    @Live var autoZoom: Bool { didSet { defaults.set(autoZoom, forKey: "auto_zoom") } }
+    @Live var laneGuidance: Bool { didSet { defaults.set(laneGuidance, forKey: "lane_guidance") } }
     /** Pfeil gleitet zwischen den GPS-Fixes, Kamera fährt Bild für Bild mit. */
-    @Published var smoothPuck: Bool { didSet { defaults.set(smoothPuck, forKey: "smooth_puck") } }
+    @Live var smoothPuck: Bool { didSet { defaults.set(smoothPuck, forKey: "smooth_puck") } }
     /** Pfeil in der Navigation weiter unten im Bild (wie Google Maps). */
-    @Published var navPuckLow: Bool { didSet { defaults.set(navPuckLow, forKey: "nav_puck_low") } }
+    @Live var navPuckLow: Bool { didSet { defaults.set(navPuckLow, forKey: "nav_puck_low") } }
     /** Namensleiste der aktuellen Straße unten in der Navigation. */
-    @Published var showRoadName: Bool { didSet { defaults.set(showRoadName, forKey: "show_road_name") } }
+    @Live var showRoadName: Bool { didSet { defaults.set(showRoadName, forKey: "show_road_name") } }
     /** Namensleiste auch ohne Navigation (unter dem Pfeil, solange die Karte folgt). */
-    @Published var roadNameFreeMode: Bool { didSet { defaults.set(roadNameFreeMode, forKey: "road_name_free") } }
-    @Published var autoReroute: Bool { didSet { defaults.set(autoReroute, forKey: "auto_reroute") } }
+    @Live var roadNameFreeMode: Bool { didSet { defaults.set(roadNameFreeMode, forKey: "road_name_free") } }
+    @Live var autoReroute: Bool { didSet { defaults.set(autoReroute, forKey: "auto_reroute") } }
     /** Vor kniffligen Kreuzungen/Ausfahrten heranzoomen + große Fahrstreifen-Pfeile. */
-    @Published var junctionView: Bool { didSet { defaults.set(junctionView, forKey: "junction_view") } }
+    @Live var junctionView: Bool { didSet { defaults.set(junctionView, forKey: "junction_view") } }
     /** Weißer Abbiegepfeil auf der Karte am nächsten Manöver. */
-    @Published var maneuverArrow: Bool { didSet { defaults.set(maneuverArrow, forKey: "maneuver_arrow") } }
+    @Live var maneuverArrow: Bool { didSet { defaults.set(maneuverArrow, forKey: "maneuver_arrow") } }
     /** Auf der Autobahn: nächste Ausfahrten und Rastanlagen. */
-    @Published var motorwayBar: Bool { didSet { defaults.set(motorwayBar, forKey: "motorway_bar") } }
+    @Live var motorwayBar: Bool { didSet { defaults.set(motorwayBar, forKey: "motorway_bar") } }
     /** Ohne GPS (Tunnel) Position entlang der Route weiterrechnen. */
-    @Published var tunnelMode: Bool { didSet { defaults.set(tunnelMode, forKey: "tunnel_mode") } }
+    @Live var tunnelMode: Bool { didSet { defaults.set(tunnelMode, forKey: "tunnel_mode") } }
     /** Parkplatz bei Ankunft merken, Auto-Symbol auf der Karte. */
-    @Published var parkingMemory: Bool { didSet { defaults.set(parkingMemory, forKey: "parking_memory") } }
+    @Live var parkingMemory: Bool { didSet { defaults.set(parkingMemory, forKey: "parking_memory") } }
     /** Aus anderen Apps geteilte Orte übernehmen; [sharedPlaceRoute] = gleich Route berechnen. */
-    @Published var sharedPlaces: Bool { didSet { defaults.set(sharedPlaces, forKey: "shared_places") } }
-    @Published var sharedPlaceRoute: Bool { didSet { defaults.set(sharedPlaceRoute, forKey: "shared_place_route") } }
-    @Published var alternativeRoutes: Bool { didSet { defaults.set(alternativeRoutes, forKey: "alternative_routes") } }
+    @Live var sharedPlaces: Bool { didSet { defaults.set(sharedPlaces, forKey: "shared_places") } }
+    @Live var sharedPlaceRoute: Bool { didSet { defaults.set(sharedPlaceRoute, forKey: "shared_place_route") } }
+    @Live var alternativeRoutes: Bool { didSet { defaults.set(alternativeRoutes, forKey: "alternative_routes") } }
     /** Offline-Straßennetz inkl. reiner Rad-/Fußwege (≈2,7× Daten, deutlich langsamer). */
-    @Published var offlinePaths: Bool { didSet { defaults.set(offlinePaths, forKey: "offline_paths") } }
+    @Live var offlinePaths: Bool { didSet { defaults.set(offlinePaths, forKey: "offline_paths") } }
     /** Quelle des Offline-Straßennetzes (Kartenkacheln oder Overpass). */
-    @Published var offlineRoadSource: OfflineRoadSource { didSet { defaults.set(offlineRoadSource.rawValue, forKey: OfflineRoadSource.settingsKey) } }
+    @Live var offlineRoadSource: OfflineRoadSource { didSet { defaults.set(offlineRoadSource.rawValue, forKey: OfflineRoadSource.settingsKey) } }
     /** Karte nur aus Offline-Paketen (siehe NetworkPolicy). */
-    @Published var offlineMapsOnly: Bool { didSet { defaults.set(offlineMapsOnly, forKey: NetworkPolicy.offlineMapsKey) } }
+    @Live var offlineMapsOnly: Bool { didSet { defaults.set(offlineMapsOnly, forKey: NetworkPolicy.offlineMapsKey) } }
     /** Gar keine Internetanfragen (Routing/Suche nur offline). */
-    @Published var fullyOffline: Bool { didSet { defaults.set(fullyOffline, forKey: NetworkPolicy.fullyOfflineKey) } }
+    @Live var fullyOffline: Bool { didSet { defaults.set(fullyOffline, forKey: NetworkPolicy.fullyOfflineKey) } }
 
     // Sprachausgabe
-    @Published var voiceEnabled: Bool { didSet { defaults.set(voiceEnabled, forKey: "voice_enabled") } }
-    @Published var speechVolume: Float { didSet { defaults.set(speechVolume, forKey: "speech_volume") } }
-    @Published var preAnnouncements: Bool { didSet { defaults.set(preAnnouncements, forKey: "pre_announcements") } }
-    @Published var chainAnnouncements: Bool { didSet { defaults.set(chainAnnouncements, forKey: "chain_announcements") } }
-    @Published var duckMusic: Bool { didSet { defaults.set(duckMusic, forKey: "duck_music") } }
+    @Live var voiceEnabled: Bool { didSet { defaults.set(voiceEnabled, forKey: "voice_enabled") } }
+    @Live var speechVolume: Float { didSet { defaults.set(speechVolume, forKey: "speech_volume") } }
+    @Live var preAnnouncements: Bool { didSet { defaults.set(preAnnouncements, forKey: "pre_announcements") } }
+    @Live var chainAnnouncements: Bool { didSet { defaults.set(chainAnnouncements, forKey: "chain_announcements") } }
+    @Live var duckMusic: Bool { didSet { defaults.set(duckMusic, forKey: "duck_music") } }
 
-    /** Navigation auf Sperrbildschirm + Dynamic Island (Live-Aktivität). */
-    @Published var liveActivityEnabled: Bool { didSet { defaults.set(liveActivityEnabled, forKey: "live_activity") } }
     /** Nach dem Teilen der Ankunftszeit erinnern, wenn sie sich um > 5 min verschiebt. */
-    @Published var etaSharePrompt: Bool { didSet { defaults.set(etaSharePrompt, forKey: "eta_share_prompt") } }
+    @Live var etaSharePrompt: Bool { didSet { defaults.set(etaSharePrompt, forKey: "eta_share_prompt") } }
     /** „Auf der Route suchen“: wie weit voraus (km) und wie weit neben der Route (m). */
-    @Published var alongRouteKm: Int { didSet { defaults.set(alongRouteKm, forKey: "along_route_km") } }
-    @Published var alongRouteCorridor: Int { didSet { defaults.set(alongRouteCorridor, forKey: "along_route_corridor") } }
+    @Live var alongRouteKm: Int { didSet { defaults.set(alongRouteKm, forKey: "along_route_km") } }
+    @Live var alongRouteCorridor: Int { didSet { defaults.set(alongRouteCorridor, forKey: "along_route_corridor") } }
     /** Favoriten, Routen, Fahrtenbuch und Parkplatz über iCloud abgleichen (siehe `CloudSync`). */
-    @Published var iCloudSync: Bool { didSet { defaults.set(iCloudSync, forKey: CloudSync.settingsKey); CloudSync.setEnabled(iCloudSync) } }
+    @Live var iCloudSync: Bool { didSet { defaults.set(iCloudSync, forKey: CloudSync.settingsKey); CloudSync.setEnabled(iCloudSync) } }
     /** Route meiden (nur Auto, online): Maut, Autobahn, Fähren. */
-    @Published var avoidTolls: Bool { didSet { defaults.set(avoidTolls, forKey: "avoid_tolls") } }
-    @Published var avoidMotorways: Bool { didSet { defaults.set(avoidMotorways, forKey: "avoid_motorways") } }
-    @Published var avoidFerries: Bool { didSet { defaults.set(avoidFerries, forKey: "avoid_ferries") } }
+    @Live var avoidTolls: Bool { didSet { defaults.set(avoidTolls, forKey: "avoid_tolls") } }
+    @Live var avoidMotorways: Bool { didSet { defaults.set(avoidMotorways, forKey: "avoid_motorways") } }
+    @Live var avoidFerries: Bool { didSet { defaults.set(avoidFerries, forKey: "avoid_ferries") } }
     var avoidOptions: RouteAvoidOptions { RouteAvoidOptions(tolls: avoidTolls, motorways: avoidMotorways, ferries: avoidFerries) }
     /** Wetter entlang der Route im Routen-Panel (Open-Meteo). */
-    @Published var routeWeather: Bool { didSet { defaults.set(routeWeather, forKey: "route_weather") } }
+    @Live var routeWeather: Bool { didSet { defaults.set(routeWeather, forKey: "route_weather") } }
     /** Wetter-Knopf rechts auf der Karte (hier jetzt/in 1 Stunde + auf der Strecke). */
-    @Published var weatherButton: Bool { didSet { defaults.set(weatherButton, forKey: "weather_button") } }
+    @Live var weatherButton: Bool { didSet { defaults.set(weatherButton, forKey: "weather_button") } }
     /** Originalspur einer GPX-Tour gestrichelt auf der Karte. */
-    @Published var showTourTrack: Bool { didSet { defaults.set(showTourTrack, forKey: "show_tour_track") } }
-    /** Navigations-Widget (Homescreen) mit Daten versorgen — Ersatz für Bild-im-Bild. */
-    @Published var navWidgetEnabled: Bool { didSet { defaults.set(navWidgetEnabled, forKey: "nav_widget") } }
+    @Live var showTourTrack: Bool { didSet { defaults.set(showTourTrack, forKey: "show_tour_track") } }
     /** Gefahrene Strecke + Tempo im Fahrtenbuch speichern (GPX-Export). */
-    @Published var recordTracks: Bool { didSet { defaults.set(recordTracks, forKey: "record_tracks") } }
+    @Live var recordTracks: Bool { didSet { defaults.set(recordTracks, forKey: "record_tracks") } }
     /** Ansagen in der Stadt etwas leiser, auf der Autobahn voll laut. */
-    @Published var speedAdaptiveVolume: Bool { didSet { defaults.set(speedAdaptiveVolume, forKey: "speed_volume") } }
+    @Live var speedAdaptiveVolume: Bool { didSet { defaults.set(speedAdaptiveVolume, forKey: "speed_volume") } }
 
     // Suche & Orte
-    @Published var showOpenStatus: Bool { didSet { defaults.set(showOpenStatus, forKey: "show_open_status") } }
+    @Live var showOpenStatus: Bool { didSet { defaults.set(showOpenStatus, forKey: "show_open_status") } }
     /** Eigener Tankerkönig-API-Schlüssel; leer = Tankstellen ohne Preise (OpenStreetMap). */
-    @Published var tankerkoenigKey: String { didSet { defaults.set(tankerkoenigKey, forKey: "tankerkoenig_key") } }
-    @Published var fuelType: FuelType { didSet { defaults.set(fuelType.rawValue, forKey: "fuel_type") } }
-    @Published var fuelSortByPrice: Bool { didSet { defaults.set(fuelSortByPrice, forKey: "fuel_sort_price") } }
+    @Live var tankerkoenigKey: String { didSet { defaults.set(tankerkoenigKey, forKey: "tankerkoenig_key") } }
+    @Live var fuelType: FuelType { didSet { defaults.set(fuelType.rawValue, forKey: "fuel_type") } }
+    @Live var fuelSortByPrice: Bool { didSet { defaults.set(fuelSortByPrice, forKey: "fuel_sort_price") } }
     /** Preise als Tankstellen-Preistafel („1,73⁹“) statt als Text — von `FuelPriceView` per @AppStorage gelesen. */
-    @Published var fuelPriceSign: Bool { didSet { defaults.set(fuelPriceSign, forKey: "fuel_price_sign") } }
+    @Live var fuelPriceSign: Bool { didSet { defaults.set(fuelPriceSign, forKey: "fuel_price_sign") } }
     /** Gefahrenstellen aus OSM (Bahnübergang, Schule, Schwelle, Gefahrzeichen) anzeigen + ansagen. */
-    @Published var hazardWarnings: Bool { didSet { defaults.set(hazardWarnings, forKey: "hazard_warnings") } }
+    @Live var hazardWarnings: Bool { didSet { defaults.set(hazardWarnings, forKey: "hazard_warnings") } }
     /** Blitzer (OSM `highway=speed_camera`) auf der Route anzeigen + ansagen. Standard aus: in
      *  Deutschland (§ 23 StVO) und einigen Ländern ist die Warnung vor Messstellen für Fahrer verboten. */
-    @Published var speedCameraWarnings: Bool { didSet { defaults.set(speedCameraWarnings, forKey: "speed_camera_warnings") } }
+    @Live var speedCameraWarnings: Bool { didSet { defaults.set(speedCameraWarnings, forKey: "speed_camera_warnings") } }
     /** Auf der Autobahn vor der eigenen Ausfahrt ansagen, auf welche Spur man sich einordnen soll. */
-    @Published var exitLaneHint: Bool { didSet { defaults.set(exitLaneHint, forKey: "exit_lane_hint") } }
+    @Live var exitLaneHint: Bool { didSet { defaults.set(exitLaneHint, forKey: "exit_lane_hint") } }
     /** Pausen-Erinnerung nach so vielen Minuten reiner Fahrzeit; 0 = aus. */
-    @Published var breakReminderMinutes: Int { didSet { defaults.set(breakReminderMinutes, forKey: "break_reminder_minutes") } }
+    @Live var breakReminderMinutes: Int { didSet { defaults.set(breakReminderMinutes, forKey: "break_reminder_minutes") } }
     /** Toleranz der Tempo-Warnung je Straßenart (statt einer festen Toleranz). */
-    @Published var speedToleranceByRoad: Bool { didSet { defaults.set(speedToleranceByRoad, forKey: "speed_tol_by_road") } }
-    @Published var speedToleranceCity: Int { didSet { defaults.set(speedToleranceCity, forKey: "speed_tol_city") } }
-    @Published var speedToleranceRural: Int { didSet { defaults.set(speedToleranceRural, forKey: "speed_tol_rural") } }
-    @Published var speedToleranceMotorway: Int { didSet { defaults.set(speedToleranceMotorway, forKey: "speed_tol_motorway") } }
+    @Live var speedToleranceByRoad: Bool { didSet { defaults.set(speedToleranceByRoad, forKey: "speed_tol_by_road") } }
+    @Live var speedToleranceCity: Int { didSet { defaults.set(speedToleranceCity, forKey: "speed_tol_city") } }
+    @Live var speedToleranceRural: Int { didSet { defaults.set(speedToleranceRural, forKey: "speed_tol_rural") } }
+    @Live var speedToleranceMotorway: Int { didSet { defaults.set(speedToleranceMotorway, forKey: "speed_tol_motorway") } }
 
     /** Toleranz (km/h) für ein Limit: je Straßenart (Ort ≤ 50, Landstraße, Autobahn) oder die feste. */
     func tolerance(limit: Int, motorway: Bool) -> Int {
@@ -343,21 +330,21 @@ final class AppSettings: ObservableObject {
         return limit <= 50 ? speedToleranceCity : speedToleranceRural
     }
     /** Scharfe Kurven (aus der Routenlinie) außerorts ansagen. */
-    @Published var curveWarnings: Bool { didSet { defaults.set(curveWarnings, forKey: "curve_warnings") } }
+    @Live var curveWarnings: Bool { didSet { defaults.set(curveWarnings, forKey: "curve_warnings") } }
     /** „Route offline sichern“ im Routen-Panel (Korridor-Paket entlang der Route). */
-    @Published var routeOffline: Bool { didSet { defaults.set(routeOffline, forKey: "route_offline") } }
+    @Live var routeOffline: Bool { didSet { defaults.set(routeOffline, forKey: "route_offline") } }
     /** „Ankommen um …“ im Routen-Panel (Losfahrzeit + Erinnerung). */
-    @Published var arrivalPlanner: Bool { didSet { defaults.set(arrivalPlanner, forKey: "arrival_planner") } }
+    @Live var arrivalPlanner: Bool { didSet { defaults.set(arrivalPlanner, forKey: "arrival_planner") } }
     /** Termine mit Ort aus dem Kalender als Ziel anbieten. */
-    @Published var calendarTrips: Bool { didSet { defaults.set(calendarTrips, forKey: "calendar_trips") } }
+    @Live var calendarTrips: Bool { didSet { defaults.set(calendarTrips, forKey: "calendar_trips") } }
     /** Puffer auf die Fahrzeit (Minuten) — OSRM kennt keinen Verkehr. */
-    @Published var departureBuffer: Int { didSet { defaults.set(departureBuffer, forKey: "departure_buffer") } }
+    @Live var departureBuffer: Int { didSet { defaults.set(departureBuffer, forKey: "departure_buffer") } }
     /** Spritkosten je Route + im Fahrtenbuch (nur Profil Auto). */
-    @Published var fuelCostEnabled: Bool { didSet { defaults.set(fuelCostEnabled, forKey: "fuel_cost") } }
+    @Live var fuelCostEnabled: Bool { didSet { defaults.set(fuelCostEnabled, forKey: "fuel_cost") } }
     /** Verbrauch in l/100 km. */
-    @Published var fuelConsumption: Double { didSet { defaults.set(fuelConsumption, forKey: "fuel_consumption") } }
+    @Live var fuelConsumption: Double { didSet { defaults.set(fuelConsumption, forKey: "fuel_consumption") } }
     /** Eigener Literpreis (ohne Tankerkönig-Schlüssel bzw. wenn keine Preise kommen). */
-    @Published var fuelPriceManual: Double { didSet { defaults.set(fuelPriceManual, forKey: "fuel_price_manual") } }
+    @Live var fuelPriceManual: Double { didSet { defaults.set(fuelPriceManual, forKey: "fuel_price_manual") } }
 
     init() {
         mapEngine = MapEngine(rawValue: defaults.string(forKey: "map_engine") ?? "") ?? .vector
@@ -393,7 +380,6 @@ final class AppSettings: ObservableObject {
         textTintHex = Self.optionalColor(ColorKeys.textTint)
         hudOpacity = defaults.object(forKey: "hud_opacity") as? Double ?? 0.88
         largeHud = defaults.object(forKey: "large_hud") as? Bool ?? false
-        liquidGlass = defaults.object(forKey: LiquidGlass.settingsKey) as? Bool ?? true
         keepScreenOn = defaults.object(forKey: "keep_screen_on") as? Bool ?? true
         autoZoom = defaults.object(forKey: "auto_zoom") as? Bool ?? true
         laneGuidance = defaults.object(forKey: "lane_guidance") as? Bool ?? true
@@ -420,10 +406,8 @@ final class AppSettings: ObservableObject {
         chainAnnouncements = defaults.object(forKey: "chain_announcements") as? Bool ?? true
         duckMusic = defaults.object(forKey: "duck_music") as? Bool ?? true
         showOpenStatus = defaults.object(forKey: "show_open_status") as? Bool ?? true
-        liveActivityEnabled = defaults.object(forKey: "live_activity") as? Bool ?? true
         etaSharePrompt = defaults.object(forKey: "eta_share_prompt") as? Bool ?? true
         recordTracks = defaults.object(forKey: "record_tracks") as? Bool ?? true
-        navWidgetEnabled = defaults.object(forKey: "nav_widget") as? Bool ?? true
         alongRouteKm = defaults.object(forKey: "along_route_km") as? Int ?? 50
         alongRouteCorridor = defaults.object(forKey: "along_route_corridor") as? Int ?? 600
         iCloudSync = defaults.bool(forKey: CloudSync.settingsKey)
@@ -458,13 +442,13 @@ final class AppSettings: ObservableObject {
 
     // MARK: - Farben
 
-    var accent: Color { Color(hex: accentHex) }
+    var accent: UIColor { UIColor(hex: accentHex) }
     var resolvedHudBackgroundHex: UInt32 { hudBackgroundHex ?? HexColor.darker(accentHex) }
-    var hudBackground: Color { Color(hex: resolvedHudBackgroundHex) }
-    var hudText: Color { Color(hex: hudTextHex ?? HexColor.contrastText(on: resolvedHudBackgroundHex)) }
+    var hudBackground: UIColor { UIColor(hex: resolvedHudBackgroundHex) }
+    var hudText: UIColor { UIColor(hex: hudTextHex ?? HexColor.contrastText(on: resolvedHudBackgroundHex)) }
     /** Farbe für Text-Knöpfe/Links/Schalter im jeweiligen Farbschema. */
     func textTintHex(dark: Bool) -> UInt32 { textTintHex ?? HexColor.readable(accentHex, dark: dark) }
-    var buttonText: Color { Color(hex: ColorKeys.buttonText(accent: Int(accentHex), buttonText: buttonTextHex.map(Int.init) ?? ColorKeys.auto)) }
+    var buttonText: UIColor { UIColor(hex: ColorKeys.buttonText(accent: Int(accentHex), buttonText: buttonTextHex.map(Int.init) ?? ColorKeys.auto)) }
 
     func resetColors() {
         accentHex = ColorKeys.defaultAccent
@@ -523,7 +507,6 @@ final class AppSettings: ObservableObject {
         osmRotatable = true
         hudOpacity = 0.88
         largeHud = false
-        liquidGlass = true
         keepScreenOn = true
         autoZoom = true
         laneGuidance = true
@@ -550,10 +533,8 @@ final class AppSettings: ObservableObject {
         chainAnnouncements = true
         duckMusic = true
         showOpenStatus = true
-        liveActivityEnabled = true
         etaSharePrompt = true
         recordTracks = true
-        navWidgetEnabled = true
         alongRouteKm = 50
         alongRouteCorridor = 600
         routeWeather = true

@@ -13,25 +13,25 @@ enum PoiSearchClient {
     private static let fallbackRadiusMeters = 8_000.0
     private static let timeoutSeconds = 7.0
 
-    static func search(_ query: String, near: LatLon?) async -> [SearchResult] {
-        await withTimeout(seconds: timeoutSeconds) { await searchInternal(query, near: near) } ?? []
+    static func search(_ query: String, near: LatLon?) -> [SearchResult] {
+        withTimeout(seconds: timeoutSeconds) { searchInternal(query, near: near) } ?? []
     }
 
-    private static func searchInternal(_ query: String, near: LatLon?) async -> [SearchResult] {
+    private static func searchInternal(_ query: String, near: LatLon?) -> [SearchResult] {
         let words = query.split(whereSeparator: { $0.isWhitespace }).map(String.init)
         if words.count >= 2 {
             let brand = words.dropLast().joined(separator: " ")
             let placeName = words.last!
-            if let place = try? await NominatimClient.search(placeName).first(where: { $0.boundingBox != nil }),
+            if let place = try? NominatimClient.search(placeName).first(where: { $0.boundingBox != nil }),
                let bbox = place.boundingBox,
-               let results = try? await OverpassClient.searchByName(brand, bbox: bbox),
+               let results = try? OverpassClient.searchByName(brand, bbox: bbox),
                !results.isEmpty {
                 return results.map(toSearchResult)
             }
         }
         guard let near else { return [] }
         let bbox = GeoUtils.bboxAround(near, radiusMeters: fallbackRadiusMeters)
-        return ((try? await OverpassClient.searchByName(query, bbox: bbox)) ?? []).map(toSearchResult)
+        return ((try? OverpassClient.searchByName(query, bbox: bbox)) ?? []).map(toSearchResult)
     }
 
     private static func toSearchResult(_ place: OverpassPlace) -> SearchResult {
@@ -77,34 +77,33 @@ enum SearchFetcher {
      * gilt weiter die 2-s-Gnadenfrist.
      */
     static func search(_ query: String, near: LatLon?,
-                       onPartial: (@MainActor ([SearchResult]) -> Void)? = nil) async throws -> SearchFetchResult {
+                       onPartial: (([SearchResult]) -> Void)? = nil) throws -> SearchFetchResult {
         let start = Date()
-        let poiTask = Task { await PoiSearchClient.search(query, near: near) }
-        func poiResults(waitFully: Bool) async -> [SearchResult] {
-            if waitFully { return await poiTask.value }
+        let poiTask = Future { PoiSearchClient.search(query, near: near) }
+        func poiResults(waitFully: Bool) -> [SearchResult] {
+            let job = Job.current
+            let handler = job?.onCancel { poiTask.cancel() }
+            defer { if let handler { job?.removeHandler(handler) } }
+            if waitFully { return poiTask.value }
             let remaining = max(0, poiGracePeriodSeconds - Date().timeIntervalSince(start))
-            let result = await withTimeout(seconds: remaining) { await poiTask.value }
+            let result = poiTask.value(timeout: remaining)
             if result == nil { poiTask.cancel() }
             return result ?? []
         }
 
         let onlineError: Error
         do {
-            var nominatim = try await NominatimClient.search(query, near: near)
+            var nominatim = try NominatimClient.search(query, near: near)
             // „Robert-Bosch-Straße siben“: Nominatim kennt keine Zahlwörter → einmal mit Ziffern nachfragen.
             if nominatim.isEmpty, let numeric = numericQuery(query) {
-                try await Task.sleep(nanoseconds: 1_000_000_000) // Nominatim: max. 1 Anfrage/Sekunde
-                nominatim = try await NominatimClient.search(numeric, near: near)
+                try Job.sleep(nanoseconds: 1_000_000_000) // Nominatim: max. 1 Anfrage/Sekunde
+                nominatim = try NominatimClient.search(numeric, near: near)
             }
             if let onPartial {
-                if Task.isCancelled { poiTask.cancel(); throw CancellationError() }
-                await onPartial(nominatim)
+                if Job.isCancelled { poiTask.cancel(); throw CancellationError() }
+                onPartial(nominatim)
             }
-            let poi = await withTaskCancellationHandler {
-                await poiResults(waitFully: onPartial != nil)
-            } onCancel: {
-                poiTask.cancel()
-            }
+            let poi = poiResults(waitFully: onPartial != nil)
             let online = poi + nominatim
             // Nominatim verzeiht keine Tippfehler/Zusammenschreibung („rober bosch straße 7“,
             // „robertboschstraße siben“ → leere Antwort, KEIN Fehler) — dann die Offline-Daten fragen,
@@ -115,10 +114,10 @@ enum SearchFetcher {
             }
             return SearchFetchResult(results: online, usedOfflineSearch: false)
         } catch {
-            if Task.isCancelled { poiTask.cancel(); throw error }
+            if Job.isCancelled { poiTask.cancel(); throw error }
             onlineError = error
         }
-        let poi = await poiResults(waitFully: false)
+        let poi = poiResults(waitFully: false)
         if !poi.isEmpty { return SearchFetchResult(results: poi, usedOfflineSearch: false) }
 
         // Sortiert selbst: erst Trefferqualität, dann Entfernung (reine Entfernung stellte

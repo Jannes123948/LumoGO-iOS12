@@ -7,13 +7,13 @@ enum AlongRouteCategory: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .fuel: return String(localized: "Tankstelle")
-        case .restArea: return String(localized: "Rastplatz")
-        case .supermarket: return String(localized: "Supermarkt")
-        case .toilets: return String(localized: "Toilette")
-        case .food: return String(localized: "Essen")
-        case .parking: return String(localized: "Parken")
-        case .charging: return String(localized: "Laden")
+        case .fuel: return L("Tankstelle")
+        case .restArea: return L("Rastplatz")
+        case .supermarket: return L("Supermarkt")
+        case .toilets: return L("Toilette")
+        case .food: return L("Essen")
+        case .parking: return L("Parken")
+        case .charging: return L("Laden")
         }
     }
 
@@ -69,12 +69,12 @@ struct AlongRoutePlace: Identifiable, Hashable {
 enum AlongRouteSearch {
 
     static func search(_ category: AlongRouteCategory, ahead line: [LatLon], corridorMeters: Double,
-                       fuel: (key: String, type: FuelType)?) async throws -> [AlongRoutePlace] {
+                       fuel: (key: String, type: FuelType)?) throws -> [AlongRoutePlace] {
         guard line.count >= 2 else { return [] }
         let cumulative = cumulativeDistances(line)
         if category == .fuel, let fuel {
             // Fehlt Tankerkönig (Netz/Schlüssel), weiter ohne Preise über OpenStreetMap.
-            if let priced = try? await fuelWithPrices(line, cumulative: cumulative, corridor: corridorMeters, key: fuel.key, type: fuel.type),
+            if let priced = try? fuelWithPrices(line, cumulative: cumulative, corridor: corridorMeters, key: fuel.key, type: fuel.type),
                !priced.isEmpty {
                 return priced
             }
@@ -82,7 +82,7 @@ enum AlongRouteSearch {
         let simplified = simplify(line, cumulative: cumulative, spacing: max(300, (cumulative.last ?? 0) / 90))
         // Etwas breiter fragen: die vereinfachte Linie schneidet Kurven ab; gefiltert wird danach
         // exakt gegen die echte Route.
-        let places = try await OverpassClient.fetchAlongLine(simplified, radiusMeters: Int(corridorMeters + 150),
+        let places = try OverpassClient.fetchAlongLine(simplified, radiusMeters: Int(corridorMeters + 150),
                                                              tags: category.tags, fallbackName: category.label)
         var seen = Set<String>()
         return places.compactMap { place -> AlongRoutePlace? in
@@ -101,7 +101,7 @@ enum AlongRouteSearch {
 
     /** Tankerkönig kennt nur Umkreise: Abfragen an Punkten entlang der Strecke, dann auf den Korridor filtern. */
     private static func fuelWithPrices(_ line: [LatLon], cumulative: [Double], corridor: Double,
-                                       key: String, type: FuelType) async throws -> [AlongRoutePlace] {
+                                       key: String, type: FuelType) throws -> [AlongRoutePlace] {
         let total = cumulative.last ?? 0
         let spacing = max(8_000, total / 10)
         let radiusKm = min(spacing / 2 / 1000 + corridor / 1000 + 0.5, TankerkoenigClient.maxRadiusKm)
@@ -113,7 +113,7 @@ enum AlongRouteSearch {
         }
         var stations: [String: FuelStation] = [:]
         for center in centers {
-            for station in try await TankerkoenigClient.stations(near: center, radiusKm: radiusKm, fuel: type,
+            for station in try TankerkoenigClient.stations(near: center, radiusKm: radiusKm, fuel: type,
                                                                  sortByPrice: false, apiKey: key) {
                 stations[station.id] = station
             }
@@ -123,7 +123,7 @@ enum AlongRouteSearch {
             let (along, offset) = project(p, onto: line, cumulative: cumulative)
             guard along > 20, offset <= corridor else { return nil }
             let name = station.place.map { "\(station.name) (\($0))" } ?? station.name
-            let detail = station.priceText.map { "\(type.label) \($0)" } ?? String(localized: "geschlossen")
+            let detail = station.priceText.map { "\(type.label) \($0)" } ?? L("geschlossen")
             return AlongRoutePlace(id: station.id, name: name, point: p, alongMeters: along,
                                    offsetMeters: offset, detail: detail, price: station.price, fuelType: type)
         }

@@ -41,13 +41,13 @@ enum VectorTileSource {
      * nur als Ersatz, wenn eine Kachel nicht aus dem Netz kommt. [progress]: (fertig, gesamt).
      */
     static func load(_ bbox: BoundingBox, databasePath: String?, preferNetwork: Bool = false,
-                     progress: @escaping (Int, Int) -> Void) async throws -> [TileData] {
-        try await load(tileRange(bbox), databasePath: databasePath, preferNetwork: preferNetwork, progress: progress)
+                     progress: @escaping (Int, Int) -> Void) throws -> [TileData] {
+        try load(tileRange(bbox), databasePath: databasePath, preferNetwork: preferNetwork, progress: progress)
     }
 
     /** Wie oben, für einen Kachelbereich (z14). */
     static func load(_ range: (xs: ClosedRange<Int>, ys: ClosedRange<Int>), databasePath: String?, preferNetwork: Bool = false,
-                     progress: @escaping (Int, Int) -> Void) async throws -> [TileData] {
+                     progress: @escaping (Int, Int) -> Void) throws -> [TileData] {
         var wanted = Set<Int64>()
         for x in range.xs { for y in range.ys { wanted.insert(key(x, y)) } }
         let total = wanted.count
@@ -66,7 +66,7 @@ enum VectorTileSource {
 
         let template: String
         do {
-            template = try await tileTemplate()
+            template = try tileTemplate()
         } catch {
             // Kein Netz: mit dem vorhandenen Stand weitermachen, statt ganz zu scheitern.
             if error is CancellationError || cached.isEmpty || !preferNetwork { throw error }
@@ -76,30 +76,30 @@ enum VectorTileSource {
         var missing = Array(wanted)
         var done = tiles.count
         // Mit [preferNetwork] darf eine einzelne Kachel scheitern, wenn es sie in der Datenbank gibt.
-        let fetch: @Sendable (Int64) async throws -> TileData? = { [cached] k in
+        let fetch: @Sendable (Int64) throws -> TileData? = { [cached] k in
             do {
-                return try await download(template, k)
+                return try download(template, k)
             } catch {
                 if error is CancellationError { throw error }
                 if preferNetwork, let old = cached[k] { return old }
                 throw error
             }
         }
-        try await withThrowingTaskGroup(of: TileData?.self) { group in
+        try withJobGroup(of: TileData?.self) { group in
             var inFlight = 0
             func next() -> Int64? { missing.isEmpty ? nil : missing.removeLast() }
             while inFlight < parallelDownloads, let k = next() {
                 inFlight += 1
-                group.addTask { try await fetch(k) }
+                group.addTask { try fetch(k) }
             }
-            while let result = try await group.next() {
+            while let result = try group.next() {
                 inFlight -= 1
                 if let result { tiles.append(result) }
                 done += 1
                 progress(done, total)
                 if let k = next() {
                     inFlight += 1
-                    group.addTask { try await fetch(k) }
+                    group.addTask { try fetch(k) }
                 }
             }
         }
@@ -109,15 +109,15 @@ enum VectorTileSource {
     private static func key(_ x: Int, _ y: Int) -> Int64 { Int64(x) << 32 | Int64(y) }
 
     /** Aktuelle Kachel-URL aus dem TileJSON (OpenFreeMap versioniert die Pfade). */
-    private static func tileTemplate() async throws -> String {
-        let data = try await HTTP.data(session, for: URLRequest(url: tileJSON))
+    private static func tileTemplate() throws -> String {
+        let data = try HTTP.data(session, for: URLRequest(url: tileJSON))
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let template = (json["tiles"] as? [String])?.first else { throw AppError.parse }
         return template
     }
 
     /** Eine Kachel laden; nil bei 404/leer (Meer o. ä.). Wiederholt bei Netzfehlern. */
-    private static func download(_ template: String, _ k: Int64) async throws -> TileData? {
+    private static func download(_ template: String, _ k: Int64) throws -> TileData? {
         let x = Int(k >> 32), y = Int(k & 0xFFFF_FFFF)
         let urlString = template.replacingOccurrences(of: "{z}", with: "\(zoom)")
             .replacingOccurrences(of: "{x}", with: "\(x)").replacingOccurrences(of: "{y}", with: "\(y)")
@@ -125,15 +125,15 @@ enum VectorTileSource {
         var lastError: Error = AppError.parse
         for attempt in 0..<3 {
             do {
-                let raw = try await HTTP.data(session, for: URLRequest(url: url))
+                let raw = try HTTP.data(session, for: URLRequest(url: url))
                 guard !raw.isEmpty, let data = TileDecompression.inflateIfNeeded(raw) else { return nil }
                 return TileData(x: x, y: y, data: data)
             } catch AppError.http(let code) where code == 404 || code == 204 {
                 return nil
             } catch {
                 lastError = error
-                try Task.checkCancellation()
-                try await Task.sleep(nanoseconds: UInt64(attempt + 1) * 1_000_000_000)
+                try Job.checkCancellation()
+                try Job.sleep(nanoseconds: UInt64(attempt + 1) * 1_000_000_000)
             }
         }
         throw lastError

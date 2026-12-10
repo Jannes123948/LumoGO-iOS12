@@ -30,7 +30,7 @@ enum ValhallaClient {
     private static let url = URL(string: "https://valhalla1.openstreetmap.de/route")!
     private static let session = HTTP.session(requestTimeout: 25)
 
-    static func plan(_ points: [LatLon], avoid: RouteAvoidOptions) async throws -> AvoidPlan {
+    static func plan(_ points: [LatLon], avoid: RouteAvoidOptions) throws -> AvoidPlan {
         var costing: [String: Any] = [:]
         if avoid.tolls { costing["use_tolls"] = 0 }
         if avoid.motorways { costing["use_highways"] = 0 }
@@ -45,7 +45,7 @@ enum ValhallaClient {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let data = try await HTTP.data(session, for: request)
+        let data = try HTTP.data(session, for: request)
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let trip = root["trip"] as? [String: Any],
               let legs = trip["legs"] as? [[String: Any]], legs.count == points.count - 1 else {

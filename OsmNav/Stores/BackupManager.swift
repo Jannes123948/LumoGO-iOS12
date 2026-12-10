@@ -15,11 +15,11 @@ enum BackupManager {
         var isEmpty: Bool { favorites + routes + trips + markers == 0 && !parking }
         var text: String {
             var parts: [String] = []
-            if favorites > 0 { parts.append(String(localized: "\(favorites) Favoriten")) }
-            if routes > 0 { parts.append(String(localized: "\(routes) Routen")) }
-            if trips > 0 { parts.append(String(localized: "\(trips) Fahrten")) }
-            if markers > 0 { parts.append(String(localized: "\(markers) Markierungen")) }
-            if parking { parts.append(String(localized: "Parkplatz")) }
+            if favorites > 0 { parts.append(L("%lld Favoriten", Int(favorites))) }
+            if routes > 0 { parts.append(L("%lld Routen", Int(routes))) }
+            if trips > 0 { parts.append(L("%lld Fahrten", Int(trips))) }
+            if markers > 0 { parts.append(L("%lld Markierungen", Int(markers))) }
+            if parking { parts.append(L("Parkplatz")) }
             return parts.joined(separator: ", ")
         }
     }
@@ -42,7 +42,7 @@ enum BackupManager {
         if let data = defaults.data(forKey: parkingKey), let json = try? JSONSerialization.jsonObject(with: data) {
             root[parkingKey] = json
         }
-        let day = Date().formatted(.iso8601.year().month().day())
+        let day = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f.string(from: Date()) }()
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("LumoGo-Sicherung-\(day).json")
         let data = try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: url, options: .atomic)

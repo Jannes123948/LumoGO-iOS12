@@ -1,4 +1,5 @@
 import Foundation
+import Compression
 
 /**
  * Minimaler Decoder für Mapbox-Vektorkacheln (MVT 2.1, Protobuf) — gerade genug, um aus den
@@ -286,7 +287,19 @@ enum TileDecompression {
     }
 
     /** Apples `.zlib`-Algorithmus ist reines DEFLATE (ohne Kopf/Prüfsumme). */
+    /** Über das Compression-Framework (`NSData.decompressed` gibt es erst ab iOS 13). Unbekannte
+     *  Zielgröße → mit wachsendem Puffer probieren (Vektorkacheln entpackt meist < 1 MB). */
     private static func rawInflate(_ data: Data) -> Data? {
-        try? (Data(data) as NSData).decompressed(using: .zlib) as Data
+        let source = [UInt8](data)
+        guard !source.isEmpty else { return nil }
+        var capacity = max(source.count * 6, 64 * 1024)
+        while capacity <= 64 * 1024 * 1024 {
+            var destination = [UInt8](repeating: 0, count: capacity)
+            let written = compression_decode_buffer(&destination, capacity, source, source.count, nil, COMPRESSION_ZLIB)
+            if written == 0 { return nil }
+            if written < capacity { return Data(destination.prefix(written)) }
+            capacity *= 4
+        }
+        return nil
     }
 }

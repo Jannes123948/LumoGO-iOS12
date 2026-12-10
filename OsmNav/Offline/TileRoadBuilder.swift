@@ -63,7 +63,7 @@ enum TileRoadBuilder {
      * [progress]: Text für die Paketliste + Anteil 0…1 (Prozentanzeige neben der Suchleiste).
      */
     static func download(_ bbox: BoundingBox, includePaths: Bool, databasePath: String?, preferNetwork: Bool = false,
-                         progress: @escaping (String, Double) -> Void) async throws -> [Part] {
+                         progress: @escaping (String, Double) -> Void) throws -> [Part] {
         let range = VectorTileSource.tileRange(bbox)
         func starts(_ r: ClosedRange<Int>) -> [Int] {
             stride(from: r.lowerBound, through: max(r.lowerBound, r.upperBound - 1), by: blockTiles - 1).map { $0 }
@@ -78,14 +78,14 @@ enum TileRoadBuilder {
         var doneTiles = 0
         var parts: [Part] = []
         for (i, block) in blocks.enumerated() {
-            try Task.checkCancellation()
+            try Job.checkCancellation()
             let offset = doneTiles
-            let tiles = try await VectorTileSource.load(block, databasePath: databasePath, preferNetwork: preferNetwork) { done, _ in
+            let tiles = try VectorTileSource.load(block, databasePath: databasePath, preferNetwork: preferNetwork) { done, _ in
                 // Laden ≈ 70 %, Bauen ≈ 30 % der Zeit.
-                progress(String(localized: "Kacheln \(offset + done)/\(totalTiles)"), 0.7 * Double(offset + done) / Double(max(totalTiles, 1)))
+                progress(L("Kacheln %lld/%lld", Int(offset + done), Int(totalTiles)), 0.7 * Double(offset + done) / Double(max(totalTiles, 1)))
             }
             doneTiles += block.xs.count * block.ys.count
-            progress(blocks.count > 1 ? String(localized: "Block \(i + 1)/\(blocks.count) wird gebaut …") : String(localized: "wird gebaut …"),
+            progress(blocks.count > 1 ? L("Block %lld/%lld wird gebaut …", Int(i + 1), Int(blocks.count)) : L("wird gebaut …"),
                      0.7 + 0.3 * Double(i) / Double(blocks.count))
             // Leerer Block (Meer, Grenzgebiet ohne Straßen) ist kein Fehler.
             guard let (data, nodes) = try? build(tiles, includePaths: includePaths) else { continue }

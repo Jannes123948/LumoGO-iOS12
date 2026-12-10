@@ -1,0 +1,656 @@
+import UIKit
+
+// MARK: - Übersicht
+
+/** Einstellungen: Kopfkarte mit App-Infos, darunter je Bereich eine Zeile mit aktuellem Wert. */
+final class SettingsViewController: SettingsPage {
+    private let openTrips: () -> Void
+    private var language = AppLanguage.selected
+
+    init(model: AppModel, openTrips: @escaping () -> Void) {
+        self.openTrips = openTrips
+        super.init(L("Einstellungen"), model: model)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func makeSections() -> [FormSection] {
+        let s = settings
+        let header = FormRow.custom(id: "header", bare: true, make: { SettingsHeaderCard() }, update: { [weak self] view in
+            guard let self = self else { return }
+            (view as? SettingsHeaderCard)?.update(self.settings)
+        })
+        let languageRow = FormRow.picker(L("Sprache"), id: "language", icon: FormIcon("globe", SysColor.blue),
+                                         options: [(L("Wie iPhone"), AppLanguage.system), ("Deutsch", AppLanguage.de), ("English", AppLanguage.en)],
+                                         selection: Bind(get: { [weak self] in self?.language ?? .system }, set: { [weak self] value in
+                                             guard let self = self, value != self.language else { return }
+                                             self.language = value
+                                             AppLanguage.select(value)
+                                             self.languageChanged()
+                                         }))
+        return [
+            FormSection(id: "header", [header]),
+            FormSection(id: "look", header: L("Aussehen"), [
+                link(L("Karte"), "map.fill", SysColor.green, value: "\(s.mapEngine == .vector ? "MapLibre" : "OSM") · \(s.mapTheme.label)") { Self.mapPage($0) },
+                link(L("Design & Farben"), "paintpalette.fill", SysColor.pink, dots: [s.accentHex, s.resolvedHudBackgroundHex, s.routeHex]) { Self.designPage($0) },
+                languageRow,
+            ]),
+            FormSection(id: "travel", header: L("Unterwegs"), [
+                link(L("Navigation"), "location.north.line.fill", SysColor.blue, value: s.routingProfile.label) { Self.navigationPage($0) },
+                link(L("Sprachausgabe"), "speaker.wave.2.fill", SysColor.orange, value: s.voiceEnabled ? L("An") : L("Aus")) { VoiceSettingsPage(model: $0) },
+                link(L("Tempolimit"), "gauge.medium", SysColor.red,
+                     value: s.showSpeedLimit ? (s.speedWarning ? L("Mit Warnung") : L("An")) : L("Aus")) { Self.speedPage($0) },
+                link(L("Suche & Orte"), "magnifyingglass", SysColor.purple) { Self.searchPage($0) },
+            ]),
+            FormSection(id: "data", header: L("Daten"), [
+                FormRow.button(L("Fahrtenbuch"), icon: FormIcon("book.closed.fill", SysColor.brown), role: .plain) { [weak self] in
+                    guard let self = self else { return }
+                    let open = self.openTrips
+                    self.dismiss(animated: true) { open() }
+                }.with { $0.accessory = .disclosureIndicator },
+                link(L("Datensicherung"), "externaldrive.fill", SysColor.cyan) { BackupSettingsPage(model: $0) },
+            ]),
+            FormSection(id: "reset", footer: L("Favoriten, Suchverlauf, Fahrtenbuch und Offline-Karten bleiben erhalten.\n\nKartendaten © OpenStreetMap-Mitwirkende · Kacheln: OpenFreeMap · Routing: OSRM · Suche: Nominatim/Overpass"), [
+                FormRow.button(L("Alle Einstellungen zurücksetzen"), icon: FormIcon("arrow.counterclockwise", SysColor.gray), role: .destructive) { [weak self] in
+                    self?.confirm(L("Alle Einstellungen auf Standard zurücksetzen?"), action: L("Zurücksetzen")) {
+                        self?.settings.resetAll()
+                    }
+                },
+            ]),
+        ]
+    }
+
+    /** iOS lädt eine andere Sprache erst beim nächsten Start der App. */
+    private func languageChanged() {
+        let alert = UIAlertController(title: L("Sprache geändert"),
+                                      message: L("Die neue Sprache gilt ab dem nächsten Öffnen von LumoGo — für Oberfläche, Ansagen und Stimme. Widgets folgen nach ihrer nächsten Aktualisierung."),
+                                      preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: L("Später"), style: .cancel))
+        alert.addAction(UIAlertAction(title: L("App jetzt beenden"), style: .default) { _ in exit(0) })
+        topmost.present(alert, animated: true)
+    }
+
+    // MARK: Karte
+
+    static func mapPage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Karte"), model: model) { page in
+            let s = page.settings
+            let offline = s.fullyOffline ? L("Komplett offline") : (s.offlineMapsOnly ? L("Nur Offline-Karten") : L("Aus"))
+            return [FormSection(id: "map", [
+                page.link(L("Kartenstil"), "map.fill", SysColor.green, value: "\(s.mapEngine == .vector ? "MapLibre" : "OSM") · \(s.mapTheme.label)") { mapStylePage($0) },
+                page.link(L("Offline"), "wifi.slash", SysColor.gray, value: offline) { mapOfflinePage($0) },
+                page.link(L("Standort"), "location.fill", SysColor.blue) { mapLocationPage($0) },
+            ])]
+        }
+    }
+
+    static func mapStylePage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Kartenstil"), model: model) { page in
+            let s = page.settings
+            var sections = [FormSection(id: "style",
+                                        footer: s.mapEngine == .osm ? L("Klassische OpenStreetMap-Karte: flach (ohne 3D-Neigung). Offline-Karten werden hier nicht angezeigt (der OSM-Server erlaubt keine Massen-Downloads) — Offline-Suche und Offline-Routing funktionieren trotzdem.") : nil, [
+                page.picker(L("Karte"), "map.fill", SysColor.green, options: MapEngine.allCases.map { ($0.label, $0) }, \.mapEngine),
+                page.picker(L("Hell / Dunkel"), "circle.lefthalf.filled", SysColor.indigo, options: MapTheme.allCases.map { ($0.label, $0) }, \.mapTheme),
+            ])]
+            if s.mapEngine == .osm {
+                sections.append(FormSection(id: "osm", header: L("Darstellung"), footer: L("Drehbar: mit zwei Fingern drehen, in der Navigation zeigt die Karte in Fahrtrichtung. Aus = immer Norden oben. Beschriftungen drehen sich bei dieser Karte mit."), [
+                    page.toggle(L("Karte drehbar"), "arrow.triangle.2.circlepath", SysColor.teal, \.osmRotatable),
+                    page.toggle(L("Kompass-Knopf"), "safari.fill", SysColor.red, \.showCompassButton),
+                ]))
+            } else {
+                sections.append(FormSection(id: "vector", header: L("Darstellung"), [
+                    page.toggle(L("3D-Ansicht beim App-Start"), "view.3d", SysColor.blue, \.start3D),
+                    page.toggle(L("3D-Gebäude"), "building.2.fill", SysColor.brown, \.buildings3D),
+                    page.toggle(L("Straßennamen hervorheben"), "textformat.size", SysColor.indigo, \.emphasizeStreetNames),
+                    page.toggle(L("Autobahnen breiter zeichnen"), "road.lanes", SysColor.orange, \.widerMotorways),
+                    page.toggle(L("Kompass-Knopf"), "safari.fill", SysColor.red, \.showCompassButton),
+                ]))
+            }
+            return sections
+        }
+    }
+
+    static func mapOfflinePage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Offline"), model: model) { page in
+            let s = page.settings
+            let footer = s.mapEngine == .osm && (s.offlineMapsOnly || s.fullyOffline)
+                ? L("Achtung: Offline-Pakete gibt es nur für die Vektorkarte (MapLibre) — die OSM-Karte bleibt offline leer. Oben „MapLibre“ wählen.")
+                : L("Nur Offline-Karten: Die Karte lädt nichts aus dem Internet und zeigt nur heruntergeladene Gebiete (spart Datenvolumen). Komplett offline: auch Routing, Suche und Ort-Infos nur aus den Offline-Daten. Eigene Offline-Downloads funktionieren trotzdem.")
+            return [FormSection(id: "offline", header: L("Offline"), footer: footer, [
+                page.toggle(L("Nur Offline-Karten verwenden"), "map", SysColor.gray, \.offlineMapsOnly).disabled(s.fullyOffline),
+                page.toggle(L("Komplett offline"), "wifi.slash", SysColor.gray, \.fullyOffline),
+            ])]
+        }
+    }
+
+    static func mapLocationPage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Standort"), model: model) { page in
+            [FormSection(id: "location", header: L("Standort"), footer: L("Einrasten: Der Pfeil sitzt auf der nächsten Straße statt an der ungenauen GPS-Position. Kompass: Im Stand zeigt der Pfeil in die Richtung, in die das iPhone zeigt."), [
+                page.toggle(L("Position auf Straße einrasten"), "road.lanes.curved.right", SysColor.blue, \.snapToRoad),
+                page.toggle(L("Kompass im Stand"), "location.north.circle.fill", SysColor.teal, \.compassWhenIdle),
+            ])]
+        }
+    }
+
+    // MARK: Design & Farben
+
+    static func designPage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Design & Farben"), model: model) { page in
+            let s = page.settings
+            return [
+                FormSection(id: "preview", [page.previewRow()]),
+                FormSection(id: "areas", [
+                    page.link(L("Oberfläche"), "paintbrush.fill", SysColor.pink, dots: [s.accentHex]) { surfaceColorsPage($0) },
+                    page.link(L("Navigationsleisten"), "rectangle.fill", SysColor.indigo, dots: [s.resolvedHudBackgroundHex]) { navBarColorsPage($0) },
+                    page.link(L("Karte"), "map.fill", SysColor.green, dots: [s.routeHex, s.puckHex]) { mapColorsPage($0) },
+                ]),
+                FormSection(id: "reset", [
+                    FormRow.button(L("Farben zurücksetzen"), role: .destructive) { [weak page] in
+                        page?.confirm(L("Alle Farben auf Standard zurücksetzen?"), action: L("Zurücksetzen")) {
+                            page?.settings.resetColors()
+                        }
+                    },
+                ]),
+            ]
+        }
+    }
+
+    static func surfaceColorsPage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Oberfläche"), model: model) { page in
+            let s = page.settings
+            return [
+                FormSection(id: "preview", [page.previewRow()]),
+                FormSection(id: "colors", header: L("Oberfläche"), footer: L("Oberflächenfarbe = gefüllte Knöpfe. „Text & Links“ = Text-Knöpfe wie „Fertig“, Schalter und Auswahl. „Automatisch“ hält alle Schrift lesbar — auch bei Weiß oder Gelb."), [
+                    page.colorRow(L("Oberflächenfarbe"), "paintbrush.fill", hex: s.bind(\.accentHex).asOptional),
+                    page.colorRow(L("Schrift auf Knöpfen"), "textformat", hex: s.bind(\.buttonTextHex), autoHex: HexColor.contrastText(on: s.accentHex)),
+                    page.colorRow(L("Text & Links"), "link", hex: s.bind(\.textTintHex), autoHex: HexColor.readable(s.accentHex, dark: Theme.isDark)),
+                ]),
+            ]
+        }
+    }
+
+    static func navBarColorsPage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Navigationsleisten"), model: model) { page in
+            let s = page.settings
+            return [
+                FormSection(id: "preview", [page.previewRow()]),
+                FormSection(id: "bars", header: L("Navigationsleisten"), [
+                    page.colorRow(L("Hintergrund"), "rectangle.fill", hex: s.bind(\.hudBackgroundHex), autoHex: HexColor.darker(s.accentHex)),
+                    page.colorRow(L("Schriftfarbe"), "character", hex: s.bind(\.hudTextHex), autoHex: HexColor.contrastText(on: s.resolvedHudBackgroundHex)),
+                    page.toggle(L("Große Schrift"), "textformat.size.larger", SysColor.indigo, \.largeHud),
+                    FormRow.slider(L("Deckkraft"), id: "opacity", icon: FormIcon("circle.lefthalf.filled", SysColor.gray),
+                                   value: s.bind(\.hudOpacity), in: 0.6...1, valueText: "\(Int((s.hudOpacity * 100).rounded())) %"),
+                ]),
+            ]
+        }
+    }
+
+    static func mapColorsPage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Karte"), model: model) { page in
+            let s = page.settings
+            return [
+                FormSection(id: "preview", [page.previewRow()]),
+                FormSection(id: "mapColors", header: L("Karte"), [
+                    page.colorRow(L("Routenlinie"), "point.topleft.down.curvedto.point.bottomright.up.fill", hex: s.bind(\.routeHex).asOptional),
+                    page.colorRow(L("Standort-Pfeil"), "location.north.fill", hex: s.bind(\.puckHex).asOptional),
+                ]),
+            ]
+        }
+    }
+
+    // MARK: Navigation
+
+    static func navigationPage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Navigation"), model: model) { page in
+            let s = page.settings
+            var avoid: [String] = []
+            if s.avoidTolls { avoid.append(L("Maut")) }
+            if s.avoidMotorways { avoid.append(L("Autobahn")) }
+            if s.avoidFerries { avoid.append(L("Fähren")) }
+            return [
+                FormSection(id: "plan", header: L("Planung"), [
+                    page.link(L("Route"), "signpost.right.and.left.fill", SysColor.blue, value: s.routingProfile.label) { routePage($0) },
+                    page.link(L("Route meiden"), "arrow.triangle.branch", SysColor.teal, value: avoid.isEmpty ? L("Aus") : avoid.joined(separator: ", ")) { avoidPage($0) },
+                    page.link(L("Spritkosten"), "eurosign.circle.fill", SysColor.green, value: s.fuelCostEnabled ? L("An") : L("Aus")) { fuelCostPage($0) },
+                ]),
+                FormSection(id: "driving", header: L("Während der Fahrt"), [
+                    page.link(L("Anzeige"), "rectangle.on.rectangle", SysColor.indigo) { navDisplayPage($0) },
+                    page.link(L("Führung"), "arrow.turn.up.right", SysColor.orange) { navGuidancePage($0) },
+                    page.link(L("Warnungen"), "exclamationmark.triangle.fill", SysColor.yellow) { navWarningsPage($0) },
+                    page.link(L("Siri & Teilen"), "mic.fill", SysColor.purple) { SiriSettingsPage(model: $0) },
+                ]),
+                FormSection(id: "more", header: L("Mehr"), [
+                    page.link(L("Parken & Fahrtenbuch"), "car.fill", SysColor.brown) { parkingTripsPage($0) },
+                    page.link(L("Offline-Routing"), "point.3.connected.trianglepath.dotted", SysColor.gray, value: s.offlineRoadSource.label) { offlineRoutingPage($0) },
+                ]),
+            ]
+        }
+    }
+
+    static func routePage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Route"), model: model) { page in
+            let s = page.settings
+            return [
+                FormSection(id: "route", header: L("Route"), footer: L("Routenvorschau: Anweisungsliste und Höhenprofil vor dem Start. Wetter: Vorhersage für die Durchfahrtszeit (Open-Meteo) — am Ziel und erster Regen unterwegs. GPX-Spur: Originalspur einer importierten Tour gestrichelt (Touren: Favoriten & Routen → „GPX-Tour importieren“). Route offline sichern (Routen-Panel → „Mehr“): Karte, Suche und Straßennetz in einem 4 km breiten Streifen entlang der Route laden — für Funklöcher und Ausland; erscheint unter Offline-Karten. Ankommen um: Losfahrzeit aus Wunsch-Ankunft, Fahrzeit und Puffer, mit Erinnerung (Tippen startet die Navigation). Kalender: Termine mit Ort der nächsten 48 Stunden in „Favoriten & Routen“ und „Ankommen um …“."), [
+                    page.picker(L("Standard-Profil"), s.routingProfile.symbol, SysColor.blue, options: RoutingProfile.allCases.map { ($0.label, $0) }, \.routingProfile),
+                    page.toggle(L("Alternativrouten anbieten"), "arrow.triangle.branch", SysColor.teal, \.alternativeRoutes),
+                    page.toggle(L("Routenvorschau"), "list.bullet.rectangle.fill", SysColor.indigo, \.routePreviewEnabled),
+                    page.toggle(L("Wetter auf der Route"), "cloud.sun.fill", SysColor.cyan, \.routeWeather),
+                    page.toggle(L("Wetter-Knopf auf der Karte"), "cloud.sun.rain.fill", SysColor.blue, \.weatherButton),
+                    page.toggle(L("„Route offline sichern“"), "arrow.down.circle.fill", SysColor.purple, \.routeOffline),
+                    page.toggle(L("„Ankommen um …“"), "alarm.fill", SysColor.orange, \.arrivalPlanner),
+                    page.toggle(L("Termine aus dem Kalender"), "calendar", SysColor.red, \.calendarTrips),
+                    page.toggle(L("GPX-Spur auf der Karte"), "point.topleft.down.curvedto.point.bottomright.up", SysColor.orange, \.showTourTrack),
+                ]),
+                FormSection(id: "along", header: L("Auf der Route suchen"), footer: L("Lupe in der Navi-Leiste bzw. „Auf der Route“ vor dem Start: Tankstellen, Rastplätze, Supermärkte, Toiletten, Essen, Parken, Ladesäulen entlang der Strecke — mit Umweg in Minuten; Antippen fügt einen Zwischenstopp ein. Größere Bereiche dauern länger."), [
+                    page.picker(L("Voraus suchen"), "magnifyingglass", SysColor.blue, options: [25, 50, 100, 200].map { ("\($0) km", $0) }, \.alongRouteKm),
+                    page.picker(L("Neben der Route"), "arrow.left.and.right", SysColor.teal,
+                                options: [300, 600, 1000, 2000].map { ($0 >= 1000 ? "\($0 / 1000) km" : "\($0) m", $0) }, \.alongRouteCorridor),
+                ]),
+            ]
+        }
+    }
+
+    static func avoidPage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Route meiden"), model: model) { page in
+            [FormSection(id: "avoid", header: L("Route meiden"), footer: L("Nur Profil Auto und nur online. Der Streckenverlauf kommt vom Valhalla-Server (FOSSGIS), die Abbiegehinweise berechnet wie gewohnt OSRM. Lässt sich Maut oder eine Fähre nicht umgehen, sagt die App es. Ohne Internet (Offline-Routing) wird „Meiden“ nicht berücksichtigt. Auf langen Strecken kann die Route stellenweise vom Idealverlauf abweichen. GPX-Touren sind ausgenommen. Auch im Routen-Panel unter dem Profil umschaltbar."), [
+                page.toggle(L("Maut meiden"), "eurosign.circle.fill", SysColor.orange, \.avoidTolls),
+                page.toggle(L("Autobahn meiden"), "road.lanes", SysColor.blue, \.avoidMotorways),
+                page.toggle(L("Fähren meiden"), "ferry.fill", SysColor.teal, \.avoidFerries),
+            ])]
+        }
+    }
+
+    static func fuelCostPage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Spritkosten"), model: model) { page in
+            let s = page.settings
+            var rows = [page.toggle(L("Spritkosten anzeigen"), "eurosign.circle.fill", SysColor.green, \.fuelCostEnabled)]
+            if s.fuelCostEnabled {
+                rows.append(FormRow.stepper(L("Verbrauch"), id: "consumption", icon: FormIcon("drop.fill", SysColor.orange),
+                                            value: s.bind(\.fuelConsumption), in: 2...25, step: 0.5).with {
+                    $0.value = L("%@ l/100 km", FormatUtils.decimal(s.fuelConsumption, digits: 1))
+                })
+                rows.append(FormRow.stepper(L("Literpreis"), id: "price", icon: FormIcon("fuelpump.fill", SysColor.blue),
+                                            value: s.bind(\.fuelPriceManual), in: 0.5...4, step: 0.05).with {
+                    $0.value = FormatUtils.decimal(s.fuelPriceManual, digits: 2) + " €"
+                })
+            }
+            return [FormSection(id: "fuel", header: L("Spritkosten"), footer: L("Geschätzte Kosten je Route (Profil Auto) und im Fahrtenbuch: Strecke × Verbrauch × Literpreis. Mit Tankerkönig-Schlüssel (Suche & Orte → Spritpreise) wird der aktuelle Durchschnittspreis der Tankstellen in der Nähe genommen, sonst der eigene Literpreis."), rows)]
+        }
+    }
+
+    static func navDisplayPage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Anzeige"), model: model) { page in
+            [FormSection(id: "display", header: L("Während der Navigation"), footer: L("Pfeil flüssig: gleitet zwischen den GPS-Punkten, statt zu springen; die Karte fährt gleichmäßig mit. Pfeil unten: mehr Strecke voraus im Blick (wie Google Maps). Straßenname ohne Navigation: unter dem Pfeil, solange die Karte dir folgt (kommt mit dem Einrasten auf die Straße, offline aus den Routing-Daten). Abbiegepfeil: weißer Pfeil auf der Straße am nächsten Manöver. Autobahn-Leiste: auf der Autobahn die nächsten Ausfahrten und Rastanlagen mit Entfernung, deine Ausfahrt hervorgehoben (OpenStreetMap, nur online berechnete Auto-Routen)."), [
+                page.toggle(L("Display bleibt an"), "sun.max.fill", SysColor.yellow, \.keepScreenOn),
+                page.toggle(L("Zoom passt sich dem Tempo an"), "plus.magnifyingglass", SysColor.green, \.autoZoom),
+                page.toggle(L("Pfeil flüssig bewegen"), "hare.fill", SysColor.mint, \.smoothPuck),
+                page.toggle(L("Pfeil unten im Bild"), "arrow.down.to.line", SysColor.cyan, \.navPuckLow),
+                page.toggle(L("Straßenname unten anzeigen"), "signpost.right.fill", SysColor.green, \.showRoadName),
+                page.toggle(L("Straßenname auch ohne Navigation"), "signpost.right", SysColor.green, \.roadNameFreeMode),
+                page.toggle(L("Abbiegepfeil auf der Karte"), "arrow.turn.up.right", SysColor.gray, \.maneuverArrow),
+                page.toggle(L("Autobahn-Leiste"), "road.lanes", SysColor.blue, \.motorwayBar),
+            ])]
+        }
+    }
+
+    static func navGuidancePage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Führung"), model: model) { page in
+            [
+                FormSection(id: "guidance", header: L("Führung"), footer: L("Neu berechnen: Weicht man mehr als 50 m von der Route ab, wird automatisch eine neue Route gesucht. Kreuzungsansicht: vor Ausfahrten, Gabelungen, Kreisverkehren und Stellen mit Fahrstreifen-Wahl zoomt die Karte heran, die Fahrstreifen werden groß gezeigt, ein Balken zählt bis zum Abbiegen herunter. Tunnel-Modus: Fällt das GPS aus (Tunnel), läuft der Pfeil mit dem letzten Tempo auf der Route weiter, bis wieder Empfang da ist."), [
+                    page.toggle(L("Fahrstreifen-Empfehlung"), "arrow.up.and.down.and.arrow.left.and.right", SysColor.blue, \.laneGuidance),
+                    page.toggle(L("Automatisch neu berechnen"), "arrow.clockwise", SysColor.orange, \.autoReroute),
+                    page.toggle(L("Kreuzungsansicht"), "arrow.triangle.branch", SysColor.indigo, \.junctionView),
+                    page.toggle(L("Tunnel-Modus"), "location.slash.fill", SysColor.brown, \.tunnelMode),
+                ]),
+                FormSection(id: "motorway", header: L("Autobahn"), footer: L("Vor deiner Ausfahrt sagt die App einmal etwa 1,5 km vorher und einmal kurz davor, auf welche Seite du dich einordnen sollst („Bald Ausfahrt 78 – bitte rechts einordnen“). Nur mit online berechneten Auto-Routen."), [
+                    page.toggle(L("Spur vor der Ausfahrt ansagen"), "arrow.up.right.circle.fill", SysColor.blue, \.exitLaneHint),
+                ]),
+            ]
+        }
+    }
+
+    static func navWarningsPage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Warnungen"), model: model) { page in
+            let breakOptions: [(String, Int)] = [(L("Aus"), 0)] + [60, 90, 120, 150, 180, 240].map { minutes in
+                (minutes % 60 == 0 ? L("%lld Std", minutes / 60) : L("%lld Std %lld Min", minutes / 60, minutes % 60), minutes)
+            }
+            return [
+                FormSection(id: "warnings", header: L("Warnungen"), footer: L("Gefahrenstellen: Bahnübergänge, Bodenschwellen, Gefahrzeichen (Wildwechsel, Steinschlag …) und Schulen/Kindergärten (werktags 6–18 Uhr) aus OpenStreetMap — gelbes Schild und Ansage vorher (nur online berechnete Auto-Routen). Blitzer-Warnung: feste Messstellen aus OpenStreetMap (nur wo eingetragen, nicht vollständig, keine mobilen) mit Symbol und Ansage — bitte die Rechtslage beachten: In Deutschland, der Schweiz und anderen Ländern ist die Warnung vor Messstellen für Fahrer verboten; deshalb standardmäßig aus. Scharfe Kurven: aus dem Routenverlauf erkannt, Ansage ab 50 km/h."), [
+                    page.toggle(L("Gefahrenstellen"), "exclamationmark.triangle.fill", SysColor.yellow, \.hazardWarnings),
+                    page.toggle(L("Blitzer-Warnung"), "camera.fill", SysColor.gray, \.speedCameraWarnings),
+                    page.toggle(L("Scharfe Kurven ansagen"), "arrow.turn.up.right", SysColor.red, \.curveWarnings),
+                ]),
+                FormSection(id: "breaks", header: L("Pausen"), footer: L("Nach der eingestellten reinen Fahrzeit kommt eine Ansage mit der nächsten Rastmöglichkeit auf der Autobahn (falls bekannt). Steht das Auto länger als 15 Minuten, beginnt die Zählung neu."), [
+                    page.picker(L("Pause empfehlen nach"), "cup.and.saucer.fill", SysColor.brown, options: breakOptions, \.breakReminderMinutes),
+                ]),
+            ]
+        }
+    }
+
+    static func parkingTripsPage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Parken & Fahrtenbuch"), model: model) { page in
+            [
+                FormSection(id: "parking", header: L("Parken"), footer: L("Kommst du mit dem Auto am Ziel an (oder beendest die Navigation kurz davor), merkt sich LumoGo, wo es steht: Auto-Symbol auf der Karte und Auto-Knopf links — mit Adresse, Notiz, Parkzeit-Erinnerung und „Zu Fuß hinführen“."), [
+                    page.toggle(L("Parkplatz merken"), "car.fill", SysColor.blue, \.parkingMemory),
+                ]),
+                FormSection(id: "trips", header: L("Fahrtenbuch"), footer: L("Speichert bei Ankunft die gefahrene Strecke mit Ø- und Höchstgeschwindigkeit — im Fahrtenbuch mit Karte und als GPX-Datei teilbar."), [
+                    page.toggle(L("Strecke aufzeichnen"), "point.topleft.down.curvedto.point.bottomright.up", SysColor.brown, \.recordTracks),
+                ]),
+            ]
+        }
+    }
+
+    static func offlineRoutingPage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Offline-Routing"), model: model) { page in
+            [FormSection(id: "offlineRouting", header: L("Offline-Routing"), footer: L("Gilt für Offline-Routing UND Offline-Suche. Kartenkacheln: in Sekunden fertig, auch für große Gebiete, Suche mit Adressen und Straßen; Routing ohne Abbiegeverbote und echte Tempolimits (Tempo nach Straßenart, innerorts 50). Overpass: genauere Routing-Daten, Suche nur mit benannten Orten (keine Adressen), aber der Server ist oft überlastet — klappt eine Quelle nicht, wird automatisch die andere versucht. Rad- und Fußwege aus: nur Straßen, kleiner und schneller, reicht fürs Auto; an: auch Feld-, Rad- und Fußwege fürs Fahrrad oder zu Fuß. Gilt für neu geladene Routing-Daten (Paket-Menü → „Routing-Daten aktualisieren“)."), [
+                page.picker(L("Offline-Daten aus"), "point.3.connected.trianglepath.dotted", SysColor.purple, options: OfflineRoadSource.allCases.map { ($0.label, $0) }, \.offlineRoadSource),
+                page.toggle(L("Rad- und Fußwege mitladen"), "figure.walk", SysColor.green, \.offlinePaths),
+            ])]
+        }
+    }
+
+    // MARK: Tempolimit
+
+    static func speedPage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Tempolimit"), model: model) { page in
+            let s = page.settings
+            let preview = FormRow.custom(id: "signs", make: {
+                let speeding = UIView()
+                speeding.size(width: 54, height: 50)
+                speeding.layer.cornerRadius = 12
+                let value = makeLabel("57", font: Theme.system(22, .bold, rounded: true))
+                let unit = makeLabel("km/h", font: Theme.system(10, .semibold))
+                let texts = VStack([value, unit], spacing: -2, alignment: .center)
+                speeding.addSubview(texts)
+                texts.translatesAutoresizingMaskIntoConstraints = false
+                NSLayoutConstraint.activate([texts.centerXAnchor.constraint(equalTo: speeding.centerXAnchor),
+                                             texts.centerYAnchor.constraint(equalTo: speeding.centerYAnchor)])
+                let signs: [UIView] = [SpeedLimitSignView(size: 50), SpeedLimitSignView(size: 50), SpeedLimitSignView(size: 50), speeding]
+                return HStack(signs, spacing: 16).centeredRow().padded(UIEdgeInsets(top: 8, left: 0, bottom: 8, right: 0))
+            }, update: { view in
+                func find(_ view: UIView) -> UIStackView? {
+                    if let stack = view as? UIStackView, stack.arrangedSubviews.count == 4 { return stack }
+                    for sub in view.subviews { if let found = find(sub) { return found } }
+                    return nil
+                }
+                guard let row = find(view) else { return }
+                let limits: [SpeedLimit] = [.kmh(50), .kmh(100), .unlimited]
+                for (index, limit) in limits.enumerated() {
+                    (row.arrangedSubviews[index] as? SpeedLimitSignView)?.set(limit, ringHex: s.speedSignHex)
+                }
+                let speeding = row.arrangedSubviews[3]
+                speeding.backgroundColor = UIColor(hex: s.speedingHex)
+                let contrast = UIColor(hex: HexColor.contrastText(on: s.speedingHex))
+                for case let label as UILabel in (speeding.subviews.first as? UIStackView)?.arrangedSubviews ?? [] { label.textColor = contrast }
+            })
+            preview.trailingKey = "\(s.speedSignHex)\(s.speedingHex)"
+            var showRows = [page.toggle(L("Tempolimit-Schild anzeigen"), "exclamationmark.octagon.fill", SysColor.red, \.showSpeedLimit),
+                            page.toggle(L("Eigene Geschwindigkeit anzeigen"), "speedometer", SysColor.blue, \.showCurrentSpeed)]
+            if s.showCurrentSpeed {
+                showRows.append(page.toggle(L("Auch ohne Navigation"), "car.fill", SysColor.gray, \.speedInFreeMode))
+            }
+            let disabled = !s.showSpeedLimit
+            var warnRows = [page.toggle(L("Ansage bei Überschreitung"), "speaker.badge.exclamationmark.fill", SysColor.orange, \.speedWarning).disabled(disabled),
+                            page.toggle(L("Toleranz nach Straßenart"), "road.lanes", SysColor.teal, \.speedToleranceByRoad).disabled(disabled)]
+            func stepper(_ title: String, _ symbol: String, _ color: UIColor, _ keyPath: ReferenceWritableKeyPath<AppSettings, Int>, _ range: ClosedRange<Int>) -> FormRow {
+                FormRow.intStepper(title, id: "tol:" + title, icon: FormIcon(symbol, color), value: s.bind(keyPath), in: range)
+                    .with { $0.value = "\(s[keyPath: keyPath]) km/h" }.disabled(disabled)
+            }
+            if s.speedToleranceByRoad {
+                warnRows.append(stepper(L("Ortschaft (bis 50)"), "building.2.fill", SysColor.gray, \.speedToleranceCity, 0...15))
+                warnRows.append(stepper(L("Landstraße"), "tree.fill", SysColor.green, \.speedToleranceRural, 0...20))
+                warnRows.append(stepper(L("Autobahn"), "car.side.fill", SysColor.blue, \.speedToleranceMotorway, 0...30))
+            } else {
+                warnRows.append(stepper(L("Toleranz"), "plusminus", SysColor.gray, \.speedTolerance, 0...15))
+            }
+            return [
+                FormSection(id: "preview", [preview]),
+                FormSection(id: "show", footer: L("Unten links. Das Tempolimit-Schild gibt es während der Navigation mit dem Auto. Das Limit stammt aus OpenStreetMap — fehlt es dort, bleibt das Schild weg. Ohne Gewähr, Verkehrszeichen gehen immer vor."), showRows),
+                FormSection(id: "colors", header: L("Farben"), [
+                    page.colorRow(L("Rand des Schilds"), "circle.circle", hex: s.bind(\.speedSignHex).asOptional),
+                    page.colorRow(L("Anzeige bei „zu schnell“"), "gauge.high", hex: s.bind(\.speedingHex).asOptional),
+                ]),
+                FormSection(id: "warn", header: L("Warnung"), footer: L("Erst ab Limit + Toleranz wird die Geschwindigkeit eingefärbt und es kommt „Achtung, Tempolimit …“. GPS misst die echte Geschwindigkeit — der Tacho zeigt meist ein paar km/h mehr."), warnRows),
+            ]
+        }
+    }
+
+    // MARK: Suche & Orte
+
+    static func searchPage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Suche & Orte"), model: model) { page in
+            let s = page.settings
+            return [FormSection(id: "search", [
+                page.link(L("Orte & Suche"), "magnifyingglass", SysColor.purple) { placesSearchPage($0) },
+                page.link(L("Spritpreise"), "fuelpump.fill", SysColor.green,
+                          value: s.tankerkoenigKey.trimmingCharacters(in: .whitespaces).isEmpty ? L("Aus") : s.fuelType.label) { fuelPricePage($0) },
+                page.link(L("Aus anderen Apps teilen"), "square.and.arrow.down.fill", SysColor.blue, value: s.sharedPlaces ? L("An") : L("Aus")) { sharedPlacesPage($0) },
+            ])]
+        }
+    }
+
+    static func placesSearchPage(_ model: AppModel) -> UIViewController {
+        var cleared = false
+        return SettingsPage(L("Orte & Suche"), model: model) { page in
+            [
+                FormSection(id: "places", header: L("Orte"), footer: L("Antippen zeigt Öffnungszeiten, Adresse, Telefon und Website aus OpenStreetMap. Favoriten erscheinen mit ihrem Symbol und ihrer Farbe auf der Karte (Name ab mittlerem Zoom); Symbol, Farbe und Gruppe lassen sich beim Speichern und in der Favoritenliste (nach rechts wischen → Bearbeiten) ändern."), [
+                    page.toggle(L("Orte auf der Karte antippbar"), "hand.tap.fill", SysColor.purple, \.poiTapEnabled),
+                    page.toggle(L("„Geöffnet/Geschlossen“ in Listen"), "clock.fill", SysColor.green, \.showOpenStatus),
+                    page.toggle(L("Favoriten auf der Karte"), "star.circle.fill", SysColor.orange, \.favoritesOnMap),
+                ]),
+                FormSection(id: "history", header: L("Suche"), [
+                    page.toggle(L("Suchverlauf anzeigen"), "clock.arrow.circlepath", SysColor.blue, \.recentSearchesEnabled),
+                    FormRow.button(cleared ? L("Suchverlauf gelöscht") : L("Suchverlauf löschen"), id: "clearHistory",
+                                   icon: FormIcon("trash.fill", SysColor.red), role: .destructive) { [weak page] in
+                        RecentSearchesStore.clear()
+                        cleared = true
+                        page?.reload()
+                    }.with { $0.titleColor = cleared ? Theme.secondaryLabel : Theme.red }.disabled(cleared),
+                ]),
+            ]
+        }
+    }
+
+    static func sharedPlacesPage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Aus anderen Apps teilen"), model: model) { page in
+            var rows = [page.toggle(L("Geteilte Orte übernehmen"), "square.and.arrow.down.fill", SysColor.blue, \.sharedPlaces)]
+            if page.settings.sharedPlaces {
+                rows.append(page.toggle(L("Gleich Route berechnen"), "arrow.triangle.turn.up.right.diamond.fill", SysColor.green, \.sharedPlaceRoute))
+            }
+            return [FormSection(id: "shared", header: L("Aus anderen Apps teilen"), footer: L("In Apple Karten, Google Maps, WhatsApp, Safari & Co. auf „Teilen“ tippen und „LumoGo“ wählen (ggf. unter „Mehr“ aktivieren): Der Ort wird als Ziel gesetzt. Klappt das automatische Öffnen nicht, übernimmt LumoGo ihn beim nächsten Öffnen. Geteilte Adressen ohne Koordinaten landen in der Suche."), rows)]
+        }
+    }
+
+    /** Spritpreise über Tankerkönig: eigener Schlüssel, Sorte, Sortierung. */
+    static func fuelPricePage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Spritpreise"), model: model) { page in
+            let s = page.settings
+            let hasKey = !s.tankerkoenigKey.trimmingCharacters(in: .whitespaces).isEmpty
+            let keyRow = FormRow.custom(id: "key", make: {
+                let box = UIView()
+                box.backgroundColor = SysColor.orange
+                box.layer.cornerRadius = 7
+                box.size(width: 29, height: 29)
+                let icon = makeIcon("key.fill", size: 14, weight: .semibold, color: .white)
+                box.addSubview(icon)
+                icon.pin(to: box)
+                let field = UITextField()
+                field.placeholder = L("API-Schlüssel (kostenlos)")
+                field.autocapitalizationType = .none
+                field.autocorrectionType = .no
+                field.font = UIFont.monospacedDigitSystemFont(ofSize: UIFont.preferredFont(forTextStyle: .footnote).pointSize, weight: .regular)
+                field.addAction(for: .editingChanged) { s.tankerkoenigKey = field.text ?? "" }
+                let clear = ActionButton()
+                clear.setImage(Icon.image("xmark.circle.fill", size: 17), for: .normal)
+                clear.onTap = { s.tankerkoenigKey = ""; field.text = "" }
+                clear.setContentHuggingPriority(.required, for: .horizontal)
+                return HStack([box, field, clear], spacing: 12)
+            }, update: { view in
+                guard let stack = view as? UIStackView, let field = stack.arrangedSubviews[1] as? UITextField else { return }
+                if !field.isFirstResponder { field.text = s.tankerkoenigKey }
+                field.textColor = Theme.label
+                stack.arrangedSubviews[2].isHidden = !hasKey
+                stack.arrangedSubviews[2].tintColor = Theme.secondaryLabel
+            })
+            var rows = [keyRow]
+            if !hasKey {
+                rows.append(FormRow.button(L("Kostenlosen Schlüssel holen")) { UIApplication.shared.open(TankerkoenigClient.signupURL) }.labelIcon("arrow.up.right.square"))
+                rows.append(FormRow.button(L("Zum Ausprobieren: Demo-Schlüssel")) { s.tankerkoenigKey = TankerkoenigClient.demoKey }.labelIcon("testtube.2"))
+            }
+            rows.append(page.picker(L("Sorte"), "fuelpump.fill", SysColor.green, options: FuelType.allCases.map { ($0.label, $0) }, \.fuelType).disabled(!hasKey))
+            rows.append(page.toggle(L("Günstigste zuerst"), "eurosign.circle.fill", SysColor.blue, \.fuelSortByPrice).disabled(!hasKey))
+            rows.append(page.toggle(L("Preis als Preistafel"), "signpost.right.fill", SysColor.orange, \.fuelPriceSign).disabled(!hasKey))
+            if hasKey {
+                rows.append(FormRow.plain(L("Vorschau"), id: "preview").with {
+                    $0.titleColor = Theme.secondaryLabel
+                    $0.trailingView(key: "\(s.fuelType.rawValue)\(s.fuelPriceSign)") { FuelPriceView(type: s.fuelType, price: 1.739) }
+                })
+            }
+            return [FormSection(id: "fuelPrices", header: L("Spritpreise"), footer: L("„In der Nähe“ → Tankstelle zeigt dann die aktuellen Preise (10 km, nur Deutschland). Ohne Schlüssel: Tankstellen aus OpenStreetMap ohne Preise. Der Demo-Schlüssel liefert echte Tankstellen, aber Fantasiepreise. Daten: Tankerkönig / MTS-K, Lizenz CC BY 4.0."), rows)]
+        }
+    }
+}
+
+// MARK: - Sprachausgabe
+
+final class VoiceSettingsPage: SettingsPage {
+    private var voices = SpeechService.voices()
+
+    init(model: AppModel) {
+        super.init(L("Sprachausgabe"), model: model)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func viewWillAppear(_ animated: Bool) {
+        voices = SpeechService.voices()
+        super.viewWillAppear(animated)
+    }
+
+    override func makeSections() -> [FormSection] {
+        let s = settings
+        let off = !s.voiceEnabled
+        func slider(_ title: String, _ symbol: String, _ color: UIColor, _ keyPath: ReferenceWritableKeyPath<AppSettings, Float>,
+                    _ range: ClosedRange<Double>, _ minIcon: String, _ maxIcon: String) -> FormRow {
+            FormRow.custom(id: "slider:" + title, make: {
+                let box = UIView()
+                box.backgroundColor = color
+                box.layer.cornerRadius = 7
+                box.size(width: 29, height: 29)
+                let icon = makeIcon(symbol, size: 14, weight: .semibold, color: .white)
+                box.addSubview(icon)
+                icon.pin(to: box)
+                let label = makeLabel(title)
+                let slider = UISlider()
+                slider.minimumValue = Float(range.lowerBound)
+                slider.maximumValue = Float(range.upperBound)
+                slider.addAction(for: .valueChanged) { s[keyPath: keyPath] = slider.value }
+                let row = HStack([makeIcon(minIcon, size: 15), slider, makeIcon(maxIcon, size: 15)], spacing: 8)
+                return VStack([HStack([box, label], spacing: 12), row], spacing: 6)
+            }, update: { view in
+                guard let stack = view as? UIStackView, let row = stack.arrangedSubviews.last as? UIStackView,
+                      let slider = row.arrangedSubviews[1] as? UISlider else { return }
+                ((stack.arrangedSubviews.first as? UIStackView)?.arrangedSubviews.last as? UILabel)?.textColor = Theme.label
+                if !slider.isTracking { slider.value = s[keyPath: keyPath] }
+                slider.minimumTrackTintColor = Theme.tint
+                slider.isEnabled = !off
+                row.arrangedSubviews.first?.tintColor = Theme.secondaryLabel
+                row.arrangedSubviews.last?.tintColor = Theme.secondaryLabel
+                stack.alpha = off ? 0.5 : 1
+            })
+        }
+        let voiceOptions: [(String, String)] = [(L("Automatisch (beste verfügbare)"), "")] + voices.map { ("\($0.name) · \($0.qualityLabel)", $0.id) }
+        var voiceRows: [FormRow] = [
+            picker(L("Stimme"), "person.wave.2.fill", SysColor.pink, options: voiceOptions, \.voiceIdentifier).disabled(off),
+            slider(L("Tempo"), "speedometer", SysColor.blue, \.speechRate, 0.4...0.62, "tortoise", "hare"),
+            slider(L("Lautstärke"), "speaker.fill", SysColor.gray, \.speechVolume, 0.2...1, "speaker.fill", "speaker.wave.3.fill"),
+            FormRow.button(L("Probe anhören")) { [weak self] in self?.model.previewVoice() }.labelIcon("play.circle.fill").disabled(off),
+        ]
+        if s.speechRate != SpeechService.defaultRate {
+            voiceRows.append(FormRow.button(L("Tempo zurücksetzen")) { s.speechRate = SpeechService.defaultRate }.disabled(off))
+        }
+        let hasPremium = voices.contains { $0.quality.rawValue >= 3 }
+        return [
+            FormSection(id: "enabled", [toggle(L("Sprachansagen"), "speaker.wave.2.fill", SysColor.orange, \.voiceEnabled)]),
+            FormSection(id: "voice", header: L("Stimme"), footer: hasPremium
+                ? L("Tipp: Premium-Stimmen klingen am natürlichsten.")
+                : L("Viel bessere Stimmen gibt es kostenlos: iPhone-Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Deutsch → z.B. „Anna (Premium)“ oder „Helena (Premium)“ laden. Danach erscheinen sie hier."), voiceRows),
+            FormSection(id: "announcements", header: L("Ansagen"), footer: L("Vorankündigungen: in 1 km, 500 m und 200 m (auf der Autobahn 2 km, 1 km, 500 m). Lautstärke nach Tempo: in der Stadt etwas leiser, ab 100 km/h volle eingestellte Lautstärke — lauter als die iPhone-Lautstärke geht nicht."), [
+                toggle(L("Vorankündigungen"), "megaphone.fill", SysColor.orange, \.preAnnouncements).disabled(off),
+                toggle(L("„Danach …“-Hinweise"), "arrow.turn.down.right", SysColor.teal, \.chainAnnouncements).disabled(off),
+                toggle(L("Musik während Ansagen leiser"), "music.note", SysColor.red, \.duckMusic).disabled(off),
+                toggle(L("Lautstärke passt sich dem Tempo an"), "speaker.wave.3.fill", SysColor.blue, \.speedAdaptiveVolume).disabled(off),
+            ]),
+        ]
+    }
+}
+
+// MARK: - Siri & Teilen
+
+/** iOS 12: Siri-Kurzbefehle über „Zu Siri hinzufügen“ (statt App Intents) und die Ankunfts-Erinnerung. */
+final class SiriSettingsPage: SettingsPage {
+    init(model: AppModel) {
+        super.init(L("Siri & Teilen"), model: model)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func makeSections() -> [FormSection] {
+        [
+            FormSection(id: "eta", header: L("Ankunft teilen"), footer: L("Ankunft teilen: Knopf in der unteren Navi-Leiste; verschiebt sich die Ankunft danach um mehr als 5 Minuten, erscheint „Neu teilen“."), [
+                toggle(L("Erinnern, wenn sich die geteilte Ankunft verschiebt"), "clock.badge.exclamationmark", SysColor.teal, \.etaSharePrompt),
+            ]),
+            FormSection(id: "siri", header: L("Siri"), footer: L("Aktion antippen und einen eigenen Satz einsprechen — danach reicht „Hey Siri“ und der Satz, auch auf dem Sperrbildschirm. „Nach Hause“ braucht ein gespeichertes Zuhause in den Favoriten."),
+                        SiriShortcut.allCases.map { shortcut in
+                FormRow.button(shortcut.title, id: "siri:" + shortcut.rawValue, icon: FormIcon(shortcut.symbol, SysColor.purple), role: .plain,
+                               subtitle: "„\(shortcut.phrase)“") { [weak self] in
+                    guard let self = self else { return }
+                    SiriShortcutPresenter.shared.present(shortcut.activity(), from: self.topmost)
+                }.with { $0.accessory = .disclosureIndicator }
+            }),
+        ]
+    }
+}
+
+// MARK: - Datensicherung
+
+final class BackupSettingsPage: SettingsPage {
+    private var backupFile: URL?
+
+    init(model: AppModel) {
+        super.init(L("Datensicherung"), model: model)
+        backupFile = try? BackupManager.export()
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func makeSections() -> [FormSection] {
+        var rows: [FormRow] = []
+        if let file = backupFile {
+            rows.append(FormRow.button(L("Sicherung speichern oder teilen"), icon: FormIcon("square.and.arrow.up.fill", SysColor.blue), role: .plain) { [weak self] in
+                self?.share([file])
+            })
+        }
+        rows.append(FormRow.button(L("Sicherung wiederherstellen"), icon: FormIcon("square.and.arrow.down.fill", SysColor.green), role: .plain) { [weak self] in
+            self?.restore()
+        })
+        return [FormSection(id: "backup", header: L("Sichern & wiederherstellen"), footer: L("Eine Datei mit Favoriten, gespeicherten Routen, Fahrtenbuch (ohne aufgezeichnete Strecken), eigenen Markierungen und dem Parkplatz — z. B. in „Dateien“, per AirDrop oder Mail an dich selbst. Beim Wiederherstellen wird zusammengeführt: Vorhandenes bleibt, Fehlendes kommt dazu. GPX-Touren und Einstellungen sind nicht enthalten."), rows)]
+    }
+
+    private func restore() {
+        FilePicker.open(types: FilePicker.Types.json, from: self) { [weak self] data, _ in
+            guard let self = self else { return }
+            do {
+                guard let data = data else { throw CocoaError(.fileReadUnknown) }
+                let summary = try BackupManager.restore(data)
+                let message = summary.isEmpty ? L("Nichts Neues – alles war schon vorhanden.") : L("Übernommen: %@.", summary.text)
+                self.backupFile = try? BackupManager.export()
+                self.reload()
+                self.showAlert(L("Wiederhergestellt"), message: message)
+            } catch {
+                self.showAlert(L("Fehler"), message: L("Das ist keine LumoGo-Sicherung."))
+            }
+        }
+    }
+}

@@ -63,17 +63,16 @@ private extension Int {
  * Hinweis iOS: MapLibre lädt nur weiter, solange die App aktiv ist (kein Foreground-Service wie
  * auf Android) — wird die App verlassen, pausiert der Download und läuft beim Zurückkehren weiter.
  */
-@MainActor
-final class OfflineMapsManager: ObservableObject {
+final class OfflineMapsManager {
     static let shared = OfflineMapsManager()
 
-    @Published private(set) var packs: [OfflinePackInfo] = []
-    @Published var lastMessage: String?
+    @Live private(set) var packs: [OfflinePackInfo] = []
+    @Live var lastMessage: String?
     /** Fortschritt des Straßennetz-Downloads je Paket (z.B. "3/9"), nil = läuft nicht. */
-    @Published private(set) var routingProgress: [String: String] = [:]
+    @Live private(set) var routingProgress: [String: String] = [:]
     /** Anteil 0…1 der laufenden Straßennetz- bzw. Suchdaten-Downloads je Paket. */
-    @Published private(set) var routingFraction: [String: Double] = [:]
-    @Published private(set) var searchFraction: [String: Double] = [:]
+    @Live private(set) var routingFraction: [String: Double] = [:]
+    @Live private(set) var searchFraction: [String: Double] = [:]
 
     /**
      * Gesamtfortschritt aller laufenden Downloads (Kartenpakete, Suchdaten, Straßennetz) als
@@ -88,9 +87,9 @@ final class OfflineMapsManager: ObservableObject {
 
     /** Was gerade lädt (Text unter der Prozentanzeige / Bedienungshilfe). */
     var activeDownloadLabel: String {
-        if packs.contains(where: { $0.isActive && !$0.isComplete }) { return String(localized: "Karte") }
-        if !searchFraction.isEmpty { return String(localized: "Suche") }
-        return String(localized: "Routing")
+        if packs.contains(where: { $0.isActive && !$0.isComplete }) { return L("Karte") }
+        if !searchFraction.isEmpty { return L("Suche") }
+        return L("Routing")
     }
 
     /** Ein ganzes Bundesland bei hohem Zoom überfordert den kostenlosen Kachelserver irgendwann
@@ -108,20 +107,20 @@ final class OfflineMapsManager: ObservableObject {
         let storage = MLNOfflineStorage.shared
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: .MLNOfflinePackProgressChanged, object: nil, queue: .main) { [weak self] note in
-            Task { @MainActor in self?.handleProgress(note.object as? MLNOfflinePack) }
+            self?.handleProgress(note.object as? MLNOfflinePack)
         })
         observers.append(center.addObserver(forName: .MLNOfflinePackError, object: nil, queue: .main) { [weak self] note in
             let error = note.userInfo?[MLNOfflinePackUserInfoKey.error] as? NSError
-            Task { @MainActor in self?.lastMessage = String(localized: "Download-Fehler: \(error?.localizedDescription ?? String(localized: "unbekannt"))") }
+            self?.lastMessage = (L("Download-Fehler: %@", "\(error?.localizedDescription ?? L("unbekannt"))"))
         })
         packsObservation = storage.observe(\.packs, options: [.initial, .new]) { [weak self] _, _ in
-            Task { @MainActor in
+            DispatchQueue.main.async {
                 MLNOfflineStorage.shared.packs?.forEach { $0.requestProgress() }
                 self?.refresh()
             }
         }
         watchdog = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.checkStalls() }
+            self?.checkStalls()
         }
     }
 
@@ -172,9 +171,9 @@ final class OfflineMapsManager: ObservableObject {
         guard let data = try? JSONEncoder().encode(ctx) else { return }
         NetworkPolicy.setPackDownloadsActive(true)
         MLNOfflineStorage.shared.addPack(for: region, withContext: data) { [weak self] pack, error in
-            Task { @MainActor in
+            DispatchQueue.main.async {
                 if let error {
-                    self?.lastMessage = String(localized: "Download konnte nicht gestartet werden: \(error.localizedDescription)")
+                    self?.lastMessage = L("Download konnte nicht gestartet werden: %@", "\(error.localizedDescription)")
                     return
                 }
                 pack?.resume()
@@ -208,9 +207,9 @@ final class OfflineMapsManager: ObservableObject {
         guard let data = try? JSONEncoder().encode(ctx) else { return }
         NetworkPolicy.setPackDownloadsActive(true)
         MLNOfflineStorage.shared.addPack(for: region, withContext: data) { [weak self] pack, error in
-            Task { @MainActor in
+            DispatchQueue.main.async {
                 if let error {
-                    self?.lastMessage = String(localized: "Download konnte nicht gestartet werden: \(error.localizedDescription)")
+                    self?.lastMessage = L("Download konnte nicht gestartet werden: %@", "\(error.localizedDescription)")
                     return
                 }
                 pack?.resume()
@@ -224,9 +223,9 @@ final class OfflineMapsManager: ObservableObject {
         guard let pack = findPack(info.id) else { return }
         OfflinePlacesStore.shared.delete(regionId: info.id)
         RoadDataStore.delete(info.id)
-        Task { await OfflineRouter.shared.invalidate() }
+        Job.run { OfflineRouter.shared.invalidate() }
         MLNOfflineStorage.shared.removePack(pack) { [weak self] _ in
-            Task { @MainActor in self?.refresh() }
+            DispatchQueue.main.async { self?.refresh() }
         }
     }
 
@@ -253,41 +252,45 @@ final class OfflineMapsManager: ObservableObject {
         let source = OfflineRoadSource.current
         let databasePath = MLNOfflineStorage.shared.databasePath
         NetworkPolicy.beginDataDownload()
-        Task {
+        Job.run { [self] in
             defer { NetworkPolicy.endDataDownload() }
+            var message: String
             do {
                 // Je Gebiet (bei einer Route: je Korridor-Abschnitt) und zusammenführen.
                 let areas = ctx.dataAreas
                 var seen = Set<OverpassPlace>()
                 var places: [OverpassPlace] = []
                 for (i, area) in areas.enumerated() {
-                    let part = try await Self.fetchSearchData(area, source: source, databasePath: databasePath, fresh: fresh) { fraction in
+                    let part = try Self.fetchSearchData(area, source: source, databasePath: databasePath, fresh: fresh) { fraction in
                         let total = (Double(i) + fraction) / Double(areas.count)
-                        Task { @MainActor in if self.searchFraction[ctx.id] != nil { self.searchFraction[ctx.id] = total } }
+                        DispatchQueue.main.async { if self.searchFraction[ctx.id] != nil { self.searchFraction[ctx.id] = total } }
                     }
                     for place in part where seen.insert(place).inserted { places.append(place) }
                 }
                 OfflinePlacesStore.shared.replace(regionId: ctx.id, places: places)
-                lastMessage = String(localized: "Offline-Suche für „\(ctx.name)“: \(places.count.formatted()) Orte und Adressen gespeichert.")
+                message = L("Offline-Suche für „%@“: %@ Orte und Adressen gespeichert.", "\(ctx.name)", "\(Fmt.number(places.count))")
             } catch {
-                lastMessage = String(localized: "Suchdaten für „\(ctx.name)“ konnten nicht geladen werden (Kachel- und Overpass-Server nicht erreichbar?).")
+                message = L("Suchdaten für „%@“ konnten nicht geladen werden (Kachel- und Overpass-Server nicht erreichbar?).", "\(ctx.name)")
             }
-            fetchingPlaces.remove(ctx.id)
-            searchFraction[ctx.id] = nil
-            refresh()
+            onMain {
+                lastMessage = message
+                fetchingPlaces.remove(ctx.id)
+                searchFraction[ctx.id] = nil
+                refresh()
+            }
         }
     }
 
-    private nonisolated static func fetchSearchData(_ bbox: BoundingBox, source: OfflineRoadSource, databasePath: String?, fresh: Bool,
-                                                    progress: @escaping (Double) -> Void) async throws -> [OverpassPlace] {
+    private static func fetchSearchData(_ bbox: BoundingBox, source: OfflineRoadSource, databasePath: String?, fresh: Bool,
+                                                    progress: @escaping (Double) -> Void) throws -> [OverpassPlace] {
         let order: [OfflineRoadSource] = source == .tiles ? [.tiles, .overpass] : [.overpass, .tiles]
         var lastError: Error = AppError.noResults
         for candidate in order {
-            try Task.checkCancellation()
+            try Job.checkCancellation()
             do {
                 switch candidate {
-                case .tiles: return try await TilePlacesBuilder.download(bbox, databasePath: databasePath, preferNetwork: fresh, progress: progress)
-                case .overpass: return try await fetchPlacesInChunks(bbox, progress: progress)
+                case .tiles: return try TilePlacesBuilder.download(bbox, databasePath: databasePath, preferNetwork: fresh, progress: progress)
+                case .overpass: return try fetchPlacesInChunks(bbox, progress: progress)
                 }
             } catch {
                 if error is CancellationError { throw error }
@@ -305,7 +308,7 @@ final class OfflineMapsManager: ObservableObject {
     func refreshRoutingData(_ ctx: OfflinePackContext, fresh: Bool = false) {
         guard !fetchingRouting.contains(ctx.id) else { return }
         fetchingRouting.insert(ctx.id)
-        routingProgress[ctx.id] = String(localized: "startet …")
+        routingProgress[ctx.id] = L("startet …")
         routingFraction[ctx.id] = 0
         // Läuft parallel zum Suchdaten-Download (Server erlaubt 4 Anfragen je Client) — früher
         // wartete das Straßennetz, bis die Suchdaten fertig waren.
@@ -313,18 +316,19 @@ final class OfflineMapsManager: ObservableObject {
         let source = OfflineRoadSource.current
         let databasePath = MLNOfflineStorage.shared.databasePath
         NetworkPolicy.beginDataDownload()
-        Task {
+        Job.run { [self] in
             defer { NetworkPolicy.endDataDownload() }
+            var message: String
             do {
                 let areas = ctx.dataAreas
                 var parts: [(info: RoadDataInfo, data: Data)] = []
                 var used = source
                 for (i, area) in areas.enumerated() {
-                    let built = try await Self.buildRoadData(ctx, area: area, index: areas.count > 1 ? i : nil, source: source,
+                    let built = try Self.buildRoadData(ctx, area: area, index: areas.count > 1 ? i : nil, source: source,
                                                              includePaths: includePaths, databasePath: databasePath, fresh: fresh) { text, fraction in
-                        let label = areas.count > 1 ? String(localized: "Abschnitt \(i + 1)/\(areas.count) · \(text)") : text
+                        let label = areas.count > 1 ? L("Abschnitt %lld/%lld · %@", Int(i + 1), Int(areas.count), "\(text)") : text
                         let total = (Double(i) + fraction) / Double(areas.count)
-                        Task { @MainActor in
+                        DispatchQueue.main.async {
                             guard self.routingProgress[ctx.id] != nil else { return }
                             self.routingProgress[ctx.id] = label
                             self.routingFraction[ctx.id] = total
@@ -334,43 +338,46 @@ final class OfflineMapsManager: ObservableObject {
                     if built.used != source { used = built.used }
                 }
                 try RoadDataStore.replace(packId: ctx.id, parts: parts)
-                await OfflineRouter.shared.invalidate()
+                OfflineRouter.shared.invalidate()
                 let size = ByteCountFormatter.string(fromByteCount: Int64(parts.reduce(0) { $0 + $1.data.count }), countStyle: .file)
                 let fallback = used == source ? "" : (used == .tiles
-                    ? String(localized: " — aus Kartenkacheln, weil die eingestellte Quelle nicht ging")
-                    : String(localized: " — aus Overpass, weil die eingestellte Quelle nicht ging"))
-                lastMessage = String(localized: "Offline-Routing für „\(ctx.name)“ ist bereit (\(size)\(fallback)).")
+                    ? L(" — aus Kartenkacheln, weil die eingestellte Quelle nicht ging")
+                    : L(" — aus Overpass, weil die eingestellte Quelle nicht ging"))
+                message = L("Offline-Routing für „%@“ ist bereit (%@%@).", "\(ctx.name)", "\(size)", "\(fallback)")
             } catch {
-                lastMessage = String(localized: "Straßennetz für „\(ctx.name)“ konnte nicht geladen werden (Kachel- und Overpass-Server nicht erreichbar?). Über das Menü des Pakets später erneut versuchen.")
+                message = L("Straßennetz für „%@“ konnte nicht geladen werden (Kachel- und Overpass-Server nicht erreichbar?). Über das Menü des Pakets später erneut versuchen.", "\(ctx.name)")
             }
-            fetchingRouting.remove(ctx.id)
-            routingProgress[ctx.id] = nil
-            routingFraction[ctx.id] = nil
-            refresh()
+            onMain {
+                lastMessage = message
+                fetchingRouting.remove(ctx.id)
+                routingProgress[ctx.id] = nil
+                routingFraction[ctx.id] = nil
+                refresh()
+            }
         }
     }
 
     /** Baut das Straßennetz aus [source], bei Fehler aus der anderen Quelle. Läuft nicht auf dem Main-Thread. */
-    private nonisolated static func buildRoadData(
+    private static func buildRoadData(
         _ ctx: OfflinePackContext, area: BoundingBox, index: Int?, source: OfflineRoadSource, includePaths: Bool, databasePath: String?, fresh: Bool,
         progress: @escaping (String, Double) -> Void
-    ) async throws -> (parts: [(info: RoadDataInfo, data: Data)], used: OfflineRoadSource) {
+    ) throws -> (parts: [(info: RoadDataInfo, data: Data)], used: OfflineRoadSource) {
         // Bei Korridor-Abschnitten bekommt jede Datei eine eigene ID (Paket-ID_Abschnitt_Block).
         let prefix = index.map { "\(ctx.id)_\($0)" } ?? ctx.id
         let order: [OfflineRoadSource] = source == .tiles ? [.tiles, .overpass] : [.overpass, .tiles]
         var lastError: Error = AppError.noResults
         for candidate in order {
-            try Task.checkCancellation()
+            try Job.checkCancellation()
             do {
                 switch candidate {
                 case .tiles:
-                    let parts = try await TileRoadBuilder.download(area, includePaths: includePaths, databasePath: databasePath,
+                    let parts = try TileRoadBuilder.download(area, includePaths: includePaths, databasePath: databasePath,
                                                                    preferNetwork: fresh, progress: progress)
                     return (parts.enumerated().map { i, part in
                         (RoadDataInfo(id: "\(prefix)_\(i)", boundingBox: part.boundingBox, nodeCount: part.nodeCount, createdAt: Date(), packId: ctx.id), part.data)
                     }, .tiles)
                 case .overpass:
-                    let (data, nodeCount) = try await RoadDataBuilder.download(area, includePaths: includePaths) { done, total in
+                    let (data, nodeCount) = try RoadDataBuilder.download(area, includePaths: includePaths) { done, total in
                         progress("Overpass \(done)/\(total)", Double(done) / Double(max(total, 1)))
                     }
                     return ([(RoadDataInfo(id: prefix, boundingBox: area, nodeCount: nodeCount, createdAt: Date(), packId: ctx.id), data)], .overpass)
@@ -388,13 +395,13 @@ final class OfflineMapsManager: ObservableObject {
      * echten Fortschritt für die Prozentanzeige, und ein überlasteter Server bricht nicht gleich
      * alles ab. Orte auf Abschnittsgrenzen werden entdoppelt.
      */
-    private nonisolated static func fetchPlacesInChunks(_ bbox: BoundingBox, progress: @escaping (Double) -> Void) async throws -> [OverpassPlace] {
+    private static func fetchPlacesInChunks(_ bbox: BoundingBox, progress: @escaping (Double) -> Void) throws -> [OverpassPlace] {
         let chunks = RoadDataBuilder.chunks(bbox, size: 0.25)
         var seen = Set<OverpassPlace>()
         var places: [OverpassPlace] = []
         for (i, chunk) in chunks.enumerated() {
-            try Task.checkCancellation()
-            for place in try await fetchChunkWithRetry(chunk) where seen.insert(place).inserted {
+            try Job.checkCancellation()
+            for place in try fetchChunkWithRetry(chunk) where seen.insert(place).inserted {
                 places.append(place)
             }
             progress(Double(i + 1) / Double(chunks.count))
@@ -403,13 +410,13 @@ final class OfflineMapsManager: ObservableObject {
     }
 
     /** Server voll (504/429) → derselbe Abschnitt nach einer Pause nochmal, statt alles abzubrechen. */
-    private nonisolated static func fetchChunkWithRetry(_ chunk: BoundingBox) async throws -> [OverpassPlace] {
+    private static func fetchChunkWithRetry(_ chunk: BoundingBox) throws -> [OverpassPlace] {
         let pauses: [UInt64] = [8, 20, 40]
         for attempt in 0...pauses.count {
             do {
-                return try await OverpassClient.fetchNamedPlaces(chunk)
+                return try OverpassClient.fetchNamedPlaces(chunk)
             } catch AppError.http(let code) where (code == 504 || code == 429) && attempt < pauses.count {
-                try await Task.sleep(nanoseconds: pauses[attempt] * 1_000_000_000)
+                try Job.sleep(nanoseconds: pauses[attempt] * 1_000_000_000)
             }
         }
         throw AppError.noResults
@@ -444,7 +451,7 @@ final class OfflineMapsManager: ObservableObject {
             lastProgressAt[id] = nil
             guard let pack = findPack(id), pack.state == .active else { continue }
             pack.suspend()
-            lastMessage = String(localized: "Download hängt seit 2 Minuten (Kachelserver überlastet?). Pausiert — später fortsetzen oder kleinere Zoomstufe wählen.")
+            lastMessage = L("Download hängt seit 2 Minuten (Kachelserver überlastet?). Pausiert — später fortsetzen oder kleinere Zoomstufe wählen.")
             refresh()
         }
     }

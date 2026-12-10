@@ -8,9 +8,9 @@ enum RoutingProfile: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .car: return String(localized: "Auto")
-        case .bike: return String(localized: "Fahrrad")
-        case .foot: return String(localized: "Zu Fuß")
+        case .car: return L("Auto")
+        case .bike: return L("Fahrrad")
+        case .foot: return L("Zu Fuß")
         }
     }
 
@@ -100,6 +100,7 @@ enum BearingFilter {
     static func isReliable(_ location: CLLocation) -> Bool {
         guard location.course >= 0, location.speed > minSpeedMps else { return false }
         // courseAccuracy < 0 = vom Gerät nicht geliefert → nur die Geschwindigkeit zählt.
+        guard #available(iOS 13.4, *) else { return true }
         return location.courseAccuracy < 0 || location.courseAccuracy <= maxCourseAccuracyDegrees
     }
 }
@@ -111,11 +112,11 @@ enum NearbyCategory: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .fuel: return String(localized: "Tankstelle")
-        case .parking: return String(localized: "Parkplatz")
-        case .charging: return String(localized: "Ladesäule")
-        case .restArea: return String(localized: "Rastplatz")
-        case .fastFood: return String(localized: "Fast Food")
+        case .fuel: return L("Tankstelle")
+        case .parking: return L("Parkplatz")
+        case .charging: return L("Ladesäule")
+        case .restArea: return L("Rastplatz")
+        case .fastFood: return L("Fast Food")
         }
     }
 
@@ -145,7 +146,6 @@ enum NearbyCategory: String, CaseIterable, Identifiable {
  * `nearest`-Dienst ab und liefert bis zur nächsten Antwort die zuletzt gesnappte Position.
  * Ohne Internet wird auf das heruntergeladene Straßennetz eingerastet ([OfflineRouter]).
  */
-@MainActor
 final class RoadSnapper {
     private static let minInterval: TimeInterval = 3
     private static let minDistanceMeters = 15.0
@@ -196,18 +196,22 @@ final class RoadSnapper {
         lastQueriedAt = Date()
         lastQueriedPoint = raw
         fetchInProgress = true
-        Task {
-            if let road = try? await OsrmClient.getNearestRoad(raw) {
-                lastSnappedPoint = road.point
-                lastSnappedFor = raw
-                lastRoadName = road.name
-            } else if let road = await OfflineRouter.shared.nearestRoad(raw) {
+        Job.run { [self] in
+            var found: (point: LatLon, name: String)?
+            if let road = try? OsrmClient.getNearestRoad(raw) {
+                found = (road.point, road.name)
+            } else if let road = OfflineRouter.shared.nearestRoad(raw) {
                 // Kein Internet: auf das heruntergeladene Straßennetz einrasten.
-                lastSnappedPoint = road.point
-                lastSnappedFor = raw
-                lastRoadName = road.name
+                found = (road.point, road.name)
             }
-            fetchInProgress = false
+            onMain {
+                if let found {
+                    lastSnappedPoint = found.point
+                    lastSnappedFor = raw
+                    lastRoadName = found.name
+                }
+                fetchInProgress = false
+            }
         }
     }
 }
