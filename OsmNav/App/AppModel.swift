@@ -199,6 +199,7 @@ final class AppModel {
             if self.showSearchResults || self.searchFocused { self.dismissSearch() }
             if self.followEnabled { self.followEnabled = false }
         }
+        roadSnapper.onUpdate = { [weak self] in self?.roadSnapperUpdated() }
         location.onLocation = { [weak self] loc in
             self?.onLocationUpdate(loc)
         }
@@ -1093,6 +1094,19 @@ final class AppModel {
 
         if followEnabled {
             map.followPuck(zoom: navZoom(loc.speed), pitch: currentTilt(), heading: cameraHeading())
+        }
+    }
+
+    /** Antwort des Einrastens da: Straßenname und eingerasteten Pfeil sofort zeigen (auch im Stand). */
+    private func roadSnapperUpdated() {
+        guard !navigationActive, let loc = lastLocation else { return }
+        let raw = LatLon(loc.coordinate)
+        let name = settings.roadNameFreeMode ? roadSnapper.roadName(near: raw) : nil
+        if name != freeRoadName { freeRoadName = name }
+        if settings.snapToRoad {
+            let display = roadSnapper.snapped(raw)
+            lastDisplayPosition = display
+            map.updatePuck(display, heading: navBearing)
         }
     }
 

@@ -54,11 +54,8 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
     private static let routeCasingLayerId = "route-casing-layer"
     private static let routeAltSourceId = "route-alt"
     private static let routeAltLayerId = "route-alt-layer"
-    private static let puckSourceId = "user-puck"
-    private static let puckLayerId = "user-puck-layer"
     private static let destinationIcon = "destination-pin"
     private static let waypointIcon = "waypoint-dot"
-    private static let puckIcon = "nav-arrow"
     private static let tourSourceId = "tour-track"
     private static let tourLayerId = "tour-track-layer"
     private static let arrowSourceId = "maneuver-arrow"
@@ -114,6 +111,8 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
     private var lastPuckFix: CFTimeInterval = 0
     /** Gerade gezeichnete (ggf. Zwischen-)Position des Pfeils. */
     private var drawnPuck: (LatLon, Double)?
+    /** Der Standort-Pfeil (siehe layoutPuck). */
+    private let puckView = UIImageView()
     /** Weiter als das (GPS-Sprung, Neustart) springt der Pfeil direkt. */
     private static let maxGlideMeters = 150.0
     /** Anteil der Kartenhöhe, um den der Mittelpunkt in der Navigation nach unten rückt (Pfeil bei ≈ 70 %). */
@@ -228,10 +227,12 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
     }
 
     func mapViewRegionIsChanging(_ mapView: MLNMapView) {
+        layoutPuck()
         onDirectionChange?(mapView.direction)
     }
 
     func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
+        layoutPuck()
         onDirectionChange?(mapView.direction)
     }
 
@@ -303,6 +304,7 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
         guard new != old else { return }
         appearance = new
         if new.osmRotatable != old.osmRotatable { applyEngine(engine) }
+        if new.puckColor != old.puckColor, puckView.image != nil { setPuckImage() }
         guard let style, let mapView else { return }
         if new.emphasizeStreetNames != old.emphasizeStreetNames || new.widerMotorways != old.widerMotorways {
             self.style = nil
@@ -311,7 +313,6 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
         }
         if new.buildings3D != old.buildings3D { applyBuildings(style) }
         if new.routeColor != old.routeColor { applyRouteColor(style) }
-        if new.puckColor != old.puckColor { style.setImage(Self.renderPuck(new.puckColor), forName: Self.puckIcon) }
     }
 
     private func applyBuildings(_ style: MLNStyle) {
@@ -329,7 +330,6 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
     private func setupSources(_ style: MLNStyle) {
         style.setImage(Self.renderPin(), forName: Self.destinationIcon)
         style.setImage(Self.renderDot(), forName: Self.waypointIcon)
-        style.setImage(Self.renderPuck(appearance.puckColor), forName: Self.puckIcon)
 
         // GPX-Tour: Originalspur gestrichelt UNTER den Routen (die berechnete Route bleibt sichtbar).
         let tourSource = MLNShapeSource(identifier: Self.tourSourceId, shape: nil, options: nil)
@@ -449,18 +449,7 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
         selectedLayer.circleStrokeColor = NSExpression(forConstantValue: UIColor(red: 0x29 / 255, green: 0x62 / 255, blue: 1, alpha: 1))
         selectedLayer.circleStrokeWidth = NSExpression(forConstantValue: 3)
         style.addLayer(selectedLayer)
-
-        // Standort-Pfeil zuoberst, flach auf der Karte und mit der Fahrtrichtung gedreht.
-        let puckSource = MLNShapeSource(identifier: Self.puckSourceId, shape: nil, options: nil)
-        style.addSource(puckSource)
-        let puckLayer = MLNSymbolStyleLayer(identifier: Self.puckLayerId, source: puckSource)
-        puckLayer.iconImageName = NSExpression(forConstantValue: Self.puckIcon)
-        puckLayer.iconAllowsOverlap = NSExpression(forConstantValue: true)
-        puckLayer.iconIgnoresPlacement = NSExpression(forConstantValue: true)
-        puckLayer.iconRotation = NSExpression(forKeyPath: "heading")
-        puckLayer.iconRotationAlignment = NSExpression(forConstantValue: "map")
-        puckLayer.iconPitchAlignment = NSExpression(forConstantValue: "map")
-        style.addLayer(puckLayer)
+        // Der Standort-Pfeil ist KEINE Kartenebene, sondern [puckView] über der Karte (siehe layoutPuck).
     }
 
     /** Autobahnen/Schnellstraßen optisch breiter (rein optisch — die Kacheln enthalten keine
@@ -595,11 +584,43 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
 
     private func drawPuck(_ position: LatLon, heading: Double) {
         drawnPuck = (position, heading)
-        guard let source = style?.source(withIdentifier: Self.puckSourceId) as? MLNShapeSource else { return }
-        let feature = MLNPointFeature()
-        feature.coordinate = position.coordinate
-        feature.attributes = ["heading": heading]
-        source.shape = feature
+        layoutPuck()
+    }
+
+    /**
+     * Standort-Pfeil als eigenes Bild über der Karte. Als MapLibre-Symbolebene erschien er auf iOS 12
+     * (MapLibre 6.31, iPhone 6) nie — die Ansicht funktioniert unabhängig davon. Sie wird bei jeder
+     * Kamerabewegung neu gesetzt: gedreht um Fahrtrichtung minus Kartenrichtung, in 3D flach gestaucht.
+     */
+    private func layoutPuck() {
+        guard let mapView, let (position, heading) = drawnPuck else {
+            puckView.isHidden = true
+            return
+        }
+        if puckView.superview !== mapView {
+            puckView.isUserInteractionEnabled = false
+            mapView.addSubview(puckView)
+        }
+        if puckView.image == nil { setPuckImage() }
+        let point = mapView.convert(position.coordinate, toPointTo: mapView)
+        guard point.x.isFinite, point.y.isFinite else {
+            puckView.isHidden = true
+            return
+        }
+        let angle = CGFloat((heading - mapView.direction) * .pi / 180)
+        let tilt = cos(mapView.camera.pitch * .pi / 180)
+        puckView.transform = CGAffineTransform(rotationAngle: angle).concatenating(CGAffineTransform(scaleX: 1, y: tilt))
+        puckView.center = point
+        puckView.isHidden = false
+    }
+
+    private func setPuckImage() {
+        let image = Self.renderPuck(appearance.puckColor)
+        let transform = puckView.transform
+        puckView.transform = .identity
+        puckView.image = image
+        puckView.bounds = CGRect(origin: .zero, size: image.size)
+        puckView.transform = transform
     }
 
     @objc private func stepPuckAnimation(_ link: CADisplayLink) {
@@ -625,6 +646,7 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
                 heading: heading
             ), animated: false)
         }
+        layoutPuck() // nach der Kamerabewegung dieses Bildes
         if t >= 1 { stopPuckAnimation() }
     }
 
