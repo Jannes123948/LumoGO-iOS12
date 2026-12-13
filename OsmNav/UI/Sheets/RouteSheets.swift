@@ -107,7 +107,7 @@ final class AlongRouteViewController: FormViewController, SheetSizing {
                 ((stack?.arrangedSubviews[1] as? UIStackView)?.arrangedSubviews.first as? UILabel)?.textColor = Theme.label
                 stack?.arrangedSubviews.last?.tintColor = Theme.tint
             }).with { row in
-                row.kind = .action { [weak self] in
+                row.onTap = { [weak self] in
                     self?.model.addStopOnRoute(place)
                     self?.dismiss(animated: true)
                 }

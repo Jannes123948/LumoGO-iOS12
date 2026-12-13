@@ -115,6 +115,8 @@ final class FormRow {
     var bare = false
     var accessory: UITableViewCell.AccessoryType?
     var onLongPress: (() -> Void)?
+    /** Antippen einer eigenen Zeile (`.custom`) — `kind` bleibt `.custom`, sonst fehlte der Inhalt. */
+    var onTap: (() -> Void)?
 
     init(id: String, kind: Kind, title: String = "") {
         self.id = id
@@ -245,6 +247,7 @@ final class FormRow {
         guard enabled else { return false }
         switch kind {
         case .navigation, .action, .picker, .checkmark: return true
+        case .custom: return onTap != nil
         default: return false
         }
     }
@@ -344,6 +347,7 @@ final class FormCell: UITableViewCell {
                 backgroundColor = .clear
                 selectionStyle = .none
             }
+            addLongPressIfNeeded()
             return
         case .slider(let bind, let range, _):
             let slider = UISlider()
@@ -412,10 +416,12 @@ final class FormCell: UITableViewCell {
         default:
             break
         }
-        if let action = row.onLongPress {
-            _ = action
-            addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(longPressed(_:))))
-        }
+        addLongPressIfNeeded()
+    }
+
+    private func addLongPressIfNeeded() {
+        guard row.onLongPress != nil else { return }
+        addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(longPressed(_:))))
     }
 
     func update(_ row: FormRow) {
@@ -631,11 +637,15 @@ class FormViewController: UITableViewController {
         let oldIds = sections.map { $0.id + ":" + $0.rows.map(\.id).joined(separator: ",") }
         let newIds = new.map { $0.id + ":" + $0.rows.map(\.id).joined(separator: ",") }
         let headersChanged = zip(sections, new).contains { $0.header != $1.header || $0.footer != $1.footer }
+        // Kopf/Fuß neu da oder weg: dafür gibt es noch keine Ansicht → wie eine neue Struktur behandeln.
+        let headerPresenceChanged = zip(sections, new).contains {
+            ($0.header == nil) != ($1.header == nil) || ($0.footer == nil) != ($1.footer == nil)
+        }
         sections = new
         let editing = new.contains { $0.onMove != nil }
         if tableView.isEditing != editing { tableView.setEditing(editing, animated: false) }
 
-        if oldIds != newIds {
+        if oldIds != newIds || headerPresenceChanged {
             let ids = Set(new.flatMap { $0.rows.map(\.id) })
             cells = cells.filter { ids.contains($0.key) }
             for row in new.flatMap({ $0.rows }) {
@@ -657,7 +667,7 @@ class FormViewController: UITableViewController {
         }
         if headersChanged {
             for (index, section) in new.enumerated() {
-                headerViews[index]?.text = section.header?.uppercased()
+                headerViews[index]?.text = plainStyle ? section.header : section.header?.uppercased()
                 footerViews[index]?.text = section.footer
             }
         }
@@ -733,6 +743,10 @@ class FormViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
         guard let row = row(at: indexPath), row.enabled else { return }
+        if let onTap = row.onTap {
+            onTap()
+            return
+        }
         switch row.kind {
         case .navigation(let destination):
             if let controller = destination() { navigationController?.pushViewController(controller, animated: true) }

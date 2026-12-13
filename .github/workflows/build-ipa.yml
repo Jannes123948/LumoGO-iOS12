@@ -39,9 +39,9 @@ jobs:
           echo "VERSION=$V" >> "$GITHUB_ENV"
           mkdir -p Payload
           cp -R "$APP" Payload/
-          zip -qry "LumoGo-$V.ipa" Payload
+          zip -qry "LumoGo.ipa" Payload
 
       - uses: actions/upload-artifact@v4
         with:
           name: LumoGo-${{ env.VERSION }}-ipa
-          path: LumoGo-${{ env.VERSION }}.ipa
+          path: LumoGo.ipa

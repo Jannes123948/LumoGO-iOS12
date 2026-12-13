@@ -209,6 +209,13 @@ final class AppModel {
         NotificationCenter.default.addObserver(forName: FavoritesStore.changed, object: nil, queue: .main) { [weak self] _ in
             self?.refreshFavoriteMarkers()
         }
+        // Nach „Sicherung wiederherstellen“: Markierungen und Parkplatz sofort zeigen, nicht erst nach Neustart.
+        NotificationCenter.default.addObserver(forName: CloudSync.changed, object: nil, queue: .main) { [weak self] _ in
+            guard let self = self else { return }
+            self.refreshFavoriteMarkers()
+            self.parkedCar = ParkingStore.load()
+            self.refreshParkedCarMarker()
+        }
         refreshFavoriteMarkers()
         parkedCar = ParkingStore.load()
         refreshParkedCarMarker()

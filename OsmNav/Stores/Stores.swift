@@ -281,25 +281,34 @@ final class OfflinePlacesStore {
     /** Anzahl je Paket (für die Paketliste, ohne die Suchwörter aufzubereiten). */
     private var counts: [String: Int] = [:]
     private let lock = NSLock()
+    /** Zählt je Paket jedes Ersetzen/Löschen — ohne Sperre Dekodiertes wird nur übernommen, wenn es noch aktuell ist. */
+    private var generations: [String: Int] = [:]
 
     private func file(_ regionId: String) -> URL { directory.appendingPathComponent("\(regionId).json") }
 
     func replace(regionId: String, places: [OverpassPlace]) {
         try? JSONEncoder().encode(places).write(to: file(regionId), options: .atomic)
-        lock.lock(); cache[regionId] = nil; counts[regionId] = places.count; lock.unlock()
+        lock.lock(); cache[regionId] = nil; counts[regionId] = places.count; generations[regionId, default: 0] += 1; lock.unlock()
     }
 
     func delete(regionId: String) {
         try? FileManager.default.removeItem(at: file(regionId))
-        lock.lock(); cache[regionId] = nil; counts[regionId] = nil; lock.unlock()
+        lock.lock(); cache[regionId] = nil; counts[regionId] = nil; generations[regionId, default: 0] += 1; lock.unlock()
     }
 
     func count(regionId: String) -> Int {
-        lock.lock(); defer { lock.unlock() }
-        if let count = counts[regionId] ?? cache[regionId]?.count { return count }
+        // Lesen/Dekodieren OHNE Sperre: die Paketliste ruft das auf dem Main-Thread auf, während
+        // `warmUp` im Hintergrund große Pakete dekodiert — mit Sperre stand die Oberfläche so lange.
+        lock.lock()
+        let known = counts[regionId] ?? cache[regionId]?.count
+        let generation = generations[regionId, default: 0]
+        lock.unlock()
+        if let known { return known }
         guard let data = try? Data(contentsOf: file(regionId)),
               let places = try? JSONDecoder().decode([OverpassPlace].self, from: data) else { return 0 }
-        counts[regionId] = places.count
+        lock.lock()
+        if generations[regionId, default: 0] == generation { counts[regionId] = places.count }
+        lock.unlock()
         return places.count
     }
 
@@ -313,8 +322,11 @@ final class OfflinePlacesStore {
     }
 
     private func entries(_ regionId: String) -> [Entry] {
-        lock.lock(); defer { lock.unlock() }
-        if let cached = cache[regionId] { return cached }
+        lock.lock()
+        let cachedEntries = cache[regionId]
+        let generation = generations[regionId, default: 0]
+        lock.unlock()
+        if let cachedEntries { return cachedEntries }
         guard let data = try? Data(contentsOf: file(regionId)),
               let places = try? JSONDecoder().decode([OverpassPlace].self, from: data) else { return [] }
         // Auch ältere, schon gespeicherte Daten von Nur-Nummer-Namen („4“, „Q-3“, „4 12“) befreien.
@@ -323,7 +335,10 @@ final class OfflinePlacesStore {
             return Entry(place: place, words: nameWords + Self.normalizedWords(place.locality ?? ""), nameWords: nameWords,
                          joinedName: nameWords.joined())
         }
-        cache[regionId] = loaded
+        // Inzwischen ersetzt/gelöscht (`replace`/`delete`)? Dann nichts Veraltetes zwischenspeichern.
+        lock.lock()
+        if generations[regionId, default: 0] == generation { cache[regionId] = loaded }
+        lock.unlock()
         return loaded
     }
 

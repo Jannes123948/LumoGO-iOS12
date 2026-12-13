@@ -361,7 +361,7 @@ final class FavoritesViewController: FormViewController {
                 }, update: { view in
                     ((view as? UIStackView)?.arrangedSubviews.last as? UILabel)?.textColor = Theme.label
                 }).with { row in
-                    row.kind = .action { [weak self] in
+                    row.onTap = { [weak self] in
                         self?.model.navigateToFavorite(favorite)
                         self?.dismiss(animated: true)
                     }
@@ -410,7 +410,7 @@ final class FavoritesViewController: FormViewController {
                 ((view as? UIStackView)?.arrangedSubviews.first as? IconLabel)?.setColor(Theme.label)
                 (view as? UIStackView)?.arrangedSubviews.first?.subviews.first?.subviews.first?.tintColor = Theme.tint
             }).with { row in
-                row.kind = .action { [weak self] in
+                row.onTap = { [weak self] in
                     self?.model.loadSavedRoute(saved)
                     self?.dismiss(animated: true)
                 }

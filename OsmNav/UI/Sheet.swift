@@ -197,7 +197,8 @@ final class HalfSheetPresentationController: UIPresentationController, UIGesture
         let minTop = expandedTop(container)
         let top = expanded ? minTop : bounds.height * 0.5
         let y = max(top + dragOffset, minTop)
-        return CGRect(x: 0, y: y, width: bounds.width, height: bounds.height - top)
+        // Beim Hochziehen mitwachsen — sonst klafft unten eine Lücke, durch die die Karte scheint.
+        return CGRect(x: 0, y: y, width: bounds.width, height: max(bounds.height - y, bounds.height - top))
     }
 
     /** Hintergrund verkleinern, solange das Blatt voll aufgezogen ist (nur beim obersten Blatt). */

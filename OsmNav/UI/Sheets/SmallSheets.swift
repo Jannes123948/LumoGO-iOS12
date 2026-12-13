@@ -71,7 +71,7 @@ final class MarkersViewController: FormViewController, SheetSizing {
             }, update: { view in
                 (((view as? UIStackView)?.arrangedSubviews.last as? UIStackView)?.arrangedSubviews.first as? UILabel)?.textColor = Theme.label
             }).with { row in
-                row.kind = .action { [weak self] in
+                row.onTap = { [weak self] in
                     self?.model.showMarker(marker)
                     self?.dismiss(animated: true)
                 }
