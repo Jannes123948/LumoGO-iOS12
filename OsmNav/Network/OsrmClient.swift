@@ -8,11 +8,21 @@ enum OsrmClient {
 
     private static let session = HTTP.session(requestTimeout: 15)
 
+    /**
+     * Die OSRM-Server (FOSSGIS) nehmen nur noch TLS 1.3 an; iOS vor 14 kann nur TLS 1.2 — dort scheiterte
+     * schon der Verbindungsaufbau (keine Route, kein Einrasten, kein Straßenname). Deshalb dort
+     * unverschlüsselt (Ausnahme `NSAppTransportSecurity` in OsmNav-Info.plist); übertragen werden nur Koordinaten.
+     */
+    private static let scheme: String = {
+        if #available(iOS 14.0, *) { return "https" }
+        return "http"
+    }()
+
     private static func baseUrl(_ profile: RoutingProfile) -> String {
         switch profile {
-        case .car: return "https://router.project-osrm.org/route/v1/driving/"
-        case .bike: return "https://routing.openstreetmap.de/routed-bike/route/v1/bike/"
-        case .foot: return "https://routing.openstreetmap.de/routed-foot/route/v1/foot/"
+        case .car: return scheme + "://router.project-osrm.org/route/v1/driving/"
+        case .bike: return scheme + "://routing.openstreetmap.de/routed-bike/route/v1/bike/"
+        case .foot: return scheme + "://routing.openstreetmap.de/routed-foot/route/v1/foot/"
         }
     }
 
@@ -51,7 +61,7 @@ enum OsrmClient {
 
     /** Wie [getNearestRoadPoint], dazu der Straßenname (leer = unbenannt). */
     static func getNearestRoad(_ point: LatLon) throws -> (point: LatLon, name: String) {
-        let url = HTTP.url("https://router.project-osrm.org/nearest/v1/driving/\(point.longitude),\(point.latitude)", [("number", "1")])
+        let url = HTTP.url(scheme + "://router.project-osrm.org/nearest/v1/driving/\(point.longitude),\(point.latitude)", [("number", "1")])
         let data = try HTTP.data(session, for: URLRequest(url: url))
         guard let response = try? JSONDecoder().decode(NearestResponse.self, from: data) else { throw AppError.parse }
         guard response.code == "Ok", let waypoint = response.waypoints?.first, waypoint.location.count == 2 else {

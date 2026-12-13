@@ -62,6 +62,9 @@ Beenden, Wie geht es weiter, Markieren).
 - **OSRM-Demo-Server unterstützt kein `exclude=`** und liefert keine `classes`. „Meiden“ läuft deshalb über Valhalla
   (`valhalla1.openstreetmap.de`, nur Streckenverlauf) → Zwischenpunkte (≤ ~45, ≥ 3 km Abstand) → OSRM; danach
   werden die Zwischen-Etappen wieder zusammengeführt. Offline-Routing und GPX-Touren ignorieren „Meiden“.
+- **FOSSGIS-Server (`router.project-osrm.org`, `routing.openstreetmap.de`, `valhalla1…`) sprechen nur TLS 1.3**,
+  iOS 12/13 nur TLS 1.2 → OSRM dort per `http` (`OsrmClient.scheme`, ATS-Ausnahme in `OsmNav-Info.plist`).
+  Valhalla leitet auf https um → „Meiden“ geht unter iOS 12 nicht (normale Route mit Hinweis).
 - `System-Python 3.9` hat TLS-Probleme → für HTTP-Tests `curl` benutzen.
 - Overpass-Hazard-Abfrage steckt in `SpeedLimitMap.load` (`includeHazards = hazardWarnings || speedCameraWarnings`).
 - `HazardDetector.project(... maxOffset:)`: Blitzer/Markierungen 40 m, sonst 20 m, Schulen 80 m.
