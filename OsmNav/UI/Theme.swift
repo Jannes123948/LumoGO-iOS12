@@ -546,7 +546,8 @@ final class FilledButton: UIControl {
     private let large: Bool
     private var iconName: String?
     var onTap: (() -> Void)?
-    var loading = false { didSet { spinner.isHidden = !loading; loading ? spinner.startAnimating() : spinner.stopAnimating() } }
+    /** Nur starten/stoppen: `hidesWhenStopped` blendet den Kreisel selbst aus. */
+    var loading = false { didSet { loading ? spinner.startAnimating() : spinner.stopAnimating() } }
 
     init(_ title: String, icon: String? = nil, style: Style = .prominent, large: Bool = false, font: UIFont? = nil, action: (() -> Void)? = nil) {
         self.style = style
@@ -557,8 +558,11 @@ final class FilledButton: UIControl {
         stack.spacing = 6
         stack.alignment = .center
         stack.isUserInteractionEnabled = false
-        spinner.isHidden = true
-        spinner.hidesWhenStopped = false
+        // iOS 12: `hidesWhenStopped = false` macht einen gestoppten Kreisel wieder SICHTBAR — er stand
+        // dann still vor jedem Knopf-Symbol („Auf der Route“, „Mehr“, „Starten“). Ausblenden übernimmt
+        // jetzt der Kreisel selbst.
+        spinner.hidesWhenStopped = true
+        spinner.stopAnimating()
         label.font = font ?? (style == .bordered ? Theme.font(.body) : Theme.font(.body, .semibold))
         label.textAlignment = .center
         imageView.contentMode = .center
@@ -667,10 +671,12 @@ final class PillView: UIView {
     /**
      * Mehrzeilig erst am Rand: Ohne Vorgabe rechnet UILabel unter iOS 12 mit Breite 0 und bricht nach
      * JEDEM Buchstaben um — der Hinweis wurde zur hohen Säule („K o m p l e t t …“) und schob alles nach unten.
+     * Breite vom Fenster, nicht vom Behälter: Der ist beim Einblenden (versteckte Zeile in der Spalte)
+     * erst 0 bzw. schmal — dann blieb die Höchstbreite auf 60 pt hängen und „Komplett offline“ wurde
+     * zu „…“ hinter dem WLAN-Symbol, bis die App neu startete.
      */
     private func updateMaxWidth() {
-        let available = superview.map { $0.bounds.width } ?? 0
-        let outer = available > 0 ? available : UIScreen.main.bounds.width - 24
+        let outer = (window?.bounds.width ?? UIScreen.main.bounds.width) - 32
         let iconWidth = icon.isHidden ? 0 : icon.intrinsicContentSize.width + 6
         let width = max(outer - 24 - iconWidth, 60)
         guard abs(label.preferredMaxLayoutWidth - width) > 0.5 else { return }
