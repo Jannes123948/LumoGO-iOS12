@@ -288,6 +288,8 @@ final class AppSettings {
     @Live var avoidTolls: Bool { didSet { defaults.set(avoidTolls, forKey: "avoid_tolls") } }
     @Live var avoidMotorways: Bool { didSet { defaults.set(avoidMotorways, forKey: "avoid_motorways") } }
     @Live var avoidFerries: Bool { didSet { defaults.set(avoidFerries, forKey: "avoid_ferries") } }
+    /** Eigener OpenRouteService-Schlüssel für „Meiden“ (unter iOS 12/13 der einzige Weg, siehe RouteAvoid.swift). */
+    @Live var orsKey: String { didSet { defaults.set(orsKey, forKey: OpenRouteServiceClient.keyDefaultsKey) } }
     var avoidOptions: RouteAvoidOptions { RouteAvoidOptions(tolls: avoidTolls, motorways: avoidMotorways, ferries: avoidFerries) }
     /** Wetter entlang der Route im Routen-Panel (Open-Meteo). */
     @Live var routeWeather: Bool { didSet { defaults.set(routeWeather, forKey: "route_weather") } }
@@ -349,7 +351,7 @@ final class AppSettings {
     // Glas-Effekt („Liquid Glass“ nachgebaut, siehe UI/LiquidGlass.swift)
     @Live var glassEffect: Bool { didSet { defaults.set(glassEffect, forKey: "glass_effect") } }
     /** 30 = volle Qualität, 60 = flüssiger bei halber Auflösung. */
-    /** Bildrate mit Glas (ohne Glas immer 60): iPhone 6/6s 30 = volle Glas-Qualität, neuere 60. */
+    /** Bildrate der Karte (und des Glases): iPhone 6/6s 30 (gleichmäßig), neuere 60. */
     static var defaultFps: Int { GlassDevice.detected.isLowEnd ? 30 : 60 }
     @Live var glassFps: Int { didSet { defaults.set(glassFps, forKey: "glass_fps") } }
     /** iPhone-Modell für die Qualitätsstufe; `.automatic` = erkannt. */
@@ -429,6 +431,7 @@ final class AppSettings {
         avoidTolls = defaults.bool(forKey: "avoid_tolls")
         avoidMotorways = defaults.bool(forKey: "avoid_motorways")
         avoidFerries = defaults.bool(forKey: "avoid_ferries")
+        orsKey = defaults.string(forKey: OpenRouteServiceClient.keyDefaultsKey) ?? ""
         routeWeather = defaults.object(forKey: "route_weather") as? Bool ?? true
         weatherButton = defaults.object(forKey: "weather_button") as? Bool ?? true
         showTourTrack = defaults.object(forKey: "show_tour_track") as? Bool ?? true

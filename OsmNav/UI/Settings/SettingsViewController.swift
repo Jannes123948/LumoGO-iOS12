@@ -89,7 +89,17 @@ final class SettingsViewController: SettingsPage {
             let s = page.settings
             var sections = [FormSection(id: "style",
                                         footer: s.mapEngine == .osm ? L("Klassische OpenStreetMap-Karte: flach (ohne 3D-Neigung). Offline-Karten werden hier nicht angezeigt (der OSM-Server erlaubt keine Massen-Downloads) — Offline-Suche und Offline-Routing funktionieren trotzdem.") : nil, [
-                page.picker(L("Karte"), "map.fill", SysColor.green, options: MapEngine.allCases.map { ($0.label, $0) }, \.mapEngine),
+                FormRow.picker(L("Karte"), id: "mapEngine", icon: FormIcon("map.fill", SysColor.green),
+                               options: MapEngine.allCases.map { ($0.label, $0) },
+                               selection: Bind(get: { [weak page] in page?.settings.mapEngine ?? .vector }, set: { [weak page] engine in
+                                   guard let page = page else { return }
+                                   // OSM-Karte gibt es offline nicht: bei „Komplett offline“ erst nachfragen.
+                                   guard engine == .osm, page.settings.fullyOffline else {
+                                       page.settings.mapEngine = engine
+                                       return
+                                   }
+                                   DispatchQueue.main.async { confirmOsmOnline(on: page) }
+                               })),
                 page.picker(L("Hell / Dunkel"), "circle.lefthalf.filled", SysColor.indigo, options: MapTheme.allCases.map { ($0.label, $0) }, \.mapTheme),
             ])]
             if s.mapEngine == .osm {
@@ -106,8 +116,25 @@ final class SettingsViewController: SettingsPage {
                     page.toggle(L("Kompass-Knopf"), "safari.fill", SysColor.red, \.showCompassButton),
                 ]))
             }
+            sections.append(FormSection(id: "fps", footer: L("30 fps läuft gleichmäßig. 60 fps ist flüssiger, wenn das iPhone es schafft; auf dem iPhone 6/6s werden die 3D-Gebäude dann ausgeblendet, sonst ruckelt es."), [
+                page.picker(L("Bildrate"), "speedometer", SysColor.blue, options: [(L("30 fps (gleichmäßig)"), 30), (L("60 fps"), 60)], \.glassFps),
+            ]))
             return sections
         }
+    }
+
+    /** Wechsel zur OSM-Karte bei „Komplett offline“: nur mit Rückfrage, dann Offline-Modus aus. */
+    private static func confirmOsmOnline(on page: SettingsPage) {
+        let alert = UIAlertController(title: L("Komplett offline ausschalten?"),
+                                      message: L("Die OSM-Karte gibt es nicht offline — mit „Komplett offline“ bliebe sie leer. Zur OSM-Karte wechseln und „Komplett offline“ ausschalten? Routing, Suche und Karte nutzen dann wieder das Internet."),
+                                      preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: L("Nein"), style: .cancel) { _ in page.reload() })
+        alert.addAction(UIAlertAction(title: L("Ja"), style: .default) { _ in
+            page.settings.fullyOffline = false
+            page.settings.mapEngine = .osm
+            page.reload()
+        })
+        page.topmost.present(alert, animated: true)
     }
 
     static func mapOfflinePage(_ model: AppModel) -> UIViewController {
@@ -193,7 +220,7 @@ final class SettingsViewController: SettingsPage {
                                            valueText: "\(Int((s.glassFrost * 100).rounded())) %"))
                 rows.append(page.toggle(L("Licht folgt der Neigung"), "sun.max.fill", SysColor.yellow, \.glassTiltLight))
             }
-            return [FormSection(id: "glass", header: L("Glas-Optik (Beta)"), footer: L("Suchleiste, Knöpfe und Navi-Leisten werden zu Glas wie bei Apple: Die Karte scheint deckungsgleich durch, leicht verschwommen; zum Rand hin wird das Licht gebogen, mit dünnem Lichtrand. Bildrate: 30 fps = volle Glas-Qualität, 60 fps = flüssiger, halbe Auflösung. Ohne Glas läuft die Karte immer mit 60 fps. Das iPhone-Modell bestimmt die Auflösung (iPhone 6 = niedrigste). Milchglas: mehr Unschärfe und Tönung = besser lesbar."), rows)]
+            return [FormSection(id: "glass", header: L("Glas-Optik (Beta)"), footer: L("Suchleiste, Knöpfe und Navi-Leisten werden zu Glas wie bei Apple: Die Karte scheint deckungsgleich durch, leicht verschwommen; zum Rand hin wird das Licht gebogen, mit dünnem Lichtrand. Bildrate: 30 fps = volle Glas-Qualität, 60 fps = flüssiger, halbe Auflösung. Die Bildrate gilt auch für die Karte (wie unter Kartenstil). Das iPhone-Modell bestimmt die Auflösung (iPhone 6 = niedrigste). Milchglas: mehr Unschärfe und Tönung = besser lesbar."), rows)]
         }
     }
 
@@ -317,11 +344,27 @@ final class SettingsViewController: SettingsPage {
 
     static func avoidPage(_ model: AppModel) -> UIViewController {
         SettingsPage(L("Route meiden"), model: model) { page in
-            [FormSection(id: "avoid", header: L("Route meiden"), footer: L("Nur Profil Auto und nur online. Der Streckenverlauf kommt vom Valhalla-Server (FOSSGIS), die Abbiegehinweise berechnet wie gewohnt OSRM. Lässt sich Maut oder eine Fähre nicht umgehen, sagt die App es. Ohne Internet (Offline-Routing) wird „Meiden“ nicht berücksichtigt. Auf langen Strecken kann die Route stellenweise vom Idealverlauf abweichen. GPX-Touren sind ausgenommen. Auch im Routen-Panel unter dem Profil umschaltbar."), [
-                page.toggle(L("Maut meiden"), "eurosign.circle.fill", SysColor.orange, \.avoidTolls),
-                page.toggle(L("Autobahn meiden"), "road.lanes", SysColor.blue, \.avoidMotorways),
-                page.toggle(L("Fähren meiden"), "ferry.fill", SysColor.teal, \.avoidFerries),
-            ])]
+            let s = page.settings
+            let hasKey = !s.orsKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            var keyRows = [apiKeyRow(id: "orsKey", placeholder: L("OpenRouteService-Schlüssel (kostenlos)"), color: SysColor.teal,
+                                     hasKey: hasKey, get: { s.orsKey }, set: { s.orsKey = $0 })]
+            if !hasKey {
+                keyRows.append(FormRow.button(L("Kostenlosen Schlüssel holen")) { UIApplication.shared.open(OpenRouteServiceClient.signupURL) }.labelIcon("arrow.up.right.square"))
+                if !OsrmClient.supportsTls13 {
+                    keyRows.append(FormRow.plain(L("Auf diesem iOS geht „Meiden“ nur mit OpenRouteService-Schlüssel: Der Valhalla-Server spricht nur TLS 1.3, das gibt es erst ab iOS 14."), id: "orsHint").with {
+                        $0.titleFont = Theme.font(.footnote)
+                        $0.titleColor = SysColor.red
+                    })
+                }
+            }
+            return [
+                FormSection(id: "avoid", header: L("Route meiden"), [
+                    page.toggle(L("Maut meiden"), "eurosign.circle.fill", SysColor.orange, \.avoidTolls),
+                    page.toggle(L("Autobahn meiden"), "road.lanes", SysColor.blue, \.avoidMotorways),
+                    page.toggle(L("Fähren meiden"), "ferry.fill", SysColor.teal, \.avoidFerries),
+                ]),
+                FormSection(id: "ors", header: L("OpenRouteService"), footer: L("Nur Profil Auto und nur online. Den Streckenverlauf liefert OpenRouteService (mit eigenem, kostenlosem Schlüssel, bis 2000 Routen am Tag) oder ohne Schlüssel der Valhalla-Server (FOSSGIS, erst ab iOS 14 erreichbar); die Abbiegehinweise berechnet wie gewohnt OSRM. Lässt sich Maut oder eine Fähre nicht umgehen, sagt die App es. Ohne Internet (Offline-Routing) wird „Meiden“ nicht berücksichtigt. Auf langen Strecken kann die Route stellenweise vom Idealverlauf abweichen. GPX-Touren sind ausgenommen. Auch im Routen-Panel unter dem Profil umschaltbar."), keyRows),
+            ]
         }
     }
 
@@ -533,6 +576,37 @@ final class SettingsViewController: SettingsPage {
             }
             return [FormSection(id: "shared", header: L("Aus anderen Apps teilen"), footer: L("In Apple Karten, Google Maps, WhatsApp, Safari & Co. auf „Teilen“ tippen und „LumoGo“ wählen (ggf. unter „Mehr“ aktivieren): Der Ort wird als Ziel gesetzt. Klappt das automatische Öffnen nicht, übernimmt LumoGo ihn beim nächsten Öffnen. Geteilte Adressen ohne Koordinaten landen in der Suche."), rows)]
         }
+    }
+
+    /** Eingabezeile für einen API-Schlüssel (Symbol, Textfeld, Löschen-Knopf). */
+    static func apiKeyRow(id: String, placeholder: String, color: UIColor, hasKey: Bool,
+                          get: @escaping () -> String, set: @escaping (String) -> Void) -> FormRow {
+        FormRow.custom(id: id, make: {
+            let box = UIView()
+            box.backgroundColor = color
+            box.layer.cornerRadius = 7
+            box.size(width: 29, height: 29)
+            let icon = makeIcon("key.fill", size: 14, weight: .semibold, color: .white)
+            box.addSubview(icon)
+            icon.pin(to: box)
+            let field = UITextField()
+            field.placeholder = placeholder
+            field.autocapitalizationType = .none
+            field.autocorrectionType = .no
+            field.font = UIFont.monospacedDigitSystemFont(ofSize: UIFont.preferredFont(forTextStyle: .footnote).pointSize, weight: .regular)
+            field.addAction(for: .editingChanged) { set(field.text ?? "") }
+            let clear = ActionButton(nil)
+            clear.setImage(Icon.image("xmark.circle.fill", size: 17), for: .normal)
+            clear.onTap = { set(""); field.text = "" }
+            clear.setContentHuggingPriority(.required, for: .horizontal)
+            return HStack([box, field, clear], spacing: 12)
+        }, update: { view in
+            guard let stack = view as? UIStackView, let field = stack.arrangedSubviews[1] as? UITextField else { return }
+            if !field.isFirstResponder { field.text = get() }
+            field.textColor = Theme.label
+            stack.arrangedSubviews[2].isHidden = !hasKey
+            stack.arrangedSubviews[2].tintColor = Theme.secondaryLabel
+        })
     }
 
     /** Spritpreise über Tankerkönig: eigener Schlüssel, Sorte, Sortierung. */

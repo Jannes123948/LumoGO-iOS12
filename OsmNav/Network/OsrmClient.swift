@@ -13,10 +13,13 @@ enum OsrmClient {
      * schon der Verbindungsaufbau (keine Route, kein Einrasten, kein Straßenname). Deshalb dort
      * unverschlüsselt (Ausnahme `NSAppTransportSecurity` in OsmNav-Info.plist); übertragen werden nur Koordinaten.
      */
-    private static let scheme: String = {
-        if #available(iOS 14.0, *) { return "https" }
-        return "http"
-    }()
+    private static let scheme: String = supportsTls13 ? "https" : "http"
+
+    /** TLS 1.3 gibt es erst ab iOS 14 — davor sind die FOSSGIS-Server (OSRM, Valhalla) per https nicht erreichbar. */
+    static var supportsTls13: Bool {
+        if #available(iOS 14.0, *) { return true }
+        return false
+    }
 
     private static func baseUrl(_ profile: RoutingProfile) -> String {
         switch profile {

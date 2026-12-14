@@ -262,13 +262,14 @@ final class MainViewController: UIViewController {
         guard isViewLoaded else { return }
         applyTheme()
         GlassRenderer.shared.configure(GlassConfig(settings))
-        // Ohne Glas immer 60 fps; die Bildrate-Einstellung gilt nur mit Glas (30 = volle Glas-Qualität).
-        model.map.framesPerSecond = settings.glassEffect ? settings.glassFps : 60
+        // Bildrate der Karte (wählbar, mit und ohne Glas; mit Glas: 30 = volle Glas-Qualität).
+        model.map.framesPerSecond = settings.glassFps
         model.map.setStyle(engine: settings.mapEngine, dark: Theme.isDark)
         model.map.apply(MapAppearance(
             emphasizeStreetNames: settings.emphasizeStreetNames,
             widerMotorways: settings.widerMotorways,
-            buildings3D: settings.buildings3D,
+            // iPhone 6/6s schaffen 60 fps mit 3D-Gebäuden nicht gleichmäßig → dort bei 60 fps ohne.
+            buildings3D: settings.buildings3D && !(settings.glassFps >= 60 && GlassDevice.detected.isLowEnd),
             routeColor: settings.routeHex,
             puckColor: settings.puckHex,
             osmRotatable: settings.osmRotatable

@@ -21,8 +21,8 @@ enum RouteFetcher {
                 return try getAvoidingRoute(points, avoid: avoid)
             } catch {
                 if Job.isCancelled { throw error }
-                // Valhalla nicht erreichbar o.ä.: normale Route statt gar keiner — mit Hinweis.
-                avoidNote = L("Meiden gerade nicht möglich – normale Route berechnet.")
+                // Dienst nicht erreichbar o.ä.: normale Route statt gar keiner — mit Hinweis.
+                avoidNote = avoidFailureNote(error)
             }
         }
         do {
@@ -47,7 +47,11 @@ enum RouteFetcher {
      * rechnet. Die Zwischenpunkte verschwinden danach wieder (keine „Ziel erreicht“-Ansage dort).
      */
     private static func getAvoidingRoute(_ points: [LatLon], avoid: RouteAvoidOptions) throws -> RouteFetchResult {
-        let plan = try ValhallaClient.plan(points, avoid: avoid)
+        // Mit eigenem OpenRouteService-Schlüssel immer darüber (geht auch unter iOS 12/13), sonst Valhalla.
+        let orsKey = OpenRouteServiceClient.key
+        let plan = orsKey.isEmpty
+            ? try ValhallaClient.plan(points, avoid: avoid)
+            : try OpenRouteServiceClient.plan(points, avoid: avoid, key: orsKey)
         let total = plan.legs.reduce(0.0) { sum, leg in
             sum + zip(leg, leg.dropFirst()).reduce(0.0) { $0 + GeoUtils.distanceMeters($1.0, $1.1) }
         }
@@ -67,6 +71,21 @@ enum RouteFetcher {
         if avoid.ferries, plan.hasFerry { notes.append(L("Fähre ist auf dieser Strecke nicht vermeidbar.")) }
         return RouteFetchResult(routes: [first.mergingLegs(groups: groups)], usedOfflineRouting: false,
                                 avoidNote: notes.isEmpty ? nil : notes.joined(separator: " "))
+    }
+
+    /** Warum „Meiden“ nicht ging — für den Hinweis bei der Ersatz-Route. */
+    private static func avoidFailureNote(_ error: Error) -> String {
+        let hasKey = !OpenRouteServiceClient.key.isEmpty
+        if hasKey, case AppError.http(let code) = error, code == 401 || code == 403 {
+            return L("OpenRouteService-Schlüssel ungültig – normale Route berechnet.")
+        }
+        if hasKey, case AppError.http(429) = error {
+            return L("OpenRouteService: Tageslimit erreicht – normale Route berechnet.")
+        }
+        if !hasKey, !OsrmClient.supportsTls13 {
+            return L("Meiden braucht auf diesem iOS einen OpenRouteService-Schlüssel (Einstellungen → Navigation → Route meiden) – normale Route berechnet.")
+        }
+        return L("Meiden gerade nicht möglich – normale Route berechnet.")
     }
 
     /** Kein Netz, Zeitüberschreitung, Offline-Modus, Server überlastet/kaputt (5xx, 429) oder eine

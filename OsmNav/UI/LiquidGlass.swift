@@ -439,12 +439,15 @@ final class GlassRenderer: NSObject {
             if let kernel = kernel {
                 let minSide = min(shape.frame.width, shape.frame.height)
                 let radius = min(shape.radius, minSide / 2) * sx
-                // Breite des gewölbten Rands: bei runden Knöpfen fast die ganze Fläche, sonst ein Streifen.
-                let bezel = max(min(minSide * 0.34, 16) * sx, 1)
-                let dispersion: CGFloat = config.dispersion ? 0.22 * strength : 0
+                // Breite des gewölbten Rands (Streifen am Rand). Kleine runde Knöpfe nur sanft brechen:
+                // dort zeigt die Randnormale überall nach außen — stark gebrochen sah es aus wie
+                // Speichen eines Lade-Kreises.
+                let bezel = max(min(minSide * 0.22, 14) * sx, 1)
+                let shapeStrength = strength * min(1, max(minSide - 20, 0) / 80)
+                let dispersion: CGFloat = config.dispersion ? 0.22 * shapeStrength : 0
                 let margin = bezel * 1.2 + 4
                 let shapeVector = CIVector(x: rect.minX, y: rect.minY, z: rect.width, w: rect.height)
-                let paramVector = CIVector(x: radius, y: bezel, z: strength, w: dispersion)
+                let paramVector = CIVector(x: radius, y: bezel, z: shapeStrength, w: dispersion)
                 if let refracted = kernel.apply(extent: rect,
                                                 roiCallback: { _, area in area.insetBy(dx: -margin, dy: -margin) },
                                                 arguments: [blurred, shapeVector, paramVector]) {
@@ -633,10 +636,12 @@ final class GlassSurface: UIView {
         let length = max(hypot(light.x, light.y), 0.001)
         let d = CGPoint(x: light.x / length * 0.5, y: light.y / length * 0.5)
         let dark = Theme.isDark
-        let colors = [UIColor.white.withAlphaComponent(dark ? 0.55 : 0.85).cgColor,
-                      UIColor.white.withAlphaComponent(dark ? 0.06 : 0.12).cgColor,
-                      UIColor.white.withAlphaComponent(dark ? 0.04 : 0.08).cgColor,
-                      UIColor.white.withAlphaComponent(dark ? 0.3 : 0.5).cgColor] as CFArray
+        // Ringsum sichtbar, zum Licht hin nur etwas heller — ein starker Verlauf wirkte bei runden
+        // Knöpfen wie ein stehender Lade-Kreis.
+        let colors = [UIColor.white.withAlphaComponent(dark ? 0.4 : 0.6).cgColor,
+                      UIColor.white.withAlphaComponent(dark ? 0.2 : 0.3).cgColor,
+                      UIColor.white.withAlphaComponent(dark ? 0.2 : 0.3).cgColor,
+                      UIColor.white.withAlphaComponent(dark ? 0.3 : 0.45).cgColor] as CFArray
         let format = UIGraphicsImageRendererFormat()
         format.opaque = false
         let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
