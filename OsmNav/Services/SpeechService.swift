@@ -81,7 +81,11 @@ final class SpeechService: NSObject, AVSpeechSynthesizerDelegate {
         let options: AVAudioSession.CategoryOptions = duckOthers
             ? [.duckOthers, .interruptSpokenAudioAndMixWithOthers]
             : [.mixWithOthers, .interruptSpokenAudioAndMixWithOthers]
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .voicePrompt, options: options)
+        // Sperrbildschirm „Wie Musik-Player“: die App ist die aktuelle Wiedergabe — nicht mischen
+        // (sonst verschwindet das Player-Feld), Kategorie bleibt wie von LockScreenNav gesetzt.
+        if !LockScreenNav.shared.playerActive {
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .voicePrompt, options: options)
+        }
         try? AVAudioSession.sharedInstance().setActive(true)
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = Self.resolveVoice(voiceIdentifier)
@@ -113,7 +117,8 @@ final class SpeechService: NSObject, AVSpeechSynthesizerDelegate {
     private func scheduleRelease(attempt: Int = 0) {
         let generation = releaseGeneration
         DispatchQueue.main.asyncAfter(deadline: .now() + (attempt == 0 ? 0.3 : 0.7)) {
-            guard generation == self.releaseGeneration, !self.synthesizer.isSpeaking else { return }
+            guard generation == self.releaseGeneration, !self.synthesizer.isSpeaking,
+                  !LockScreenNav.shared.playerActive else { return }
             do {
                 try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             } catch {

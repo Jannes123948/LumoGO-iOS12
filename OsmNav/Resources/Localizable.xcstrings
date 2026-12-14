@@ -1217,6 +1217,22 @@
         }
       }
     },
+    "Angekommen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Angekommen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrived"
+          }
+        }
+      }
+    },
     "Ankommen um …": {
       "localizations": {
         "de": {
@@ -7139,6 +7155,38 @@
         }
       }
     },
+    "Mitteilung": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mitteilung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notification"
+          }
+        }
+      }
+    },
+    "Mitteilung: wird bei jedem neuen Abbiegehinweis ersetzt, geht auch neben Musik; der Bildschirm geht dabei kurz an. Wie Musik-Player: Pfeil, Hinweis und Ankunft im Player-Feld, weckt den Bildschirm nicht — läuft beim Losfahren schon Musik, kommt stattdessen die Mitteilung (sonst würde die Musik angehalten).": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mitteilung: wird bei jedem neuen Abbiegehinweis ersetzt, geht auch neben Musik; der Bildschirm geht dabei kurz an. Wie Musik-Player: Pfeil, Hinweis und Ankunft im Player-Feld, weckt den Bildschirm nicht — läuft beim Losfahren schon Musik, kommt stattdessen die Mitteilung (sonst würde die Musik angehalten)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notification: replaced with every new turn instruction, works alongside music; the screen briefly turns on. Like a music player: arrow, instruction and arrival in the player panel, doesn't wake the screen — if music is already playing when you set off, the notification is used instead (otherwise the music would be stopped)."
+          }
+        }
+      }
+    },
     "Mitteilungen sind für LumoGo aus — in den iPhone-Einstellungen erlauben.": {
       "localizations": {
         "de": {
@@ -10020,6 +10068,22 @@
         }
       }
     },
+    "Sperrbildschirm": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sperrbildschirm"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lock Screen"
+          }
+        }
+      }
+    },
     "Sperrbildschirm & Dynamic Island": {
       "localizations": {
         "de": {
@@ -11952,6 +12016,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weather button on the map"
+          }
+        }
+      }
+    },
+    "Wie Musik-Player": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie Musik-Player"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Like a music player"
           }
         }
       }

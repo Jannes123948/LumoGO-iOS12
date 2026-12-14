@@ -84,6 +84,9 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
         didSet { if framesPerSecond != oldValue { applyFrameRate() } }
     }
 
+    /** Kartenmitte — Ersatz-Standort für die Suche, solange es kein GPS gibt. */
+    var centerPoint: LatLon? { mapView.map { LatLon($0.centerCoordinate) } }
+
     private func applyFrameRate() {
         mapView?.preferredFramesPerSecond = MLNMapViewPreferredFramesPerSecond(rawValue: framesPerSecond)
     }

@@ -1,0 +1,266 @@
+import UIKit
+import AVFoundation
+import MediaPlayer
+import UserNotifications
+
+/** Wie die Navigation auf dem Sperrbildschirm erscheint (Ersatz für die Live-Aktivität, die es erst ab iOS 16 gibt). */
+enum LockScreenMode: String, CaseIterable {
+    case off, notification, player
+
+    var label: String {
+        switch self {
+        case .off: return L("Aus")
+        case .notification: return L("Mitteilung")
+        case .player: return L("Wie Musik-Player")
+        }
+    }
+}
+
+/**
+ * Navigation auf dem Sperrbildschirm, zwei Wege:
+ *  - **Mitteilung:** eine Mitteilung, die bei jedem neuen Abbiegehinweis ersetzt wird (gleiche Kennung,
+ *    keine Liste). Geht auch neben Musik; der Bildschirm geht dabei kurz an. Nur wenn die App nicht vorne ist.
+ *  - **Wie Musik-Player:** die App wird zur „aktuellen Wiedergabe“ (stilles Audio in Schleife) und zeigt
+ *    Pfeil, Hinweis und Ankunft im Player-Feld — weckt den Bildschirm nicht. Läuft beim Start schon
+ *    Musik, würde das die Musik anhalten → dann für diese Fahrt stattdessen die Mitteilung.
+ */
+final class LockScreenNav: NSObject {
+    static let shared = LockScreenNav()
+
+    /** Player-Modus läuft: die Sprachausgabe darf die Audio-Session dann weder mischen noch freigeben. */
+    private(set) var playerActive = false
+
+    private static let notificationId = "lumogo.navigation"
+    private var activeMode: LockScreenMode = .off
+    private var lastNotified = ""
+    private var lastPlayerKey = ""
+    private var lastArtworkIcon: ManeuverIconResolver.Icon?
+    private var artwork: MPMediaItemArtwork?
+    private var silence: AVAudioPlayer?
+    private var commandTargets: [(MPRemoteCommand, Any)] = []
+    private var authorizationRequested = false
+
+    override init() {
+        super.init()
+        NotificationCenter.default.addObserver(self, selector: #selector(didBecomeActive),
+                                               name: UIApplication.didBecomeActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(audioInterrupted(_:)),
+                                               name: AVAudioSession.interruptionNotification, object: nil)
+    }
+
+    // MARK: Steuerung (vom AppModel)
+
+    /** Je HUD-Aktualisierung während der Navigation. */
+    func update(mode: LockScreenMode, hud: NavHudState, arrival: Date?) {
+        if mode != requestedMode {
+            requestedMode = mode
+            start(mode)
+        }
+        let arrivalText = arrival.map { L("Ankunft %@", Fmt.time($0)) } ?? ""
+        switch activeMode {
+        case .off:
+            break
+        case .notification:
+            notify(title: "\(hud.distanceText) · \(hud.instruction)",
+                   body: [arrivalText, hud.summaryText].filter { !$0.isEmpty }.joined(separator: " · "),
+                   key: hud.instruction)
+        case .player:
+            showInPlayer(hud, arrivalText: arrivalText)
+        }
+    }
+
+    /** Navigation zu Ende; [arrived] = am Ziel (Mitteilung zeigt dann „Angekommen“). */
+    func stop(arrived: Bool) {
+        if activeMode == .notification || fellBack {
+            if arrived, !isInForeground {
+                notify(title: L("Angekommen"), body: "", key: "arrived", force: true)
+            } else {
+                removeNotification()
+            }
+        }
+        stopPlayer()
+        activeMode = .off
+        requestedMode = .off
+        fellBack = false
+        lastNotified = ""
+        lastPlayerKey = ""
+    }
+
+    /** Für diese Fahrt von Player auf Mitteilung ausgewichen (beim Start lief schon Musik). */
+    private var fellBack = false
+    /** Eingestellter Modus dieser Fahrt (aktiv kann wegen [fellBack] die Mitteilung sein). */
+    private var requestedMode: LockScreenMode = .off
+
+    private func start(_ mode: LockScreenMode) {
+        stopPlayer()
+        if activeMode == .notification, mode != .notification { removeNotification() }
+        activeMode = mode
+        fellBack = false
+        lastNotified = ""
+        lastPlayerKey = ""
+        switch mode {
+        case .off:
+            removeNotification()
+        case .notification:
+            requestAuthorization()
+        case .player:
+            if AVAudioSession.sharedInstance().isOtherAudioPlaying || !startPlayer() {
+                activeMode = .notification
+                fellBack = true
+                requestAuthorization()
+            }
+        }
+    }
+
+    // MARK: Mitteilung
+
+    private func requestAuthorization() {
+        guard !authorizationRequested else { return }
+        authorizationRequested = true
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { _, _ in }
+    }
+
+    private var isInForeground: Bool { UIApplication.shared.applicationState == .active }
+
+    private func notify(title: String, body: String, key: String, force: Bool = false) {
+        // Bei offener App zeigt die App selbst alles; neu erst beim nächsten Hinweis.
+        guard !isInForeground else {
+            lastNotified = ""
+            return
+        }
+        // Nur bei einem neuen Hinweis ersetzen — jede Mitteilung schaltet den Bildschirm kurz ein.
+        guard force || key != lastNotified else { return }
+        lastNotified = key
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = nil
+        content.threadIdentifier = Self.notificationId
+        let request = UNNotificationRequest(identifier: Self.notificationId, content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
+    }
+
+    private func removeNotification() {
+        let center = UNUserNotificationCenter.current()
+        center.removeDeliveredNotifications(withIdentifiers: [Self.notificationId])
+        center.removePendingNotificationRequests(withIdentifiers: [Self.notificationId])
+    }
+
+    /** App wieder vorne: die Mitteilung ist überflüssig (Navigation bzw. Ankunft ist ja sichtbar). */
+    @objc private func didBecomeActive() {
+        guard activeMode != .player else { return }
+        removeNotification()
+        lastNotified = ""
+    }
+
+    // MARK: Wie Musik-Player
+
+    /** Stilles Audio in Schleife (ohne Mischen) macht die App zur „aktuellen Wiedergabe“. */
+    private func startPlayer() -> Bool {
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setCategory(.playback, mode: .default, options: [])
+            try session.setActive(true)
+            let player = try AVAudioPlayer(data: Self.silentWav())
+            player.numberOfLoops = -1
+            player.volume = 0
+            guard player.play() else { return false }
+            silence = player
+        } catch {
+            return false
+        }
+        playerActive = true
+        UIApplication.shared.beginReceivingRemoteControlEvents()
+        // Ohne Befehle zeigt iOS das Player-Feld nicht an; Tippen ändert nichts an der Navigation.
+        let center = MPRemoteCommandCenter.shared()
+        for command in [center.playCommand, center.pauseCommand, center.togglePlayPauseCommand] {
+            command.isEnabled = true
+            let target = command.addTarget { _ in .success }
+            commandTargets.append((command, target))
+        }
+        for command in [center.nextTrackCommand, center.previousTrackCommand, center.skipForwardCommand,
+                        center.skipBackwardCommand, center.seekForwardCommand, center.seekBackwardCommand,
+                        center.changePlaybackPositionCommand] {
+            command.isEnabled = false
+        }
+        return true
+    }
+
+    private func stopPlayer() {
+        guard playerActive || silence != nil else { return }
+        silence?.stop()
+        silence = nil
+        playerActive = false
+        for (command, target) in commandTargets { command.removeTarget(target) }
+        commandTargets.removeAll()
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        UIApplication.shared.endReceivingRemoteControlEvents()
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        artwork = nil
+        lastArtworkIcon = nil
+    }
+
+    private func showInPlayer(_ hud: NavHudState, arrivalText: String) {
+        let road = hud.roadName ?? ""
+        let key = [hud.distanceText, hud.instruction, arrivalText, hud.summaryText, road].joined(separator: "|")
+        guard key != lastPlayerKey else { return }
+        lastPlayerKey = key
+        if hud.icon != lastArtworkIcon {
+            lastArtworkIcon = hud.icon
+            let image = Self.arrowImage(hud.icon)
+            artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+        }
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: "\(hud.distanceText) · \(hud.instruction)",
+            MPMediaItemPropertyArtist: [arrivalText, hud.summaryText].filter { !$0.isEmpty }.joined(separator: " · "),
+            MPNowPlayingInfoPropertyPlaybackRate: 1.0,
+        ]
+        if !road.isEmpty { info[MPMediaItemPropertyAlbumTitle] = road }
+        if let artwork = artwork { info[MPMediaItemPropertyArtwork] = artwork }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+
+    /** Anruf o. ä. hat das stille Audio unterbrochen — danach weiterspielen, sonst verschwindet das Feld. */
+    @objc private func audioInterrupted(_ note: Notification) {
+        guard playerActive, let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+              AVAudioSession.InterruptionType(rawValue: raw) == .ended else { return }
+        try? AVAudioSession.sharedInstance().setActive(true)
+        silence?.play()
+    }
+
+    /** Abbiegepfeil auf Akzentfarbe als Bild für das Player-Feld. */
+    private static func arrowImage(_ icon: ManeuverIconResolver.Icon) -> UIImage {
+        let size = CGSize(width: 300, height: 300)
+        let symbol = Icon.image(icon.symbolName, size: 170, weight: .bold, color: .white)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            Theme.accent.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            let cg = context.cgContext
+            cg.translateBy(x: size.width / 2, y: size.height / 2)
+            cg.rotate(by: CGFloat(icon.rotationDegrees * .pi / 180))
+            if icon.mirrored { cg.scaleBy(x: -1, y: 1) }
+            symbol.draw(in: CGRect(x: -symbol.size.width / 2, y: -symbol.size.height / 2,
+                                   width: symbol.size.width, height: symbol.size.height))
+        }
+    }
+
+    /** 1 s Stille als WAV (8 kHz, 16 bit, mono). */
+    private static func silentWav() -> Data {
+        let sampleRate: UInt32 = 8000
+        let samples = Int(sampleRate)
+        let dataSize = UInt32(samples * 2)
+        var data = Data()
+        func append<T>(_ value: T) { var v = value; data.append(Data(bytes: &v, count: MemoryLayout<T>.size)) }
+        data.append(contentsOf: Array("RIFF".utf8)); append(UInt32(36 + dataSize).littleEndian)
+        data.append(contentsOf: Array("WAVE".utf8))
+        data.append(contentsOf: Array("fmt ".utf8)); append(UInt32(16).littleEndian)
+        append(UInt16(1).littleEndian); append(UInt16(1).littleEndian)
+        append(sampleRate.littleEndian); append((sampleRate * 2).littleEndian)
+        append(UInt16(2).littleEndian); append(UInt16(16).littleEndian)
+        data.append(contentsOf: Array("data".utf8)); append(dataSize.littleEndian)
+        data.append(Data(count: Int(dataSize)))
+        return data
+    }
+}

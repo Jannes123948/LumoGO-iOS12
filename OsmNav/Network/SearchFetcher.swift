@@ -66,6 +66,17 @@ enum SearchFetcher {
         return changed ? converted.joined(separator: " ") : nil
     }
 
+    /**
+     * Treffer in der Umgebung (≤ 75 km) zuerst, in ihrer Reihenfolge; weiter entfernte danach.
+     * Reine Sortierung nach Entfernung stellte „Hauptstraße 120“ vor die gesuchte „Hauptstraße 12“.
+     */
+    static func nearFirst(_ results: [SearchResult], near: LatLon?) -> [SearchResult] {
+        guard let near = near else { return results }
+        let close = results.filter { GeoUtils.distanceMeters(near, $0.point) <= 75_000 }
+        let far = results.filter { GeoUtils.distanceMeters(near, $0.point) > 75_000 }
+        return close + far
+    }
+
     /** Die POI-Ergänzung (ohne SLA) darf Nominatim nicht blockieren — die Gnadenfrist gilt ab
      *  Suchbeginn, nicht erst ab Nominatims Antwort (sonst summieren sich beide Wartezeiten). */
     private static let poiGracePeriodSeconds = 2.0
@@ -93,7 +104,13 @@ enum SearchFetcher {
 
         let onlineError: Error
         do {
-            var nominatim = try NominatimClient.search(query, near: near)
+            // Zuerst Photon: findet Wortanfänge („Ratze“ → Ratzeburg) und bevorzugt die Nähe.
+            // Nichts gefunden oder nicht erreichbar → Nominatim wie bisher.
+            var nominatim = (try? PhotonClient.search(query, near: near)) ?? []
+            if Job.isCancelled { poiTask.cancel(); throw CancellationError() }
+            if nominatim.isEmpty {
+                nominatim = try NominatimClient.search(query, near: near)
+            }
             // „Robert-Bosch-Straße siben“: Nominatim kennt keine Zahlwörter → einmal mit Ziffern nachfragen.
             if nominatim.isEmpty, let numeric = numericQuery(query) {
                 try Job.sleep(nanoseconds: 1_000_000_000) // Nominatim: max. 1 Anfrage/Sekunde
@@ -101,10 +118,10 @@ enum SearchFetcher {
             }
             if let onPartial {
                 if Job.isCancelled { poiTask.cancel(); throw CancellationError() }
-                onPartial(nominatim)
+                onPartial(nearFirst(nominatim, near: near))
             }
             let poi = poiResults(waitFully: onPartial != nil)
-            let online = poi + nominatim
+            let online = nearFirst(poi + nominatim, near: near)
             // Nominatim verzeiht keine Tippfehler/Zusammenschreibung („rober bosch straße 7“,
             // „robertboschstraße siben“ → leere Antwort, KEIN Fehler) — dann die Offline-Daten fragen,
             // die das abfangen (Nutzermeldung: Adresse existiert, Suche fand nichts).

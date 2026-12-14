@@ -268,7 +268,8 @@ final class AppModel {
         }
         searching = true
         // Live-Vorschläge, gedrosselt (Nominatim: max. ~1 Anfrage/Sekunde).
-        let near = currentPosition
+        // Ohne GPS-Position die Kartenmitte — sonst fehlt der Suche jede Nähe.
+        let near = currentPosition ?? map.centerPoint
         searchTask = Job.run { [weak self] in
             try Job.sleep(nanoseconds: 500_000_000)
             self?.performSearch(query: query, near: near, showErrors: false)
@@ -284,7 +285,7 @@ final class AppModel {
     func submitSearch() {
         searchTask?.cancel()
         let query = searchText.trimmingCharacters(in: .whitespaces)
-        let near = currentPosition
+        let near = currentPosition ?? map.centerPoint
         searchTask = Job.run { [weak self] in self?.performSearch(query: query, near: near, showErrors: true) }
     }
 
@@ -922,6 +923,7 @@ final class AppModel {
                 rememberParking(at: pos, announce: true)
             }
         }
+        if wasNavigating { LockScreenNav.shared.stop(arrived: arrived) }
         tunnelTimer?.invalidate()
         tunnelTimer = nil
         deadReckoning = nil
@@ -1482,6 +1484,7 @@ final class AppModel {
             lanes: settings.laneGuidance && distanceToNext <= 400 ? (next.lanes ?? []) : [],
             roadName: settings.showRoadName ? tracker.currentRoadName(current) : nil
         )
+        LockScreenNav.shared.update(mode: settings.lockScreenMode, hud: hud, arrival: arrival)
     }
 
     // MARK: - Ankunftszeit teilen

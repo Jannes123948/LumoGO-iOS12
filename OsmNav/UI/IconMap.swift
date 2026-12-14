@@ -116,6 +116,7 @@ enum IconMap {
         "location.north.fill": (false, 0xe55d),
         "location.north.line.fill": (false, 0xe55d),
         "location.slash.fill": (false, 0xf1ef),
+        "lock.fill": (false, 0xe897),
         "lock.iphone": (false, 0xe1bf),
         "magnifyingglass": (false, 0xe8b6),
         "magnifyingglass.circle.fill": (false, 0xe8b6),

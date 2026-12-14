@@ -288,6 +288,8 @@ final class AppSettings {
     @Live var avoidTolls: Bool { didSet { defaults.set(avoidTolls, forKey: "avoid_tolls") } }
     @Live var avoidMotorways: Bool { didSet { defaults.set(avoidMotorways, forKey: "avoid_motorways") } }
     @Live var avoidFerries: Bool { didSet { defaults.set(avoidFerries, forKey: "avoid_ferries") } }
+    /** Navigation auf dem Sperrbildschirm: Mitteilung oder wie ein Musik-Player (LockScreenNav). */
+    @Live var lockScreenMode: LockScreenMode { didSet { defaults.set(lockScreenMode.rawValue, forKey: "lock_screen_mode") } }
     /** Eigener OpenRouteService-Schlüssel für „Meiden“ (unter iOS 12/13 der einzige Weg, siehe RouteAvoid.swift). */
     @Live var orsKey: String { didSet { defaults.set(orsKey, forKey: OpenRouteServiceClient.keyDefaultsKey) } }
     var avoidOptions: RouteAvoidOptions { RouteAvoidOptions(tolls: avoidTolls, motorways: avoidMotorways, ferries: avoidFerries) }
@@ -432,6 +434,7 @@ final class AppSettings {
         avoidMotorways = defaults.bool(forKey: "avoid_motorways")
         avoidFerries = defaults.bool(forKey: "avoid_ferries")
         orsKey = defaults.string(forKey: OpenRouteServiceClient.keyDefaultsKey) ?? ""
+        lockScreenMode = LockScreenMode(rawValue: defaults.string(forKey: "lock_screen_mode") ?? "") ?? .notification
         routeWeather = defaults.object(forKey: "route_weather") as? Bool ?? true
         weatherButton = defaults.object(forKey: "weather_button") as? Bool ?? true
         showTourTrack = defaults.object(forKey: "show_tour_track") as? Bool ?? true

@@ -304,6 +304,9 @@ final class SettingsViewController: SettingsPage {
                     page.link(L("Route meiden"), "arrow.triangle.branch", SysColor.teal, value: avoid.isEmpty ? L("Aus") : avoid.joined(separator: ", ")) { avoidPage($0) },
                     page.link(L("Spritkosten"), "eurosign.circle.fill", SysColor.green, value: s.fuelCostEnabled ? L("An") : L("Aus")) { fuelCostPage($0) },
                 ]),
+                FormSection(id: "lockScreen", footer: L("Mitteilung: wird bei jedem neuen Abbiegehinweis ersetzt, geht auch neben Musik; der Bildschirm geht dabei kurz an. Wie Musik-Player: Pfeil, Hinweis und Ankunft im Player-Feld, weckt den Bildschirm nicht — läuft beim Losfahren schon Musik, kommt stattdessen die Mitteilung (sonst würde die Musik angehalten)."), [
+                    page.picker(L("Sperrbildschirm"), "lock.fill", SysColor.gray, options: LockScreenMode.allCases.map { ($0.label, $0) }, \.lockScreenMode),
+                ]),
                 FormSection(id: "driving", header: L("Während der Fahrt"), [
                     page.link(L("Anzeige"), "rectangle.on.rectangle", SysColor.indigo) { navDisplayPage($0) },
                     page.link(L("Führung"), "arrow.turn.up.right", SysColor.orange) { navGuidancePage($0) },
