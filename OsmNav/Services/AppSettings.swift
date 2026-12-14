@@ -349,6 +349,8 @@ final class AppSettings {
     // Glas-Effekt („Liquid Glass“ nachgebaut, siehe UI/LiquidGlass.swift)
     @Live var glassEffect: Bool { didSet { defaults.set(glassEffect, forKey: "glass_effect") } }
     /** 30 = volle Qualität, 60 = flüssiger bei halber Auflösung. */
+    /** Bildrate von Karte und Glas: iPhone 6/6s 30 (wie bisher MapLibre selbst), neuere 60. */
+    static var defaultFps: Int { GlassDevice.detected.isLowEnd ? 30 : 60 }
     @Live var glassFps: Int { didSet { defaults.set(glassFps, forKey: "glass_fps") } }
     /** iPhone-Modell für die Qualitätsstufe; `.automatic` = erkannt. */
     @Live var glassDevice: GlassDevice { didSet { defaults.set(glassDevice.rawValue, forKey: "glass_device") } }
@@ -452,7 +454,7 @@ final class AppSettings {
         fuelConsumption = defaults.object(forKey: "fuel_consumption") as? Double ?? 6.5
         fuelPriceManual = defaults.object(forKey: "fuel_price_manual") as? Double ?? 1.75
         glassEffect = defaults.bool(forKey: "glass_effect")
-        glassFps = defaults.object(forKey: "glass_fps") as? Int == 60 ? 60 : 30
+        glassFps = (defaults.object(forKey: "glass_fps") as? Int).map { $0 >= 60 ? 60 : 30 } ?? Self.defaultFps
         glassDevice = GlassDevice(rawValue: defaults.string(forKey: "glass_device") ?? "") ?? .automatic
         glassRefraction = defaults.object(forKey: "glass_refraction") as? Double ?? 0.6
         glassFrost = defaults.object(forKey: "glass_frost") as? Double ?? 0.5
@@ -580,7 +582,7 @@ final class AppSettings {
         fuelConsumption = 6.5
         fuelPriceManual = 1.75
         glassEffect = false
-        glassFps = 30
+        glassFps = Self.defaultFps
         glassDevice = .automatic
         glassRefraction = 0.6
         glassFrost = 0.5

@@ -262,6 +262,7 @@ final class MainViewController: UIViewController {
         guard isViewLoaded else { return }
         applyTheme()
         GlassRenderer.shared.configure(GlassConfig(settings))
+        model.map.framesPerSecond = settings.glassFps
         model.map.setStyle(engine: settings.mapEngine, dark: Theme.isDark)
         model.map.apply(MapAppearance(
             emphasizeStreetNames: settings.emphasizeStreetNames,

@@ -1,18 +1,20 @@
 import UIKit
+import CoreImage
 import CoreMotion
 
 /*
- * Nachgebautes „Liquid Glass“ für iOS 12 (iPhone 6 aufwärts).
+ * Nachgebautes „Liquid Glass“ (Apples Glas-Design) für iOS 12, iPhone 6 aufwärts.
  *
- * Echtes Glas braucht das Bild HINTER dem Glas. Das ist hier nur die Karte: [GlassRenderer] greift sie
- * mit `drawHierarchy` ab — aber nur, wenn MapLibre wirklich ein neues Bild gezeichnet hat, und höchstens
- * mit der eingestellten Bildrate (30/60). Jede [GlassSurface] zeigt ihren Ausschnitt daraus über reine
- * GPU-Ebenen (`contentsRect`, kein Rechnen je Pixel):
- *  - Mitte leicht vergrößert (Linse), Ausschnitt verschiebt sich mit dem Licht (Brechung),
- *  - am Rand Streifen, die Karte von JENSEITS des Randes gestaucht zeigen (Licht wird um die Kante gebogen),
- *  - Tönung („Milchglas“), Lichtreflex, heller Lichtrand und rot/blaue Farbsäume (Dispersion),
- *  - Reflexe folgen der Neigung des iPhones (Bewegungssensor).
- * Klappt das Abgreifen auf einem Gerät nicht, bleiben Tönung und Lichteffekte (ohne Karte dahinter).
+ * Echtes Glas braucht das Bild HINTER dem Glas — hier die Karte. [GlassRenderer] greift sie mit
+ * `drawHierarchy` ab, aber nur wenn MapLibre wirklich neu gezeichnet hat, und höchstens mit der
+ * eingestellten Bildrate (30/60). Daraus rechnet EIN Core-Image-Durchgang auf der GPU alle Glasflächen:
+ *  - die Fläche ist eine abgerundete Glasplatte mit gewölbtem Rand: in der Mitte liegt das Bild
+ *    deckungsgleich (nur minimal vergrößert), zum Rand hin wird das Licht stufenlos nach außen gebogen —
+ *    am Rand erscheint gestaucht, was jenseits der Kante liegt (Abstandsfunktion des Rechtecks, je Pixel),
+ *  - leichte Unschärfe (Regler „Milchglas“), etwas kräftigere Farben, am Rand heller (Fresnel),
+ *  - Farbtrennung (Dispersion) nur direkt am Rand.
+ * Darüber je Fläche nur noch eine dezente Tönung und ein dünner Lichtrand, der der Neigung folgt.
+ * Klappt das Abgreifen auf einem Gerät nicht, bleibt getöntes Glas mit Lichtrand (ohne Karte dahinter).
  */
 
 /** iPhone-Modell → Qualitätsstufe des Glas-Effekts. */
@@ -46,7 +48,7 @@ enum GlassDevice: String, CaseIterable {
         }
     }
 
-    /** Schwache Geräte (A8/A9): bei 60 Bildern/s nur das Nötigste. */
+    /** Schwache Geräte (A8/A9): bei 60 Bildern/s ohne Farbtrennung. */
     var isLowEnd: Bool { resolved == .iPhone6 || resolved == .iPhone6s }
 
     /** Aus der Modellkennung („iPhone7,2“ = iPhone 6). */
@@ -93,16 +95,19 @@ struct GlassConfig: Equatable {
     /** 30 Bilder/s = volle Qualität des Modells, 60 Bilder/s = halbe Auflösung. */
     var captureScale: CGFloat { min(device.captureScale * (fps >= 60 ? 0.5 : 1), UIScreen.main.scale) }
 
-    /** 0 = nur Linse + einfacher Rand, 1 = + Randbrechung + Farbsäume, 2 = + Lichtverlauf am Rand. */
-    var quality: Int {
-        if device.isLowEnd { return fps >= 60 ? 0 : 1 }
-        return fps >= 60 ? 1 : 2
-    }
+    /** Farbtrennung am Rand — auf schwachen Geräten nur bei 30 Bildern/s. */
+    var dispersion: Bool { !(device.isLowEnd && fps >= 60) }
+}
+
+/** Eine Glasfläche in Kartenkoordinaten (Punkte) mit ihrem Eckenradius. */
+struct GlassShape: Equatable {
+    let frame: CGRect
+    let radius: CGFloat
 }
 
 // MARK: - Renderer
 
-/** Greift die Karte ab und versorgt alle Glasflächen (eine Bildschirm-Taktung für alle). */
+/** Greift die Karte ab und rechnet alle Glasflächen (ein Bildschirmtakt, ein GPU-Durchgang). */
 final class GlassRenderer: NSObject {
     static let shared = GlassRenderer()
     /** Ein/aus oder Kartenabgriff nicht möglich — Flächen wechseln ihr Aussehen. */
@@ -114,26 +119,33 @@ final class GlassRenderer: NSObject {
     weak var host: UIView?
 
     private(set) var config = GlassConfig()
-    /** Nach wiederholten Fehlschlägen false: Glas ohne Karte dahinter (nur Tönung + Licht). */
+    /** Nach wiederholten Fehlschlägen false: Glas ohne Karte dahinter (nur Tönung + Lichtrand). */
     private(set) var captureWorks = true
     var showsBackdrop: Bool { config.enabled && captureWorks }
 
-    /** Letzter Kartenabgriff und die Größe der Karte (Punkte), auf die er sich bezieht. */
-    private(set) var image: CGImage?
-    private(set) var imageSize: CGSize = .zero
+    /** Fertig gerechnetes Glas für alle Flächen und der Kartenbereich (Punkte), den es abdeckt. */
+    private(set) var output: CGImage?
+    private(set) var outputFrame = CGRect.null
     /** Woher das Licht kommt (−1…1, Bildschirm; Standard: oben links). */
     private(set) var light = GlassRenderer.restingLight
-    private static let restingLight = CGPoint(x: -0.35, y: -0.6)
-    /** Zählt jede Lichtänderung (Flächen aktualisieren dann ihre Reflexe). */
+    private static let restingLight = CGPoint(x: -0.45, y: -0.75)
+    /** Zählt jede Lichtänderung (Flächen drehen dann ihren Lichtrand). */
     private(set) var lightGeneration = 0
 
     private let surfaces = NSHashTable<GlassSurface>.weakObjects()
     private var link: CADisplayLink?
     private var mapDirty = true
+    private var renderDirty = true
+    private var lastShapes: [GlassShape] = []
     private var idleTicks = 0
     private var captureFailures = 0
     private var context: CGContext?
+    private var captured: CGImage?
+    private var capturedSize = CGSize.zero
     private let motion = CMMotionManager()
+    private lazy var ciContext = CIContext(options: [.useSoftwareRenderer: false,
+                                                     .workingColorSpace: NSNull(),
+                                                     .outputColorSpace: NSNull()])
 
     func configure(_ new: GlassConfig) {
         guard new != config else { return }
@@ -144,10 +156,12 @@ final class GlassRenderer: NSObject {
             captureWorks = true
         }
         if !new.enabled {
-            image = nil
+            output = nil
+            captured = nil
             context = nil
         }
         mapDirty = true
+        renderDirty = true
         lightGeneration += 1
         updateRunning()
         wake()
@@ -172,7 +186,7 @@ final class GlassRenderer: NSObject {
         wake()
     }
 
-    /** Glasflächen haben sich bewegt (Layout) — Ausschnitte neu setzen. */
+    /** Glasflächen haben sich bewegt (Layout) — prüfen und ggf. neu rechnen. */
     func surfacesMoved() {
         guard config.enabled else { return }
         wake()
@@ -214,13 +228,13 @@ final class GlassRenderer: NSObject {
         guard !motion.isDeviceMotionActive else { return }
         motion.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
             guard let self = self, let gravity = data?.gravity else { return }
-            // Seitlich kippen verschiebt das Licht waagerecht, vor/zurück (bezogen auf die übliche
-            // Haltung von etwa 45°) senkrecht — wie ein Reflex, der über das Glas wandert.
-            let target = CGPoint(x: Self.clamp(Self.restingLight.x - CGFloat(gravity.x) * 1.1),
-                                 y: Self.clamp(Self.restingLight.y + CGFloat(gravity.y + 0.7) * 1.1))
-            let next = CGPoint(x: self.light.x + (target.x - self.light.x) * 0.3,
-                               y: self.light.y + (target.y - self.light.y) * 0.3)
-            guard abs(next.x - self.light.x) + abs(next.y - self.light.y) > 0.003 else { return }
+            // Seitlich kippen dreht das Licht waagerecht, vor/zurück (bezogen auf die übliche Haltung
+            // von etwa 45°) senkrecht — der Lichtrand wandert um die Fläche.
+            let target = CGPoint(x: Self.clamp(Self.restingLight.x - CGFloat(gravity.x) * 1.2),
+                                 y: Self.clamp(Self.restingLight.y + CGFloat(gravity.y + 0.7) * 1.2))
+            let next = CGPoint(x: self.light.x + (target.x - self.light.x) * 0.25,
+                               y: self.light.y + (target.y - self.light.y) * 0.25)
+            guard abs(next.x - self.light.x) + abs(next.y - self.light.y) > 0.004 else { return }
             self.light = next
             self.lightGeneration += 1
             self.wake()
@@ -235,10 +249,19 @@ final class GlassRenderer: NSObject {
         guard config.enabled, let source = source, let host = host else { return }
         let visible = surfaces.allObjects.filter { $0.isShowing(in: host) }
         var worked = false
-        if !visible.isEmpty, mapDirty, showsBackdrop {
-            mapDirty = false
-            capture(source)
-            worked = true
+        if !visible.isEmpty, showsBackdrop {
+            let shapes = visible.map { $0.shape(in: source) }
+            if mapDirty {
+                mapDirty = false
+                capture(source)
+                renderDirty = true
+            }
+            if renderDirty || shapes != lastShapes {
+                renderDirty = false
+                lastShapes = shapes
+                render(shapes)
+                worked = true
+            }
         }
         for surface in visible where surface.refresh(with: self, source: source) { worked = true }
         if worked {
@@ -277,16 +300,16 @@ final class GlassRenderer: NSObject {
         if !complete || Self.isBlank(context) {
             captureFailures += 1
             // Mehrmals nichts bekommen (Gerät/MapLibre lässt sich nicht abgreifen): ohne Karte weiter.
-            if captureFailures >= 8 {
+            if captureFailures >= 8, captureWorks {
                 captureWorks = false
-                image = nil
+                output = nil
                 NotificationCenter.default.post(name: Self.didChange, object: nil)
             }
             return
         }
         captureFailures = 0
-        image = context.makeImage()
-        imageSize = bounds.size
+        captured = context.makeImage()
+        capturedSize = bounds.size
     }
 
     /** Ganz schwarz = nichts abgegriffen (keine Kartenfarbe ist reines Schwarz). */
@@ -301,6 +324,92 @@ final class GlassRenderer: NSObject {
             }
         }
         return true
+    }
+
+    // MARK: Glas rechnen (GPU)
+
+    /**
+     * Glasplatte je Pixel: `shape` = Ursprung + Größe (Pixel), `params` = Eckenradius, Randbreite (Pixel),
+     * Brechungsstärke, Farbtrennung. Abstand zum Rand über die Abstandsfunktion des abgerundeten
+     * Rechtecks; im Randbereich ist die Platte gewölbt (Kreisprofil) — dort wird das Licht nach außen
+     * gebogen, je näher am Rand, desto stärker. Rot/Blau leicht verschieden stark (Dispersion).
+     */
+    private static let kernel: CIKernel? = CIKernel(source: """
+    kernel vec4 lumogoLiquidGlass(sampler src, vec4 shape, vec4 params)
+    {
+        vec2 hs = shape.zw * 0.5;
+        vec2 p = destCoord() - shape.xy - hs;
+        float radius = params.x;
+        vec2 q = abs(p) - (hs - vec2(radius));
+        vec2 outv = max(q, vec2(0.0));
+        float outLen = length(outv);
+        float dist = outLen + min(max(q.x, q.y), 0.0) - radius;
+        vec2 axis = mix(vec2(0.0, 1.0), vec2(1.0, 0.0), step(q.y, q.x));
+        vec2 corner = outv / max(outLen, 0.0001);
+        vec2 normal = mix(axis, corner, step(0.0001, outLen)) * sign(p);
+        float t = clamp(1.0 + dist / params.y, 0.0, 1.0);
+        float bend = params.y * params.z * (1.0 - sqrt(max(1.0 - t * t, 0.0)));
+        vec2 base = destCoord() - p * (0.025 * params.z);
+        vec2 dir = normal * bend;
+        vec4 cg = sample(src, samplerTransform(src, base + dir));
+        vec4 cr = sample(src, samplerTransform(src, base + dir * (1.0 + params.w)));
+        vec4 cb = sample(src, samplerTransform(src, base + dir * (1.0 - params.w)));
+        vec3 color = vec3(cr.r, cg.g, cb.b);
+        float lum = dot(color, vec3(0.299, 0.587, 0.114));
+        color = mix(vec3(lum), color, 1.2);
+        color = color + vec3(0.07 * t * t);
+        return vec4(clamp(color, 0.0, 1.0), 1.0);
+    }
+    """)
+
+    private func render(_ shapes: [GlassShape]) {
+        guard let captured = captured, capturedSize.width > 0, capturedSize.height > 0 else {
+            output = nil
+            return
+        }
+        let sx = CGFloat(captured.width) / capturedSize.width
+        let sy = CGFloat(captured.height) / capturedSize.height
+        let mapSize = capturedSize
+        func pixelRect(_ rect: CGRect) -> CGRect {
+            CGRect(x: rect.minX * sx, y: (mapSize.height - rect.maxY) * sy, width: rect.width * sx, height: rect.height * sy)
+        }
+        var union = CGRect.null
+        for shape in shapes { union = union.union(shape.frame) }
+        union = union.intersection(CGRect(origin: .zero, size: mapSize))
+        guard !union.isNull, union.width >= 1, union.height >= 1 else {
+            output = nil
+            return
+        }
+
+        let strength = CGFloat(config.refraction)
+        // Unschärfe in Pixeln (Regler „Milchglas“) — vor der Brechung, wie bei echtem mattiertem Glas.
+        let sigma = Double((0.8 + 7 * CGFloat(config.frost)) * sx)
+        let clamped = CIImage(cgImage: captured).clampedToExtent()
+        let blurred = sigma > 0.4 ? clamped.applyingGaussianBlur(sigma: sigma) : clamped
+        var result = CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: 0)).cropped(to: pixelRect(union))
+        for shape in shapes {
+            let rect = pixelRect(shape.frame)
+            guard rect.width >= 1, rect.height >= 1 else { continue }
+            var piece = blurred.cropped(to: rect)
+            if strength > 0.02, let kernel = Self.kernel {
+                let minSide = min(shape.frame.width, shape.frame.height)
+                let radius = min(shape.radius, minSide / 2) * sx
+                // Breite des gewölbten Rands: bei runden Knöpfen fast die ganze Fläche, sonst ein Streifen.
+                let bezel = max(min(minSide * 0.34, 16) * sx, 1)
+                let dispersion: CGFloat = config.dispersion ? 0.22 * strength : 0
+                let margin = bezel * 1.2 + 4
+                let shapeVector = CIVector(x: rect.minX, y: rect.minY, z: rect.width, w: rect.height)
+                let paramVector = CIVector(x: radius, y: bezel, z: strength, w: dispersion)
+                if let refracted = kernel.apply(extent: rect,
+                                                roiCallback: { _, area in area.insetBy(dx: -margin, dy: -margin) },
+                                                arguments: [blurred, shapeVector, paramVector]) {
+                    piece = refracted
+                }
+            }
+            result = piece.cropped(to: rect).composited(over: result)
+        }
+        output = ciContext.createCGImage(result, from: pixelRect(union), format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
+        outputFrame = union
     }
 }
 
@@ -322,54 +431,36 @@ final class GlassSurface: UIView {
     private(set) var isActive = false
 
     private let backdrop = CALayer()
-    /** Randstreifen: oben, unten, links, rechts. */
-    private let edges = (0..<4).map { _ in CALayer() }
     private let tintLayer = CALayer()
-    private let specular = CAGradientLayer()
-    private let rimGradient = CAGradientLayer()
+    private let rim = CAGradientLayer()
     private let rimMask = CAShapeLayer()
-    private let rimSimple = CAShapeLayer()
-    private let chromaRed = CAShapeLayer()
-    private let chromaBlue = CAShapeLayer()
 
     private var lastFrame = CGRect.null
     private var lastImage: CGImage?
+    private var lastOutputFrame = CGRect.null
     private var lastLight = -1
-    private var lastConfig = GlassConfig()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
         isHidden = true
         layer.masksToBounds = true
-        for content in [backdrop] + edges {
-            content.contentsGravity = .resize
-            content.isHidden = true
-            layer.addSublayer(content)
-        }
+        backdrop.contentsGravity = .resize
+        backdrop.isHidden = true
+        layer.addSublayer(backdrop)
         layer.addSublayer(tintLayer)
-        specular.type = .radial
-        layer.addSublayer(specular)
         rimMask.fillColor = nil
         rimMask.strokeColor = UIColor.black.cgColor
-        rimMask.lineWidth = 1.5
-        rimGradient.mask = rimMask
-        layer.addSublayer(rimGradient)
-        rimSimple.fillColor = nil
-        rimSimple.lineWidth = 1.2
-        layer.addSublayer(rimSimple)
-        for (shape, color) in [(chromaRed, UIColor(red: 1, green: 0.2, blue: 0.25, alpha: 1)),
-                               (chromaBlue, UIColor(red: 0.2, green: 0.55, blue: 1, alpha: 1))] {
-            shape.fillColor = nil
-            shape.lineWidth = 1
-            shape.strokeColor = color.cgColor
-            layer.addSublayer(shape)
-        }
+        rimMask.lineWidth = 1
+        rim.mask = rimMask
+        layer.addSublayer(rim)
         NotificationCenter.default.addObserver(self, selector: #selector(modeChanged), name: GlassRenderer.didChange, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(themeChanged), name: Theme.didChange, object: nil)
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    private var radius: CGFloat { circle || capsule ? min(bounds.width, bounds.height) / 2 : cornerRadius }
 
     // MARK: Ein/aus
 
@@ -396,7 +487,10 @@ final class GlassSurface: UIView {
         if changed { onModeChange?() }
     }
 
-    @objc private func themeChanged() { applyTint() }
+    @objc private func themeChanged() {
+        applyTint()
+        lastLight = -1
+    }
 
     /** Sichtbar im Hauptbildschirm (nicht versteckt, nicht durchsichtig, Vorfahren ebenso)? */
     func isShowing(in host: UIView) -> Bool {
@@ -409,12 +503,18 @@ final class GlassSurface: UIView {
         return view === host
     }
 
+    /** Lage in der Karte (Punkte) und Eckenradius — für den Renderer. */
+    func shape(in source: UIView) -> GlassShape {
+        GlassShape(frame: convert(bounds, to: source), radius: radius)
+    }
+
     // MARK: Aussehen
 
     private func applyTint() {
         let renderer = GlassRenderer.shared
         let frost = CGFloat(renderer.config.frost)
-        var alpha = 0.1 + 0.7 * frost + (forText ? 0.12 : 0)
+        // Wie Apples Glas: kaum getönt — die Unschärfe macht es lesbar; „Milchglas“ tönt kräftiger.
+        var alpha = 0.04 + 0.45 * frost + (forText ? 0.08 : 0)
         // Ohne Karte dahinter wirkt das Glas nur über Tönung und Licht — dann deckender.
         if !renderer.showsBackdrop { alpha = max(alpha, 0.8) }
         CATransaction.begin()
@@ -426,143 +526,67 @@ final class GlassSurface: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard isActive else { return }
-        let radius = circle || capsule ? min(bounds.width, bounds.height) / 2 : cornerRadius
+        let radius = self.radius
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer.cornerRadius = radius
+        backdrop.frame = bounds
         tintLayer.frame = bounds
-        specular.frame = bounds
-        rimGradient.frame = bounds
-        let path = UIBezierPath(roundedRect: bounds.insetBy(dx: 0.75, dy: 0.75), cornerRadius: max(radius - 0.75, 0)).cgPath
+        rim.frame = bounds
         rimMask.frame = bounds
-        rimMask.path = path
-        rimSimple.frame = bounds
-        rimSimple.path = path
-        let chromaPath = UIBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), cornerRadius: max(radius - 1.5, 0)).cgPath
-        chromaRed.path = chromaPath
-        chromaBlue.path = chromaPath
+        rimMask.path = UIBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), cornerRadius: max(radius - 0.5, 0)).cgPath
         CATransaction.commit()
         lastFrame = .null
         lastLight = -1
         GlassRenderer.shared.surfacesMoved()
     }
 
-    /** Vom Renderer je Takt: Ausschnitt und Licht nachführen. true = es gab etwas zu tun. */
+    /** Vom Renderer je Takt: Ausschnitt und Lichtrand nachführen. true = es gab etwas zu tun. */
     func refresh(with renderer: GlassRenderer, source: UIView) -> Bool {
-        let config = renderer.config
         let frame = convert(bounds, to: source)
-        let image = renderer.showsBackdrop ? renderer.image : nil
-        let geometryChanged = frame != lastFrame || image !== lastImage || config != lastConfig
+        let image = renderer.showsBackdrop ? renderer.output : nil
+        let outputFrame = renderer.outputFrame
+        let contentChanged = frame != lastFrame || image !== lastImage || outputFrame != lastOutputFrame
         let lightChanged = renderer.lightGeneration != lastLight
-        guard geometryChanged || lightChanged else { return false }
+        guard contentChanged || lightChanged else { return false }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        if geometryChanged || lightChanged { layoutBackdrop(frame: frame, image: image, renderer: renderer) }
-        if lightChanged || config != lastConfig { layoutLight(renderer.light, config: config) }
+        if contentChanged {
+            if let image = image, outputFrame.width > 0, outputFrame.height > 0 {
+                backdrop.contents = image
+                // Genau der eigene Ausschnitt — deckungsgleich mit der Karte daneben.
+                backdrop.contentsRect = CGRect(x: (frame.minX - outputFrame.minX) / outputFrame.width,
+                                               y: (frame.minY - outputFrame.minY) / outputFrame.height,
+                                               width: frame.width / outputFrame.width,
+                                               height: frame.height / outputFrame.height)
+                backdrop.isHidden = false
+            } else {
+                backdrop.isHidden = true
+            }
+        }
+        if lightChanged { layoutRim(renderer.light) }
         CATransaction.commit()
         lastFrame = frame
         lastImage = image
+        lastOutputFrame = outputFrame
         lastLight = renderer.lightGeneration
-        if config != lastConfig {
-            lastConfig = config
-            applyTint()
-        }
         return true
     }
 
-    /** Karte hinter dem Glas: Mitte als Linse, Ränder mit gebogenem Licht. */
-    private func layoutBackdrop(frame: CGRect, image: CGImage?, renderer: GlassRenderer) {
-        let size = renderer.imageSize
-        guard let image = image, size.width > 0, size.height > 0, bounds.width > 0, bounds.height > 0 else {
-            backdrop.isHidden = true
-            edges.forEach { $0.isHidden = true }
-            return
-        }
-        let config = renderer.config
-        let strength = CGFloat(config.refraction)
-        func unit(_ rect: CGRect) -> CGRect {
-            CGRect(x: rect.minX / size.width, y: rect.minY / size.height,
-                   width: rect.width / size.width, height: rect.height / size.height)
-        }
-        let isRound = circle || (capsule && min(bounds.width, bounds.height) >= max(bounds.width, bounds.height) * 0.8)
-        // Linse: runde Knöpfe wölben stärker; der Ausschnitt wandert gegen das Licht (Brechung).
-        let magnification = 1 + (isRound ? 0.22 : 0.07) * strength
-        let inner = frame.insetBy(dx: frame.width * (1 - 1 / magnification) / 2,
-                                  dy: frame.height * (1 - 1 / magnification) / 2)
-        let shift = CGPoint(x: -renderer.light.x * 3 * strength, y: -renderer.light.y * 3 * strength)
-        backdrop.contents = image
-        backdrop.frame = bounds
-        backdrop.contentsRect = unit(inner.offsetBy(dx: shift.x, dy: shift.y))
-        backdrop.isHidden = false
-
-        let useEdges = config.quality >= 1 && strength > 0.05 && !isRound
-        guard useEdges else {
-            edges.forEach { $0.isHidden = true }
-            return
-        }
-        // Am Rand zeigt das Glas, was JENSEITS der Kante liegt — gestaucht, wie von einer gewölbten Kante gebogen.
-        let edge = min(max(min(bounds.width, bounds.height) * 0.2, 5), 14)
-        let pull = edge * (0.6 + 1.8 * strength)
-        let w = bounds.width, h = bounds.height
-        let rects: [(CGRect, CGRect)] = [
-            (CGRect(x: 0, y: 0, width: w, height: edge),
-             CGRect(x: inner.minX, y: frame.minY - pull, width: inner.width, height: edge + pull)),
-            (CGRect(x: 0, y: h - edge, width: w, height: edge),
-             CGRect(x: inner.minX, y: frame.maxY - edge, width: inner.width, height: edge + pull)),
-            (CGRect(x: 0, y: 0, width: edge, height: h),
-             CGRect(x: frame.minX - pull, y: inner.minY, width: edge + pull, height: inner.height)),
-            (CGRect(x: w - edge, y: 0, width: edge, height: h),
-             CGRect(x: frame.maxX - edge, y: inner.minY, width: edge + pull, height: inner.height)),
-        ]
-        for (band, (target, sample)) in zip(edges, rects) {
-            band.contents = image
-            band.frame = target
-            band.contentsRect = unit(sample.offsetBy(dx: shift.x, dy: shift.y))
-            band.isHidden = false
-        }
-    }
-
-    /** Lichtreflex, Lichtrand und Farbsäume — alles richtet sich nach der Lichtrichtung. */
-    private func layoutLight(_ light: CGPoint, config: GlassConfig) {
-        let strength = CGFloat(config.refraction)
+    /**
+     * Dünner Lichtrand wie bei Apples Glas: hell, wo das Licht auftrifft, gegenüber ein schwächerer
+     * Gegenreflex (Licht, das im Glas umläuft), an den Seiten dazwischen fast nichts.
+     */
+    private func layoutRim(_ light: CGPoint) {
+        let length = max(hypot(light.x, light.y), 0.001)
+        let d = CGPoint(x: light.x / length * 0.5, y: light.y / length * 0.5)
         let dark = Theme.isDark
-        // Reflex: weicher heller Fleck auf der Lichtseite.
-        let center = CGPoint(x: 0.5 + light.x * 0.45, y: 0.5 + light.y * 0.55)
-        let radiusX = bounds.width > 0 ? min(1.2, 150 / bounds.width) : 1
-        specular.startPoint = center
-        specular.endPoint = CGPoint(x: center.x + radiusX, y: center.y + 1.3)
-        specular.colors = [UIColor.white.withAlphaComponent(dark ? 0.16 : 0.3).cgColor, UIColor.white.withAlphaComponent(0).cgColor]
-
-        // Rand: hell, wo das Licht auftrifft, gegenüber ein schwächerer Gegenreflex.
-        let direction = CGPoint(x: light.x, y: light.y)
-        let length = max(hypot(direction.x, direction.y), 0.001)
-        let d = CGPoint(x: direction.x / length * 0.5, y: direction.y / length * 0.5)
-        if config.quality >= 2 {
-            rimGradient.isHidden = false
-            rimSimple.isHidden = true
-            rimGradient.startPoint = CGPoint(x: 0.5 + d.x, y: 0.5 + d.y)
-            rimGradient.endPoint = CGPoint(x: 0.5 - d.x, y: 0.5 - d.y)
-            rimGradient.colors = [UIColor.white.withAlphaComponent(0.9).cgColor,
-                                  UIColor.white.withAlphaComponent(0.12).cgColor,
-                                  UIColor.white.withAlphaComponent(0.05).cgColor,
-                                  UIColor.white.withAlphaComponent(0.45).cgColor]
-            rimGradient.locations = [0, 0.4, 0.65, 1]
-        } else {
-            rimGradient.isHidden = true
-            rimSimple.isHidden = false
-            rimSimple.strokeColor = UIColor.white.withAlphaComponent(dark ? 0.35 : 0.6).cgColor
-        }
-
-        // Dispersion: rote und blaue Kante leicht gegeneinander versetzt, entlang der Lichtrichtung.
-        let showChroma = config.quality >= 1 && strength > 0.05
-        chromaRed.isHidden = !showChroma
-        chromaBlue.isHidden = !showChroma
-        if showChroma {
-            let offset = 0.9 * strength
-            chromaRed.frame = bounds.offsetBy(dx: d.x * 2 * offset, dy: d.y * 2 * offset)
-            chromaBlue.frame = bounds.offsetBy(dx: -d.x * 2 * offset, dy: -d.y * 2 * offset)
-            chromaRed.opacity = Float(0.3 * strength)
-            chromaBlue.opacity = Float(0.3 * strength)
-        }
+        rim.startPoint = CGPoint(x: 0.5 + d.x, y: 0.5 + d.y)
+        rim.endPoint = CGPoint(x: 0.5 - d.x, y: 0.5 - d.y)
+        rim.colors = [UIColor.white.withAlphaComponent(dark ? 0.55 : 0.85).cgColor,
+                      UIColor.white.withAlphaComponent(dark ? 0.06 : 0.12).cgColor,
+                      UIColor.white.withAlphaComponent(dark ? 0.04 : 0.08).cgColor,
+                      UIColor.white.withAlphaComponent(dark ? 0.3 : 0.5).cgColor]
+        rim.locations = [0, 0.38, 0.62, 1]
     }
 }

@@ -76,6 +76,17 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
     private static let tappableSourceLayers: Set<String> = ["poi", "aerodrome_label"]
 
     private(set) weak var mapView: MLNMapView?
+    /**
+     * Bildrate der Karte (30/60). MapLibre wählt sonst selbst und zeichnet auf „alten“ Geräten
+     * (iPhone 6/6s) immer nur mit 30 Bildern/s — die Einstellung „Bildrate“ galt dort nicht.
+     */
+    var framesPerSecond = 30 {
+        didSet { if framesPerSecond != oldValue { applyFrameRate() } }
+    }
+
+    private func applyFrameRate() {
+        mapView?.preferredFramesPerSecond = MLNMapViewPreferredFramesPerSecond(rawValue: framesPerSecond)
+    }
     private var style: MLNStyle?
     private var currentStyleURL: URL?
     private(set) var engine: MapEngine = .vector
@@ -142,6 +153,7 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
         // Eigener Kompass-Knopf in der Knopfspalte statt MapLibres Kompass oben rechts — der lag
         // während der Navigation unter der Navi-Anzeige.
         mapView.compassView.compassVisibility = .hidden
+        mapView.preferredFramesPerSecond = MLNMapViewPreferredFramesPerSecond(rawValue: framesPerSecond)
 
         let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
         longPress.delegate = self
