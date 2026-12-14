@@ -116,8 +116,10 @@ enum ValhallaClient {
  */
 enum OpenRouteServiceClient {
     static let keyDefaultsKey = "ors_key"
-    static let signupURL = URL(string: "https://openrouteservice.org/dev/#/signup")!
-    private static let url = URL(string: "https://api.openrouteservice.org/v2/directions/driving-car/geojson")!
+    /** Anmeldung (moderne Web-App — Safari unter iOS 12 zeigt sie leer, dann am PC anmelden). */
+    static let signupURL = URL(string: "https://account.heigit.org/signup")!
+    /** api.openrouteservice.org ist seit 24.11.2026 abgeschaltet (410), Nachfolger: api.heigit.org. */
+    private static let url = URL(string: "https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson")!
     private static let session = HTTP.session(requestTimeout: 25)
 
     /** Eingetragener Schlüssel (leer = nicht eingerichtet). */

@@ -354,6 +354,13 @@ final class SettingsViewController: SettingsPage {
             if !hasKey {
                 keyRows.append(FormRow.button(L("Kostenlosen Schlüssel holen")) { UIApplication.shared.open(OpenRouteServiceClient.signupURL) }.labelIcon("arrow.up.right.square"))
                 if !OsrmClient.supportsTls13 {
+                    // Die Anmeldeseite ist eine moderne Web-App: Safari unter iOS 12/13 zeigt sie leer.
+                    keyRows.append(FormRow.plain(L("Bleibt die Seite leer: am PC unter account.heigit.org/signup anmelden, den Standard-Schlüssel kopieren und hier einfügen (z. B. per Nachricht an dich selbst schicken)."), id: "orsSignupHint").with {
+                        $0.titleFont = Theme.font(.footnote)
+                        $0.titleColor = Theme.secondaryLabel
+                    })
+                }
+                if !OsrmClient.supportsTls13 {
                     keyRows.append(FormRow.plain(L("Auf diesem iOS geht „Meiden“ nur mit OpenRouteService-Schlüssel: Der Valhalla-Server spricht nur TLS 1.3, das gibt es erst ab iOS 14."), id: "orsHint").with {
                         $0.titleFont = Theme.font(.footnote)
                         $0.titleColor = SysColor.red

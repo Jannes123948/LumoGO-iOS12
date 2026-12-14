@@ -2513,6 +2513,22 @@
         }
       }
     },
+    "Bleibt die Seite leer: am PC unter account.heigit.org/signup anmelden, den Standard-Schlüssel kopieren und hier einfügen (z. B. per Nachricht an dich selbst schicken).": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bleibt die Seite leer: am PC unter account.heigit.org/signup anmelden, den Standard-Schlüssel kopieren und hier einfügen (z. B. per Nachricht an dich selbst schicken)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If the page stays blank: sign up on a computer at account.heigit.org/signup, copy the standard key and paste it here (e.g. send it to yourself in a message)."
+          }
+        }
+      }
+    },
     "Blitzer": {
       "localizations": {
         "de": {
