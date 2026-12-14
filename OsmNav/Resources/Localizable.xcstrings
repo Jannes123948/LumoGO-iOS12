@@ -4737,38 +4737,6 @@
         }
       }
     },
-    "Gilt für die Karte, auch ohne Glas. 60 fps ist flüssiger, braucht aber mehr Akku; auf dem iPhone 6 wird es beim Verschieben warm. Mit Glas: 30 fps = volle Glas-Qualität, 60 fps = halbe Auflösung.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gilt für die Karte, auch ohne Glas. 60 fps ist flüssiger, braucht aber mehr Akku; auf dem iPhone 6 wird es beim Verschieben warm. Mit Glas: 30 fps = volle Glas-Qualität, 60 fps = halbe Auflösung."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Applies to the map, even without glass. 60 fps is smoother but uses more battery; on the iPhone 6 it gets warm while panning. With glass: 30 fps = full glass quality, 60 fps = half resolution."
-          }
-        }
-      }
-    },
-    "Glas · %lld fps": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glas · %lld fps"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glass · %lld fps"
-          }
-        }
-      }
-    },
     "Glas-Effekt": {
       "localizations": {
         "de": {
@@ -4781,22 +4749,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Glass effect"
-          }
-        }
-      }
-    },
-    "Glas-Effekt & Bildrate": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glas-Effekt & Bildrate"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glass Effect & Frame Rate"
           }
         }
       }
@@ -10708,18 +10660,18 @@
         }
       }
     },
-    "Suchleiste, Knöpfe und Navi-Leisten werden zu Glas wie bei Apple: Die Karte scheint deckungsgleich durch, leicht verschwommen; zum Rand hin wird das Licht gebogen, mit dünnem Lichtrand. Das iPhone-Modell bestimmt die Auflösung (iPhone 6 = niedrigste). Gerechnet wird nur, wenn sich die Karte bewegt. Milchglas: mehr Unschärfe und Tönung = besser lesbar.": {
+    "Suchleiste, Knöpfe und Navi-Leisten werden zu Glas wie bei Apple: Die Karte scheint deckungsgleich durch, leicht verschwommen; zum Rand hin wird das Licht gebogen, mit dünnem Lichtrand. Bildrate: 30 fps = volle Glas-Qualität, 60 fps = flüssiger, halbe Auflösung. Ohne Glas läuft die Karte immer mit 60 fps. Das iPhone-Modell bestimmt die Auflösung (iPhone 6 = niedrigste). Milchglas: mehr Unschärfe und Tönung = besser lesbar.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Suchleiste, Knöpfe und Navi-Leisten werden zu Glas wie bei Apple: Die Karte scheint deckungsgleich durch, leicht verschwommen; zum Rand hin wird das Licht gebogen, mit dünnem Lichtrand. Das iPhone-Modell bestimmt die Auflösung (iPhone 6 = niedrigste). Gerechnet wird nur, wenn sich die Karte bewegt. Milchglas: mehr Unschärfe und Tönung = besser lesbar."
+            "value": "Suchleiste, Knöpfe und Navi-Leisten werden zu Glas wie bei Apple: Die Karte scheint deckungsgleich durch, leicht verschwommen; zum Rand hin wird das Licht gebogen, mit dünnem Lichtrand. Bildrate: 30 fps = volle Glas-Qualität, 60 fps = flüssiger, halbe Auflösung. Ohne Glas läuft die Karte immer mit 60 fps. Das iPhone-Modell bestimmt die Auflösung (iPhone 6 = niedrigste). Milchglas: mehr Unschärfe und Tönung = besser lesbar."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The search bar, buttons and navigation bars turn into glass like Apple's: the map shows through, aligned and slightly blurred; towards the edge the light bends, with a thin light rim. The iPhone model sets the resolution (iPhone 6 = lowest). It only renders while the map moves. Frosted glass: more blur and tint = easier to read."
+            "value": "The search bar, buttons and navigation bars turn into glass like Apple's: the map shows through, aligned and slightly blurred; towards the edge the light bends, with a thin light rim. Frame rate: 30 fps = full glass quality, 60 fps = smoother, half resolution. Without glass the map always runs at 60 fps. The iPhone model sets the resolution (iPhone 6 = lowest). Frosted glass: more blur and tint = easier to read."
           }
         }
       }

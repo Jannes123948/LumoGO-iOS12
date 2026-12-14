@@ -262,7 +262,8 @@ final class MainViewController: UIViewController {
         guard isViewLoaded else { return }
         applyTheme()
         GlassRenderer.shared.configure(GlassConfig(settings))
-        model.map.framesPerSecond = settings.glassFps
+        // Ohne Glas immer 60 fps; die Bildrate-Einstellung gilt nur mit Glas (30 = volle Glas-Qualität).
+        model.map.framesPerSecond = settings.glassEffect ? settings.glassFps : 60
         model.map.setStyle(engine: settings.mapEngine, dark: Theme.isDark)
         model.map.apply(MapAppearance(
             emphasizeStreetNames: settings.emphasizeStreetNames,

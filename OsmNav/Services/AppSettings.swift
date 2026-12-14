@@ -349,7 +349,7 @@ final class AppSettings {
     // Glas-Effekt („Liquid Glass“ nachgebaut, siehe UI/LiquidGlass.swift)
     @Live var glassEffect: Bool { didSet { defaults.set(glassEffect, forKey: "glass_effect") } }
     /** 30 = volle Qualität, 60 = flüssiger bei halber Auflösung. */
-    /** Bildrate von Karte und Glas: iPhone 6/6s 30 (wie bisher MapLibre selbst), neuere 60. */
+    /** Bildrate mit Glas (ohne Glas immer 60): iPhone 6/6s 30 = volle Glas-Qualität, neuere 60. */
     static var defaultFps: Int { GlassDevice.detected.isLowEnd ? 30 : 60 }
     @Live var glassFps: Int { didSet { defaults.set(glassFps, forKey: "glass_fps") } }
     /** iPhone-Modell für die Qualitätsstufe; `.automatic` = erkannt. */

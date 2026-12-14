@@ -80,7 +80,7 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
      * Bildrate der Karte (30/60). MapLibre wählt sonst selbst und zeichnet auf „alten“ Geräten
      * (iPhone 6/6s) immer nur mit 30 Bildern/s — die Einstellung „Bildrate“ galt dort nicht.
      */
-    var framesPerSecond = 30 {
+    var framesPerSecond = 60 {
         didSet { if framesPerSecond != oldValue { applyFrameRate() } }
     }
 

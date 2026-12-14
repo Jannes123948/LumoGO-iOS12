@@ -434,6 +434,8 @@ final class BlurView: UIView {
         glass.tint = Theme.card
         // Mit Glas keine System-Unschärfe (sie würde das Glas verdecken und kostet zusätzlich).
         effectView.effect = glass.isActive ? nil : UIBlurEffect(style: Theme.material)
+        // Mit Glas nichts abschneiden: runde Masken kosten je Knopf einen Extra-Durchgang (iPhone 6, 60 fps).
+        effectView.clipsToBounds = !glass.isActive
     }
 
     override func layoutSubviews() {
