@@ -2,7 +2,7 @@
 
 **iOS-12-Ausgabe** der Navi-App (Anzeigename **LumoGo**, intern `OsmNav`/`com.jannehorst.osmnav`, **UIKit, iOS 12+**).
 Abgeleitet vom SwiftUI-Stand für iOS 16 (Commit 71deabc). Karte: MapLibre 6.31.0,
-Routing: OSRM, Suche: Nominatim/Overpass. Details: `README.md`. Sprache der Oberfläche/Doku: **Deutsch**
+Routing: OSRM (+ OpenRouteService/Valhalla für „Meiden“), Suche: Photon → Nominatim/Overpass. Details: `README.md`. Sprache der Oberfläche/Doku: **Deutsch**
 (Quellsprache), Englisch über String-Kataloge. Der Nutzer schreibt Deutsch → auf Deutsch antworten.
 
 > **Hinweis:** Es gibt eine iOS-15-Kopie in `/Users/janneshorst/Downloads/LumoGo-iOS15` (abgeleitet von diesem Stand,
@@ -16,7 +16,9 @@ Routing: OSRM, Suche: Nominatim/Overpass. Details: `README.md`. Sprache der Ober
   über `IconMap`), `FormViewController` (Ersatz für `Form`), `presentSheet` (Halb-Blatt), `Settings/`, `Sheets/`, `Main/`.
 - Neue Symbole: SF-Symbol-Name benutzen und in `UI/IconMap.swift` einen Material-Codepoint eintragen.
 - Kein Xcode auf dem Windows-Rechner: kompiliert wird nur in GitHub Actions (`build-ipa.yml`, Xcode 16, Log als Artefakt).
-- Übersetzungen: `python3 Tools/l10n_keys.py .` findet `L()`-Schlüssel, die im Katalog fehlen.
+- Übersetzungen: `python -I -X utf8 Tools/l10n_keys.py .` findet `L()`-Schlüssel, die im Katalog fehlen (muss
+  „APP: 0 fehlen“ zeigen; ohne `-X utf8` stürzt die Ausgabe unter Windows bei „→“ ab).
+- Getestet wird vom Nutzer auf einem **iPhone 6 mit iOS 12** (sideloaded). Viele iOS-12-Eigenheiten zeigen sich erst dort.
 
 ## Rahmenbedingungen (wichtig)
 - **Kostenloses Apple-Developer-Konto** → *keine* iCloud-Entitlements (Signing bricht). `CloudSync.swift` ist
@@ -26,25 +28,42 @@ Routing: OSRM, Suche: Nominatim/Overpass. Details: `README.md`. Sprache der Ober
 - Git-Repo `Jannes123948/LumoGO-iOS12` (privat). Committen/pushen nur nach Zustimmung des Nutzers.
 - Der Nutzer wählt Features aus Vorschlagslisten („nr 1 nr 3 …“) – nicht ungefragt Neues einbauen.
 
-## Bauen / Prüfen
-```
-xcodebuild -project OsmNav.xcodeproj -scheme OsmNav -sdk iphonesimulator \
-  -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD"
-```
-Neue Dateien in `OsmNav/`, `Shared/`, `LumoGoWidgets/`, `LumoGoShare/` werden automatisch mitgebaut (synchronisierte Ordner).
-Nichts davon wurde bisher auf einem echten Gerät getestet – nur Simulator-Kompilierung.
+## Bauen / Version / Release
+- Kein Xcode hier: jeder Push auf `main` startet `.github/workflows/build-ipa.yml` (Runner **`macos-15-intel`**, Xcode 16,
+  unsigniert). Fehler: `gh run view <id> --log-failed | grep error:`. Artefakt `LumoGo-<Version>-ipa` mit `LumoGo.ipa`.
+- Runner bekommen manchmal 15 min keinen Mac → „The job was not acquired by Runner“ = kein Codefehler → `gh run rerun <id>`.
+- Ablauf je Version (vom Nutzer gewollt): Änderung → fragen „als Version X committen, pushen, Release?“ → nach „ja“
+  `MARKETING_VERSION` und `CURRENT_PROJECT_VERSION` (+1) im pbxproj → Commit (Attribution) → Push → CI abwarten →
+  IPA laden, `CFBundleShortVersionString` prüfen → `gh release create vX LumoGo.ipa --target <VOLLE SHA>` (kurze SHA abgelehnt).
+- Neue Dateien in `OsmNav/`, `Shared/`, `LumoGoShare/` werden automatisch mitgebaut (synchronisierte Ordner).
+- Windows: Python mit `newline=''` schreiben (sonst CRLF); `grep -c $'\r'` liefert bei 0 Treffern Exit 1 → nicht in `&&` vor `git commit`.
 
 ## Übersetzungen
 Katalog `OsmNav/Resources/Localizable.xcstrings` (de = Schlüssel, en = Übersetzung). `Tools/l10n.py` erwartet einen
 **iphoneos**-Build; mit Simulator-Build stattdessen die `.stringsdata` unter
 `~/Library/Developer/Xcode/DerivedData/OsmNav-*/Build/Intermediates.noindex/OsmNav.build/Debug-iphonesimulator/…`
 auslesen und fehlende Schlüssel direkt per Skript in den Katalog schreiben (Format: `localizations.de/en.stringUnit`).
-Interpolationen heißen `%@` / `%lld`. Siri-Sätze: `OsmNav/Resources/en.lproj/AppShortcuts.strings`
+Interpolationen heißen `%@` / `%lld`. Katalog per Skript schreiben mit
+`json.dumps(d, ensure_ascii=False, indent=2) + "\n"` und sortierten Schlüsseln (kein `separators=` → sonst ändert sich jede Zeile). Siri-Sätze: `OsmNav/Resources/en.lproj/AppShortcuts.strings`
 (max. **10** AppShortcuts pro App – aktuell 10 belegt: Home, Favorit, Tanken, Suche, Ankunft, Auto, Zum Auto,
 Beenden, Wie geht es weiter, Markieren).
 **Ändert sich ein langer Footer-Text, ändert sich sein Schlüssel** → neue Übersetzung nötig, alten Eintrag löschen.
 
-## In dieser Arbeitsphase gebaut (alle kompilieren)
+## iOS-12-Phase gebaut (Releases v0.0.x–v0.4.0, alle kompilieren; Gerätetest teils offen)
+| Feature | Dateien / Stelle |
+|---|---|
+| Standort-Pfeil als UIImageView (MapLibre-Symbol erschien auf iOS 12 nie) | `MapController.layoutPuck/setPuckImage` |
+| OSRM unter iOS < 14 per http (Server nur TLS 1.3) | `OsrmClient.scheme/supportsTls13`, ATS-Ausnahme in `OsmNav-Info.plist` |
+| Glas-Optik (Beta), Standard aus, Einschalten mit roter Warnung | `UI/LiquidGlass.swift` (`GlassRenderer`: drawHierarchy-Abgriff nach `mapViewDidFinishRenderingFrame`, adaptiv; CIKernel im Hintergrund; `GlassSurface` in `CardView`/`BlurView`), `SettingsViewController.glassPage` |
+| Bildrate 30/60 (gilt für Karte, auch ohne Glas); iPhone 6/6s bei 60 ohne 3D-Gebäude | `AppSettings.glassFps`, `MapController.framesPerSecond`, Karte → Kartenstil |
+| Meiden über OpenRouteService (eigener Schlüssel) | `OpenRouteServiceClient` in `Routing/RouteAvoid.swift`, Endpunkt `api.heigit.org/openrouteservice/v2/…`, `AppSettings.orsKey`, `RouteFetcher.avoidFailureNote`, Seite „Route meiden“ |
+| Navigation auf dem Sperrbildschirm (Mitteilung / „Wie Musik-Player“) | `Services/LockScreenNav.swift`, Hook in `AppModel.updateHud/stopNavigation`, `SpeechService` (kein Mischen/Freigeben solange `playerActive`) |
+| Suche: Wortanfänge + Nähe zuerst | `Network/PhotonClient.swift`, `SearchFetcher.nearFirst` (75 km), `MapController.centerPoint` als Ersatz-Standort |
+| OSM-Wechsel bei „Komplett offline“ nur mit Rückfrage (OSM gibt es offline nicht) | `SettingsViewController.confirmOsmOnline` |
+| Hinweise nicht als Buchstaben-Säule / „…“ | `PillView.updateMaxWidth` (Fensterbreite), Toast `preferredMaxLayoutWidth` |
+| Keine stehenden Lade-Kreise in Knöpfen | `FilledButton` (nur start/stop, `hidesWhenStopped = true`) |
+
+## Davor (SwiftUI-Phase) gebaut
 | Feature | Dateien / Stelle |
 |---|---|
 | Route meiden (Maut/Autobahn/Fähre) | `Routing/RouteAvoid.swift` (`ValhallaClient`, `RouteAvoidOptions`, `OsrmRoute.mergingLegs`), `RouteFetcher.swift`, Menü `AvoidMenu` in `RoutePanel.swift`, Einstellungen |
@@ -59,21 +78,25 @@ Beenden, Wie geht es weiter, Markieren).
 | Einstellungen als Menüs | `Views/SettingsView.swift`: Navigation, Karte, Design & Farben, Suche & Orte sind Hubs mit Unterseiten. **Nur „Sprachausgabe“ und „Tempolimit“ sind noch einseitig.** |
 
 ## Bekannte Eigenheiten / Fallstricke
-- **OSRM-Demo-Server unterstützt kein `exclude=`** und liefert keine `classes`. „Meiden“ läuft deshalb über Valhalla
-  (`valhalla1.openstreetmap.de`, nur Streckenverlauf) → Zwischenpunkte (≤ ~45, ≥ 3 km Abstand) → OSRM; danach
-  werden die Zwischen-Etappen wieder zusammengeführt. Offline-Routing und GPX-Touren ignorieren „Meiden“.
+- **OSRM-Server unterstützen kein `exclude=`** („Exclude flag combination is not supported“, auch per http getestet).
+  „Meiden“ holt den Streckenverlauf von OpenRouteService (mit Schlüssel) bzw. Valhalla (ohne) → Zwischenpunkte
+  (≤ ~45, ≥ 3 km Abstand) → OSRM; danach werden die Zwischen-Etappen zusammengeführt. Offline-Routing/GPX ignorieren „Meiden“.
 - **FOSSGIS-Server (`router.project-osrm.org`, `routing.openstreetmap.de`, `valhalla1…`) sprechen nur TLS 1.3**,
-  iOS 12/13 nur TLS 1.2 → OSRM dort per `http` (`OsrmClient.scheme`, ATS-Ausnahme in `OsmNav-Info.plist`).
-  Valhalla leitet auf https um → „Meiden“ geht unter iOS 12 nicht (normale Route mit Hinweis).
+  iOS 12/13 nur TLS 1.2 → OSRM dort per `http`. Valhalla leitet http auf https um → unter iOS 12 nur mit ORS-Schlüssel.
+  Alle anderen Hosts (Nominatim, Photon, Overpass, Open-Meteo, Tankerkönig, OpenFreeMap, tile.openstreetmap.org,
+  api.heigit.org) können TLS 1.2. Prüfen: `openssl s_client -connect host:443 -tls1_2 -cipher ECDHE-RSA-AES128-GCM-SHA256`.
+- **api.openrouteservice.org ist seit 24.11.2026 abgeschaltet (410)** → `api.heigit.org/openrouteservice/v2/…`.
+  Anmeldung `account.heigit.org/signup` ist eine moderne Web-App → in Safari 12 leer → Nutzer muss am PC anmelden.
+- MapLibre zeichnet auf „alten“ Geräten (iPhone 6/6s) ohne Vorgabe fest mit 30 fps; das iPhone 6 schafft 60 fps nur
+  ungleichmäßig (~40) → wirkt ruckeliger als 30.
+- iOS 12: `UIActivityIndicatorView.hidesWhenStopped = false` macht einen gestoppten Kreisel sichtbar; mehrzeilige
+  `UILabel` ohne `preferredMaxLayoutWidth` brechen nach jedem Buchstaben um.
+- OSM-Rasterkarte bleibt bei „Nur Offline-Karten“/„Komplett offline“ leer (keine Offline-Pakete für OSM).
 - `System-Python 3.9` hat TLS-Probleme → für HTTP-Tests `curl` benutzen.
 - Overpass-Hazard-Abfrage steckt in `SpeedLimitMap.load` (`includeHazards = hazardWarnings || speedCameraWarnings`).
 - `HazardDetector.project(... maxOffset:)`: Blitzer/Markierungen 40 m, sonst 20 m, Schulen 80 m.
 - Zsh: bei `grep --include=*.swift` Glob-Fehler → Muster quoten oder `grep -r` ohne `--include`.
 - `Date().formatted(...)`/`String(localized:)` werden überall für Texte genutzt, die Sprachausgabe ebenfalls (`say(String(localized:…))`).
-
-## Backups (Scratchpad, nur diese Session nützlich)
-`/private/tmp/claude-501/-Users-janneshorst-Downloads-LumoGo-0-0-9-1/c009770b-a9ef-4c44-95ab-98dfcadeec5d/scratchpad/`
-→ `SettingsView.swift.bak`, `.bak2` (vor den Menü-Umbauten).
 
 ## Offene Ideen (Nutzer hat noch nicht gewählt)
 Zuletzt vorgeschlagen, noch nichts davon gebaut:
@@ -93,8 +116,10 @@ Zuletzt vorgeschlagen, noch nichts davon gebaut:
 14. Automatisch Tag/Nacht; Apple-Watch-Haptik (mit Gratis-Konto schwierig)
 Empfohlen wurden zuletzt: Nr. 1, 3, 2.
 
-## Nächste Schritte vor einem Release
-- Auf echtem iPhone testen: Meiden (lange Route!), Blitzer/Markierungen-Warnung, Ausfahrts-Hinweis, Pausen-Erinnerung,
-  Siri-Sätze, Datensicherung (Export → Import), neue Einstellungsmenüs (Optik/Navigation).
-- `python3 Tools/l10n.py check` nach einem iphoneos-Build.
+## Nächste Schritte (Stand v0.4.0, 2026-12-14)
+- Vom Nutzer auf dem iPhone 6 bestätigen lassen: Lade-Kreise in „Auf der Route“/„Mehr“/„Starten“ weg, „Komplett
+  offline“-Hinweis vollständig, Suche („Ratze“ → Ratzeburg oben), Sperrbildschirm (beide Modi), Bildrate 30/60,
+  Glas-Optik (Aussehen/Ruckeln), Meiden mit ORS-Schlüssel (Nutzer muss ihn am PC holen).
+- Außerdem nie auf dem Gerät geprüft: Blitzer/Markierungen-Warnung, Ausfahrts-Hinweis, Pausen-Erinnerung,
+  Siri-Sätze, Datensicherung (Export → Import).
 - „Sprachausgabe“ und „Tempolimit“ ggf. ebenfalls in Unterseiten teilen (Nutzer hatte „alle“ gesagt, wir haben beide bewusst ausgelassen).
