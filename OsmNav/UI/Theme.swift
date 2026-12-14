@@ -651,13 +651,29 @@ final class PillView: UIView {
         icon.isHidden = name == nil
         icon.tintColor = color
         if let fill = fill { background.backgroundColor = fill }
+        updateMaxWidth()
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        updateMaxWidth()
         if !(background is BlurView) {
             background.layer.cornerRadius = bounds.height / 2
         }
+    }
+
+    /**
+     * Mehrzeilig erst am Rand: Ohne Vorgabe rechnet UILabel unter iOS 12 mit Breite 0 und bricht nach
+     * JEDEM Buchstaben um — der Hinweis wurde zur hohen Säule („K o m p l e t t …“) und schob alles nach unten.
+     */
+    private func updateMaxWidth() {
+        let available = superview.map { $0.bounds.width } ?? 0
+        let outer = available > 0 ? available : UIScreen.main.bounds.width - 24
+        let iconWidth = icon.isHidden ? 0 : icon.intrinsicContentSize.width + 6
+        let width = max(outer - 24 - iconWidth, 60)
+        guard abs(label.preferredMaxLayoutWidth - width) > 0.5 else { return }
+        label.preferredMaxLayoutWidth = width
+        label.invalidateIntrinsicContentSize()
     }
 }
 

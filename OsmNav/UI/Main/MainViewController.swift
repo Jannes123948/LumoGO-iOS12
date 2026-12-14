@@ -175,6 +175,9 @@ final class MainViewController: UIViewController {
         super.viewDidLayoutSubviews()
         floatingRoadY.constant = view.bounds.height * floatingRoadFraction + MapController.puckLabelOffset + 18
         toastBox.layer.cornerRadius = toastBox.bounds.height / 2
+        // Breitenvorgabe für den mehrzeiligen Text (sonst unter iOS 12 ein Buchstabe je Zeile).
+        let toastWidth = view.bounds.width - 40 - 32
+        if toastWidth > 0, toastLabel.preferredMaxLayoutWidth != toastWidth { toastLabel.preferredMaxLayoutWidth = toastWidth }
         fitButtons()
         GlassRenderer.shared.surfacesMoved()
     }
