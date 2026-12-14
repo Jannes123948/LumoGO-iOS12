@@ -145,7 +145,7 @@ final class SettingsViewController: SettingsPage {
                     page.link(L("Karte"), "map.fill", SysColor.green, dots: [s.routeHex, s.puckHex]) { mapColorsPage($0) },
                 ]),
                 FormSection(id: "glass", [
-                    page.link(L("Glas-Effekt"), "drop.fill", SysColor.cyan,
+                    page.link(L("Glas-Optik (Beta)"), "drop.fill", SysColor.cyan,
                               value: s.glassEffect ? "\(s.glassFps) fps" : L("Aus")) { glassPage($0) },
                 ]),
                 FormSection(id: "reset", [
@@ -161,9 +161,25 @@ final class SettingsViewController: SettingsPage {
 
     /** Nachgebautes „Liquid Glass“ (UI/LiquidGlass.swift): Bildrate, Modell, Lichtbrechung, Milchglas, Neigung. */
     static func glassPage(_ model: AppModel) -> UIViewController {
-        SettingsPage(L("Glas-Effekt"), model: model) { page in
+        SettingsPage(L("Glas-Optik (Beta)"), model: model) { page in
             let s = page.settings
-            var rows = [page.toggle(L("Glas-Effekt"), "drop.fill", SysColor.cyan, \.glassEffect)]
+            // Einschalten nur nach Rückfrage mit Warnung (Beta, kann auf älteren iPhones ruckeln).
+            let isOn = Bind<Bool>(get: { [weak page] in page?.settings.glassEffect ?? false }, set: { [weak page] on in
+                guard let page = page else { return }
+                if on {
+                    confirmGlass(on: page) { accepted in
+                        if accepted { page.settings.glassEffect = true }
+                        page.reload()
+                    }
+                } else {
+                    page.settings.glassEffect = false
+                }
+            })
+            var rows = [FormRow.toggle(L("Glas-Optik (Beta)"), id: "glassEffect", icon: FormIcon("drop.fill", SysColor.cyan), isOn: isOn),
+                        FormRow.plain(glassWarning, id: "glassWarning").with {
+                            $0.titleFont = Theme.font(.footnote)
+                            $0.titleColor = SysColor.red
+                        }]
             if s.glassEffect {
                 rows.append(page.picker(L("Bildrate"), "speedometer", SysColor.blue,
                                         options: [(L("30 fps"), 30), (L("60 fps"), 60)], \.glassFps))
@@ -177,8 +193,30 @@ final class SettingsViewController: SettingsPage {
                                            valueText: "\(Int((s.glassFrost * 100).rounded())) %"))
                 rows.append(page.toggle(L("Licht folgt der Neigung"), "sun.max.fill", SysColor.yellow, \.glassTiltLight))
             }
-            return [FormSection(id: "glass", header: L("Glas-Effekt"), footer: L("Suchleiste, Knöpfe und Navi-Leisten werden zu Glas wie bei Apple: Die Karte scheint deckungsgleich durch, leicht verschwommen; zum Rand hin wird das Licht gebogen, mit dünnem Lichtrand. Bildrate: 30 fps = volle Glas-Qualität, 60 fps = flüssiger, halbe Auflösung. Ohne Glas läuft die Karte immer mit 60 fps. Das iPhone-Modell bestimmt die Auflösung (iPhone 6 = niedrigste). Milchglas: mehr Unschärfe und Tönung = besser lesbar."), rows)]
+            return [FormSection(id: "glass", header: L("Glas-Optik (Beta)"), footer: L("Suchleiste, Knöpfe und Navi-Leisten werden zu Glas wie bei Apple: Die Karte scheint deckungsgleich durch, leicht verschwommen; zum Rand hin wird das Licht gebogen, mit dünnem Lichtrand. Bildrate: 30 fps = volle Glas-Qualität, 60 fps = flüssiger, halbe Auflösung. Ohne Glas läuft die Karte immer mit 60 fps. Das iPhone-Modell bestimmt die Auflösung (iPhone 6 = niedrigste). Milchglas: mehr Unschärfe und Tönung = besser lesbar."), rows)]
         }
+    }
+
+    private static var glassWarning: String {
+        L("Beta: Die Glas-Optik ist noch in Erprobung. Auf älteren iPhones (z. B. iPhone 6) kann die Karte ruckeln, das Glas hinterherhinken, das iPhone warm werden und der Akku schneller leer sein.")
+    }
+
+    /** Rückfrage vor dem Einschalten — Warnung in roter Schrift. */
+    private static func confirmGlass(on page: UIViewController, _ done: @escaping (Bool) -> Void) {
+        let alert = UIAlertController(title: L("Glas-Optik (Beta) einschalten?"), message: glassWarning, preferredStyle: .alert)
+        // Rote Schrift für die Warnung (UIAlertController bietet dafür keinen öffentlichen Weg).
+        if alert.responds(to: NSSelectorFromString("setAttributedMessage:")) {
+            let style = NSMutableParagraphStyle()
+            style.alignment = .center
+            alert.setValue(NSAttributedString(string: glassWarning, attributes: [
+                .foregroundColor: SysColor.red,
+                .font: UIFont.systemFont(ofSize: 13),
+                .paragraphStyle: style,
+            ]), forKey: "attributedMessage")
+        }
+        alert.addAction(UIAlertAction(title: L("Nein"), style: .cancel) { _ in done(false) })
+        alert.addAction(UIAlertAction(title: L("Ja"), style: .default) { _ in done(true) })
+        page.present(alert, animated: true)
     }
 
     static func surfaceColorsPage(_ model: AppModel) -> UIViewController {

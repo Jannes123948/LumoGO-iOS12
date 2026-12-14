@@ -2321,6 +2321,22 @@
         }
       }
     },
+    "Beta: Die Glas-Optik ist noch in Erprobung. Auf älteren iPhones (z. B. iPhone 6) kann die Karte ruckeln, das Glas hinterherhinken, das iPhone warm werden und der Akku schneller leer sein.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beta: Die Glas-Optik ist noch in Erprobung. Auf älteren iPhones (z. B. iPhone 6) kann die Karte ruckeln, das Glas hinterherhinken, das iPhone warm werden und der Akku schneller leer sein."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beta: The glass look is still being tested. On older iPhones (e.g. iPhone 6) the map may stutter, the glass may lag behind, the iPhone may get warm and the battery may drain faster."
+          }
+        }
+      }
+    },
     "Bewölkt": {
       "localizations": {
         "de": {
@@ -4737,18 +4753,34 @@
         }
       }
     },
-    "Glas-Effekt": {
+    "Glas-Optik (Beta)": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glas-Effekt"
+            "value": "Glas-Optik (Beta)"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glass effect"
+            "value": "Glass Look (Beta)"
+          }
+        }
+      }
+    },
+    "Glas-Optik (Beta) einschalten?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glas-Optik (Beta) einschalten?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on Glass Look (Beta)?"
           }
         }
       }
@@ -5438,6 +5470,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Loading info …"
+          }
+        }
+      }
+    },
+    "Ja": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ja"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yes"
           }
         }
       }
@@ -7343,6 +7391,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Off the route"
+          }
+        }
+      }
+    },
+    "Nein": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nein"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No"
           }
         }
       }

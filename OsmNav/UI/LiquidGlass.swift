@@ -271,11 +271,11 @@ final class GlassRenderer: NSObject {
                 if now >= nextCapture {
                     mapDirty = false
                     capture(source)
-                    // Der Abgriff blockiert den Haupt-Thread, auf dem auch MapLibre zeichnet. Höchstens
-                    // ein Viertel der Zeit dafür: dauert er auf dem iPhone 6 z. B. 10 ms, wird höchstens
-                    // alle 40 ms abgegriffen — die Karte selbst läuft weiter flüssig mit 60 Bildern/s.
+                    // Der Abgriff blockiert den Haupt-Thread, auf dem auch MapLibre zeichnet. Bei 60 fps
+                    // höchstens ein Viertel der Zeit dafür (dauert er 10 ms: höchstens alle 40 ms), bei
+                    // 30 fps die Hälfte — dort hat jedes Bild doppelt so viel Zeit, das Glas hinkt weniger.
                     let took = CACurrentMediaTime() - now
-                    nextCapture = now + max(0.9 / Double(config.fps), took * 4)
+                    nextCapture = now + max(0.9 / Double(config.fps), took * (config.fps >= 60 ? 4 : 2))
                     renderDirty = true
                 }
             }
