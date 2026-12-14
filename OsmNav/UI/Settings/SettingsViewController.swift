@@ -144,6 +144,10 @@ final class SettingsViewController: SettingsPage {
                     page.link(L("Navigationsleisten"), "rectangle.fill", SysColor.indigo, dots: [s.resolvedHudBackgroundHex]) { navBarColorsPage($0) },
                     page.link(L("Karte"), "map.fill", SysColor.green, dots: [s.routeHex, s.puckHex]) { mapColorsPage($0) },
                 ]),
+                FormSection(id: "glass", [
+                    page.link(L("Glas-Effekt"), "drop.fill", SysColor.cyan,
+                              value: s.glassEffect ? "\(s.glassFps) fps" : L("Aus")) { glassPage($0) },
+                ]),
                 FormSection(id: "reset", [
                     FormRow.button(L("Farben zurücksetzen"), role: .destructive) { [weak page] in
                         page?.confirm(L("Alle Farben auf Standard zurücksetzen?"), action: L("Zurücksetzen")) {
@@ -152,6 +156,28 @@ final class SettingsViewController: SettingsPage {
                     },
                 ]),
             ]
+        }
+    }
+
+    /** Nachgebautes „Liquid Glass“ (UI/LiquidGlass.swift): Bildrate, Modell, Lichtbrechung, Milchglas, Neigung. */
+    static func glassPage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Glas-Effekt"), model: model) { page in
+            let s = page.settings
+            var rows = [page.toggle(L("Glas-Effekt"), "drop.fill", SysColor.cyan, \.glassEffect)]
+            if s.glassEffect {
+                rows.append(page.picker(L("Bildrate"), "speedometer", SysColor.blue,
+                                        options: [(L("30 fps – volle Qualität"), 30), (L("60 fps – halbe Auflösung"), 60)], \.glassFps))
+                rows.append(page.picker(L("iPhone-Modell"), "gauge.medium", SysColor.gray,
+                                        options: GlassDevice.allCases.map { ($0.label, $0) }, \.glassDevice))
+                rows.append(FormRow.slider(L("Lichtbrechung"), id: "glassRefraction", icon: FormIcon("circle.lefthalf.filled", SysColor.indigo),
+                                           value: s.bind(\.glassRefraction), in: 0...1,
+                                           valueText: "\(Int((s.glassRefraction * 100).rounded())) %"))
+                rows.append(FormRow.slider(L("Milchglas"), id: "glassFrost", icon: FormIcon("drop.fill", SysColor.teal),
+                                           value: s.bind(\.glassFrost), in: 0...1,
+                                           valueText: "\(Int((s.glassFrost * 100).rounded())) %"))
+                rows.append(page.toggle(L("Licht folgt der Neigung"), "sun.max.fill", SysColor.yellow, \.glassTiltLight))
+            }
+            return [FormSection(id: "glass", header: L("Glas-Effekt"), footer: L("Suchleiste, Knöpfe und Navi-Leisten werden zu Glas: Die Karte scheint durch, in der Mitte leicht vergrößert, am Rand wird das Licht gebrochen, mit Lichtreflex und Farbsaum. 30 fps: volle Qualität für dein iPhone-Modell. 60 fps: flüssiger, dafür halbe Auflösung. Das Modell bestimmt die Qualitätsstufe (iPhone 6 = niedrigste). Gerechnet wird nur, wenn sich die Karte bewegt. Milchglas: mehr Tönung = besser lesbar. Kostet etwas Akku."), rows)]
         }
     }
 

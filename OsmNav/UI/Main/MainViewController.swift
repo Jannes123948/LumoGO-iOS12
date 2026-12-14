@@ -85,6 +85,9 @@ final class MainViewController: UIViewController {
         map.frame = view.bounds
         view.addSubview(map)
         mapView = map
+        // Glas-Effekt: die Karte ist das, was hinter dem Glas liegt; Glas zählt nur in diesem Bildschirm.
+        GlassRenderer.shared.source = map
+        GlassRenderer.shared.host = view
 
         buildOverlay()
         Changes.observe(self) { [weak self] in self?.refresh() }
@@ -173,6 +176,7 @@ final class MainViewController: UIViewController {
         floatingRoadY.constant = view.bounds.height * floatingRoadFraction + MapController.puckLabelOffset + 18
         toastBox.layer.cornerRadius = toastBox.bounds.height / 2
         fitButtons()
+        GlassRenderer.shared.surfacesMoved()
     }
 
     /**
@@ -254,6 +258,7 @@ final class MainViewController: UIViewController {
     func refresh() {
         guard isViewLoaded else { return }
         applyTheme()
+        GlassRenderer.shared.configure(GlassConfig(settings))
         model.map.setStyle(engine: settings.mapEngine, dark: Theme.isDark)
         model.map.apply(MapAppearance(
             emphasizeStreetNames: settings.emphasizeStreetNames,

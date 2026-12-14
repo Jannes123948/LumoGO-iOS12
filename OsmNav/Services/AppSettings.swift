@@ -346,6 +346,19 @@ final class AppSettings {
     /** Eigener Literpreis (ohne Tankerkönig-Schlüssel bzw. wenn keine Preise kommen). */
     @Live var fuelPriceManual: Double { didSet { defaults.set(fuelPriceManual, forKey: "fuel_price_manual") } }
 
+    // Glas-Effekt („Liquid Glass“ nachgebaut, siehe UI/LiquidGlass.swift)
+    @Live var glassEffect: Bool { didSet { defaults.set(glassEffect, forKey: "glass_effect") } }
+    /** 30 = volle Qualität, 60 = flüssiger bei halber Auflösung. */
+    @Live var glassFps: Int { didSet { defaults.set(glassFps, forKey: "glass_fps") } }
+    /** iPhone-Modell für die Qualitätsstufe; `.automatic` = erkannt. */
+    @Live var glassDevice: GlassDevice { didSet { defaults.set(glassDevice.rawValue, forKey: "glass_device") } }
+    /** Stärke der Lichtbrechung (0…1). */
+    @Live var glassRefraction: Double { didSet { defaults.set(glassRefraction, forKey: "glass_refraction") } }
+    /** Milchigkeit/Tönung des Glases (0 = klar, 1 = fast deckend). */
+    @Live var glassFrost: Double { didSet { defaults.set(glassFrost, forKey: "glass_frost") } }
+    /** Lichtreflexe folgen der Neigung des iPhones (Bewegungssensor). */
+    @Live var glassTiltLight: Bool { didSet { defaults.set(glassTiltLight, forKey: "glass_tilt_light") } }
+
     init() {
         mapEngine = MapEngine(rawValue: defaults.string(forKey: "map_engine") ?? "") ?? .vector
         mapTheme = MapTheme(rawValue: defaults.string(forKey: "map_theme") ?? "") ?? .system
@@ -438,6 +451,12 @@ final class AppSettings {
         departureBuffer = defaults.object(forKey: "departure_buffer") as? Int ?? 10
         fuelConsumption = defaults.object(forKey: "fuel_consumption") as? Double ?? 6.5
         fuelPriceManual = defaults.object(forKey: "fuel_price_manual") as? Double ?? 1.75
+        glassEffect = defaults.bool(forKey: "glass_effect")
+        glassFps = defaults.object(forKey: "glass_fps") as? Int == 60 ? 60 : 30
+        glassDevice = GlassDevice(rawValue: defaults.string(forKey: "glass_device") ?? "") ?? .automatic
+        glassRefraction = defaults.object(forKey: "glass_refraction") as? Double ?? 0.6
+        glassFrost = defaults.object(forKey: "glass_frost") as? Double ?? 0.5
+        glassTiltLight = defaults.object(forKey: "glass_tilt_light") as? Bool ?? true
     }
 
     // MARK: - Farben
@@ -560,6 +579,12 @@ final class AppSettings {
         departureBuffer = 10
         fuelConsumption = 6.5
         fuelPriceManual = 1.75
+        glassEffect = false
+        glassFps = 30
+        glassDevice = .automatic
+        glassRefraction = 0.6
+        glassFrost = 0.5
+        glassTiltLight = true
         // Der Tankerkönig-Schlüssel bleibt (ist eher ein Zugangsdatum als eine Einstellung).
     }
 }

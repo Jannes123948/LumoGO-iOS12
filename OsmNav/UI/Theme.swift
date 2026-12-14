@@ -352,6 +352,8 @@ final class IconLabel: UIView {
 /** Panel über der Karte: weiße/dunkle Fläche, Radius 16, weicher Schatten (`.glassCard()`). */
 class CardView: UIView {
     let content = UIView()
+    /** Glas-Effekt (nur im Hauptbildschirm und wenn eingeschaltet, siehe LiquidGlass.swift). */
+    let glass = GlassSurface()
     var cornerRadius: CGFloat = 16 { didSet { applyStyle() } }
     var fillColor: UIColor? { didSet { applyStyle() } }
     var shadowRadius: CGFloat = 6 { didSet { applyStyle() } }
@@ -361,6 +363,9 @@ class CardView: UIView {
         self.cornerRadius = cornerRadius
         self.shadowRadius = shadowRadius
         super.init(frame: .zero)
+        addSubview(glass)
+        glass.pin(to: self)
+        glass.onModeChange = { [weak self] in self?.applyStyle() }
         addSubview(content)
         content.pin(to: self)
         content.clipsToBounds = true
@@ -373,7 +378,12 @@ class CardView: UIView {
     @objc private func themeChanged() { applyStyle() }
 
     func applyStyle() {
-        content.backgroundColor = fillColor ?? Theme.card
+        let fill = fillColor ?? Theme.card
+        glass.tint = fill.withAlphaComponent(1)
+        glass.cornerRadius = cornerRadius
+        glass.capsule = capsule
+        // Mit Glas ist die Fläche selbst durchsichtig — Tönung und Licht kommen vom Glas darunter.
+        content.backgroundColor = glass.isActive ? .clear : fill
         content.layer.cornerRadius = capsule ? bounds.height / 2 : cornerRadius
         if #available(iOS 13.0, *) { content.layer.cornerCurve = .continuous }
         layer.shadowColor = UIColor.black.cgColor
@@ -392,6 +402,8 @@ class CardView: UIView {
 /** Fläche mit Unschärfe (`.regularMaterial`/`.thinMaterial`). */
 final class BlurView: UIView {
     private let effectView = UIVisualEffectView(effect: nil)
+    /** Glas-Effekt statt Unschärfe (wenn eingeschaltet, siehe LiquidGlass.swift). */
+    private let glass = GlassSurface()
     var cornerRadius: CGFloat = 0 { didSet { setNeedsLayout() } }
     var capsule = false { didSet { setNeedsLayout() } }
     var circle = false { didSet { setNeedsLayout() } }
@@ -399,6 +411,10 @@ final class BlurView: UIView {
 
     init(shadowRadius: CGFloat = 0) {
         super.init(frame: .zero)
+        addSubview(glass)
+        glass.pin(to: self)
+        glass.forText = false
+        glass.onModeChange = { [weak self] in self?.applyStyle() }
         addSubview(effectView)
         effectView.pin(to: self)
         effectView.clipsToBounds = true
@@ -415,13 +431,18 @@ final class BlurView: UIView {
     required init?(coder: NSCoder) { fatalError() }
 
     @objc func applyStyle() {
-        effectView.effect = UIBlurEffect(style: Theme.material)
+        glass.tint = Theme.card
+        // Mit Glas keine System-Unschärfe (sie würde das Glas verdecken und kostet zusätzlich).
+        effectView.effect = glass.isActive ? nil : UIBlurEffect(style: Theme.material)
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         let radius = circle || capsule ? min(bounds.width, bounds.height) / 2 : cornerRadius
         effectView.layer.cornerRadius = radius
+        glass.circle = circle
+        glass.capsule = capsule
+        glass.cornerRadius = radius
         if layer.shadowOpacity > 0 {
             layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: radius).cgPath
         }

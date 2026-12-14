@@ -657,6 +657,22 @@
         }
       }
     },
+    "30 fps – volle Qualität": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 fps – volle Qualität"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 fps – full quality"
+          }
+        }
+      }
+    },
     "300 m": {
       "localizations": {
         "de": {
@@ -717,6 +733,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "57"
+          }
+        }
+      }
+    },
+    "60 fps – halbe Auflösung": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "60 fps – halbe Auflösung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "60 fps – half resolution"
           }
         }
       }
@@ -1921,6 +1953,22 @@
         }
       }
     },
+    "Automatisch (%@)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch (%@)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic (%@)"
+          }
+        }
+      }
+    },
     "Automatisch (beste verfügbare)": {
       "localizations": {
         "de": {
@@ -2317,6 +2365,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Beer garden"
+          }
+        }
+      }
+    },
+    "Bildrate": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildrate"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frame rate"
           }
         }
       }
@@ -4673,6 +4737,22 @@
         }
       }
     },
+    "Glas-Effekt": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glas-Effekt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glass effect"
+          }
+        }
+      }
+    },
     "Gleich Route berechnen": {
       "localizations": {
         "de": {
@@ -6242,6 +6322,38 @@
         }
       }
     },
+    "Licht folgt der Neigung": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licht folgt der Neigung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light follows tilt"
+          }
+        }
+      }
+    },
+    "Lichtbrechung": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lichtbrechung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refraction"
+          }
+        }
+      }
+    },
     "Lila": {
       "localizations": {
         "de": {
@@ -6734,6 +6846,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wed"
+          }
+        }
+      }
+    },
+    "Milchglas": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Milchglas"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frost"
           }
         }
       }
@@ -7279,6 +7407,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save new favorite"
+          }
+        }
+      }
+    },
+    "Neuer": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Newer"
           }
         }
       }
@@ -10516,6 +10660,22 @@
         }
       }
     },
+    "Suchleiste, Knöpfe und Navi-Leisten werden zu Glas: Die Karte scheint durch, in der Mitte leicht vergrößert, am Rand wird das Licht gebrochen, mit Lichtreflex und Farbsaum. 30 fps: volle Qualität für dein iPhone-Modell. 60 fps: flüssiger, dafür halbe Auflösung. Das Modell bestimmt die Qualitätsstufe (iPhone 6 = niedrigste). Gerechnet wird nur, wenn sich die Karte bewegt. Milchglas: mehr Tönung = besser lesbar. Kostet etwas Akku.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suchleiste, Knöpfe und Navi-Leisten werden zu Glas: Die Karte scheint durch, in der Mitte leicht vergrößert, am Rand wird das Licht gebrochen, mit Lichtreflex und Farbsaum. 30 fps: volle Qualität für dein iPhone-Modell. 60 fps: flüssiger, dafür halbe Auflösung. Das Modell bestimmt die Qualitätsstufe (iPhone 6 = niedrigste). Gerechnet wird nur, wenn sich die Karte bewegt. Milchglas: mehr Tönung = besser lesbar. Kostet etwas Akku."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The search bar, buttons and navigation bars turn into glass: the map shows through, slightly magnified in the middle, light is refracted at the edges, with a highlight and colour fringe. 30 fps: full quality for your iPhone model. 60 fps: smoother, but half resolution. The model sets the quality level (iPhone 6 = lowest). Work is only done while the map moves. Frost: more tint = easier to read. Uses some battery."
+          }
+        }
+      }
+    },
     "Suchverlauf anzeigen": {
       "localizations": {
         "de": {
@@ -12241,6 +12401,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "iCloud"
+          }
+        }
+      }
+    },
+    "iPhone-Modell": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone-Modell"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone model"
           }
         }
       }

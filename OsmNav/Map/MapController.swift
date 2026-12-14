@@ -226,6 +226,11 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
         }
     }
 
+    /** Neues Kartenbild → Glas-Effekt greift es (gedrosselt) ab. */
+    func mapViewDidFinishRenderingFrame(_ mapView: MLNMapView, fullyRendered: Bool) {
+        GlassRenderer.shared.mapDidRender()
+    }
+
     func mapViewRegionIsChanging(_ mapView: MLNMapView) {
         layoutPuck()
         onDirectionChange?(mapView.direction)
