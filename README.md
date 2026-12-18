@@ -24,7 +24,10 @@ It is a hobby project: there is no App Store release, no tracking, no ads and no
 
 **Planning**
 - Routing with OSRM, including alternatives and waypoints
-- Avoid tolls, motorways or ferries (via openrouteservice or Valhalla)
+- Avoid tolls, motorways or ferries, powered by [openrouteservice](https://openrouteservice.org) by
+  [HeiGIT](https://heigit.org) (Heidelberg Institute for Geoinformation Technology). With your own free API key this also
+  works on iOS 12; without a key LumoGo falls back to Valhalla (iOS 14+). The route shows the credit
+  “© openrouteservice.org by HeiGIT” whenever its shape comes from openrouteservice.
 - Weather along the route at the time you will be there (Open-Meteo)
 - Elevation profile, search along the route, parking near the destination, arrival planner
 - Search with Photon and Nominatim (nearby results first) and points of interest from Overpass
@@ -54,7 +57,8 @@ It is a hobby project: there is no App Store release, no tracking, no ads and no
 
 Requirements: iOS 12.0 or later (iPhone 5s and newer).
 
-To avoid roads, LumoGo can use your own free [openrouteservice](https://openrouteservice.org) API key
+To avoid roads, LumoGo can use your own free [openrouteservice](https://openrouteservice.org) API key from
+[HeiGIT](https://heigit.org)
 (Settings → Navigation → Avoid on route). The sign-up page does not work in Safari on iOS 12, so create the key on a computer.
 
 ## Limitations
