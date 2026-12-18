@@ -18,7 +18,9 @@ It is a hobby project: there is no App Store release, no tracking, no ads and no
 - Sun glare warning when the sun is low in the direction of travel (calculated on the device)
 - Tunnel mode: the position keeps moving along the route when GPS drops out
 - Head-up display: a simplified, mirrored view for reflecting the screen in the windscreen at night
-- Navigation on the lock screen (as a notification or in the media player area)
+- Navigation on the lock screen (as a notification or in the media player area, with a large arrow and distance)
+- Rest screen: after a few seconds without touching the screen, or after unlocking, a dimmed full-screen view with a
+  large arrow, distance and street that lights up before each turn
 - Music controls for Apple’s Music app: play/pause, previous/next song, skip by an adjustable number of
   seconds, cover art, and “up next” for albums and playlists started from LumoGo
 

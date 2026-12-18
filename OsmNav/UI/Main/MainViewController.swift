@@ -1,5 +1,16 @@
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 import MapLibre
+
+/** Meldet jede Berührung, ohne selbst etwas zu erkennen oder andere Gesten zu stören. */
+private final class TouchWatcher: UIGestureRecognizer {
+    var onTouch: (() -> Void)?
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        onTouch?()
+        state = .failed
+    }
+}
 
 /** Hauptbildschirm: Karte + Suchleiste/Ziele oben, Routen-Panel unten, Knöpfe an den Seiten. */
 final class MainViewController: UIViewController {
@@ -99,6 +110,14 @@ final class MainViewController: UIViewController {
         buildOverlay()
         Changes.observe(self) { [weak self] in self?.refresh() }
         NotificationCenter.default.addObserver(self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(enteredBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        let watcher = TouchWatcher(target: nil, action: nil)
+        watcher.cancelsTouchesInView = false
+        watcher.delaysTouchesBegan = false
+        watcher.delaysTouchesEnded = false
+        watcher.onTouch = { [weak self] in self?.lastTouch = Date() }
+        view.addGestureRecognizer(watcher)
+        restTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.checkRestScreen() }
         refresh()
         model.start()
         model.checkSharedInbox()
@@ -113,6 +132,36 @@ final class MainViewController: UIViewController {
         // Ort aus einer anderen App geteilt, während LumoGo im Hintergrund war; Systemdesign evtl. geändert.
         model.checkSharedInbox()
         refresh()
+        // Nach dem Entsperren während der Navigation gleich die Vollbild-Navi (wie Apple Karten).
+        if wasInBackground, settings.restScreenOnUnlock { showRestScreen() }
+        wasInBackground = false
+        lastTouch = Date()
+    }
+
+    @objc private func enteredBackground() {
+        wasInBackground = true
+    }
+
+    // MARK: Ruhe-Bildschirm
+
+    private var lastTouch = Date()
+    private var wasInBackground = false
+    private var restTimer: Timer?
+
+    /** Nach [restScreenSeconds] ohne Tippen während der Navigation auf den Ruhe-Bildschirm wechseln. */
+    private func checkRestScreen() {
+        let seconds = settings.restScreenSeconds
+        guard seconds > 0, model.navigationActive, presentedViewController == nil,
+              UIApplication.shared.applicationState == .active,
+              Date().timeIntervalSince(lastTouch) >= Double(seconds) else { return }
+        showRestScreen()
+    }
+
+    private func showRestScreen() {
+        guard model.navigationActive, presentedViewController == nil else { return }
+        let rest = HeadUpViewController(model: model, style: .rest)
+        rest.onClose = { [weak self] in self?.lastTouch = Date() }
+        present(rest, animated: true)
     }
 
     // MARK: Aufbau

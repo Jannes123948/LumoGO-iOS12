@@ -71,6 +71,9 @@ Beenden, Wie geht es weiter, Markieren).
 | Sperrbildschirm „Wie Musik-Player“: Hinweis bei laufender Musik (dann Mitteilung), erneuter Versuch bei Startfehler | `LockScreenNav.retryPlayer/onNotice` |
 | 0.6.0: Quellenhinweis „© openrouteservice.org by HeiGIT“ (Lizenzpflicht; Nutzer beantragt bei HeiGIT ein Upgrade) | `RouteFetcher.orsAttribution` → `AppModel.routeAttribution` → Zeile im `RoutePanelView`; Einstellungen-Fußzeilen (Start + „Route meiden“) |
 | README auf Englisch (öffentliches Repo, Projektseite für HeiGIT) | `README.md` – bei neuen Funktionen dort die Feature-Liste mitpflegen |
+| 0.7.0: Ruhe-Bildschirm (Vollbild-Navi gedimmt nach N s ohne Tippen / nach Entsperren; echte Sperrbildschirm-Vollbildansicht dürfen nur Apple-Apps) | `HeadUpViewController(style: .rest)`, `MainViewController.checkRestScreen/TouchWatcher`, `AppSettings.restScreenSeconds/restScreenOnUnlock` |
+| 0.7.0: Player-Feld-Bild mit Pfeil + Entfernung | `LockScreenNav.arrowImage(_:distance:)` |
+| 0.7.0: Pfeilspitze des Abbiegepfeils fehlte auf iOS 12 → Fläche statt gedrehtes Symbol (**gedrehte Symbolebenen mit Bild erscheinen auf iOS 12 nicht**) | `MapController.setManeuverArrow` (Dreieck in Metern, bei Zoomänderung neu) |
 
 ## Davor (SwiftUI-Phase) gebaut
 | Feature | Dateien / Stelle |

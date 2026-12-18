@@ -326,6 +326,11 @@ final class SettingsViewController: SettingsPage {
                 FormSection(id: "lockScreen", footer: L("Mitteilung: wird bei jedem neuen Abbiegehinweis ersetzt, geht auch neben Musik; der Bildschirm geht dabei kurz an. Wie Musik-Player: Pfeil, Hinweis und Ankunft im Player-Feld, weckt den Bildschirm nicht — läuft beim Losfahren schon Musik, kommt stattdessen die Mitteilung (sonst würde die Musik angehalten)."), [
                     page.picker(L("Sperrbildschirm"), "lock.fill", SysColor.gray, options: LockScreenMode.allCases.map { ($0.label, $0) }, \.lockScreenMode),
                 ]),
+                FormSection(id: "restScreen", header: L("Ruhe-Bildschirm"), footer: L("Vollbild-Navi wie bei Apple Karten: schwarzer Bildschirm mit großem Pfeil, Entfernung, Straße und Tempo, gedimmt; kurz vor dem Abbiegen wird er hell. Erscheint, wenn du während der Navigation eine Weile nichts antippst, und nach dem Entsperren. Antippen bringt die Karte zurück. Auf dem gesperrten iPhone selbst dürfen nur Apps von Apple so eine Anzeige zeigen – dort steht die Navigation als Mitteilung oder im Player-Feld."), [
+                    page.picker(L("Ruhe-Bildschirm nach"), "moon.fill", SysColor.indigo,
+                                options: [(L("Aus"), 0)] + [10, 20, 30, 60].map { (L("%lld s", $0), $0) }, \.restScreenSeconds),
+                    page.toggle(L("Nach dem Entsperren zeigen"), "lock.open.fill", SysColor.gray, \.restScreenOnUnlock),
+                ]),
                 FormSection(id: "driving", header: L("Während der Fahrt"), [
                     page.link(L("Anzeige"), "rectangle.on.rectangle", SysColor.indigo) { navDisplayPage($0) },
                     page.link(L("Führung"), "arrow.turn.up.right", SysColor.orange) { navGuidancePage($0) },

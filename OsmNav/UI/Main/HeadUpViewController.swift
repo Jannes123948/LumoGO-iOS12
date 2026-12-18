@@ -5,9 +5,21 @@ import UIKit
  * flach aufs Armaturenbrett gelegt (Oberkante zur Scheibe) spiegelt sie sich in der Windschutzscheibe —
  * „gespiegelt“ dreht den Inhalt oben/unten, damit das Spiegelbild richtig herum lesbar ist.
  * Antippen zeigt die Knöpfe (Spiegeln, Schließen); sie verschwinden nach 4 s wieder.
+ *
+ * Als **Ruhe-Bildschirm** (`.rest`, wie die Vollbild-Navi von Apple Karten auf dem Sperrbildschirm — das
+ * dürfen fremde Apps nicht): erscheint nach einigen Sekunden ohne Tippen bzw. nach dem Entsperren, nie
+ * gespiegelt, weiße Schrift, gedimmt; vor dem nächsten Manöver (< 400 m) oder einer Warnung wieder hell.
+ * Ein Tippen irgendwo bringt die Karte zurück.
  */
 final class HeadUpViewController: UIViewController {
+    enum Style { case headUp, rest }
+
     private let model: AppModel
+    private let style: Style
+    /** Nach dem Schließen (Ruhe-Bildschirm: Zeitpunkt für den nächsten Start zurücksetzen). */
+    var onClose: (() -> Void)?
+    /** Ruhe-Bildschirm: gerade hell (Manöver nah) oder gedimmt. */
+    private var isBright: Bool?
     private var settings: AppSettings { model.settings }
 
     private let content = UIView()
@@ -15,6 +27,7 @@ final class HeadUpViewController: UIViewController {
     private let distanceLabel = UILabel()
     private let instructionLabel = UILabel()
     private let warningLabel = UILabel()
+    private let roadLabel = UILabel()
     private let speedLabel = UILabel()
     private let limitLabel = UILabel()
     private let etaLabel = UILabel()
@@ -30,8 +43,9 @@ final class HeadUpViewController: UIViewController {
     private static let green = UIColor(red: 0.3, green: 1, blue: 0.45, alpha: 1)
     private static let amber = UIColor(red: 1, green: 0.75, blue: 0.1, alpha: 1)
 
-    init(model: AppModel) {
+    init(model: AppModel, style: Style = .headUp) {
         self.model = model
+        self.style = style
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .fullScreen
         modalTransitionStyle = .crossDissolve
@@ -50,6 +64,10 @@ final class HeadUpViewController: UIViewController {
         buildControls()
         view.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
         Changes.observe(self) { [weak self] in self?.refresh() }
+        // Helligkeit gilt systemweit: beim Verlassen der App (Sperren, App-Wechsel) zurückstellen.
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(resignedActive), name: UIApplication.willResignActiveNotification, object: nil)
+        center.addObserver(self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
         refresh()
         showControls()
     }
@@ -58,14 +76,30 @@ final class HeadUpViewController: UIViewController {
         super.viewWillAppear(animated)
         // Spiegelung in der Scheibe braucht volle Helligkeit; danach wieder wie vorher.
         if savedBrightness == nil { savedBrightness = UIScreen.main.brightness }
-        UIScreen.main.brightness = 1
+        if style == .headUp { UIScreen.main.brightness = 1 }
         UIApplication.shared.isIdleTimerDisabled = true
+        refresh()
+    }
+
+    @objc private func resignedActive() {
+        guard let brightness = savedBrightness else { return }
+        UIScreen.main.brightness = brightness
+        savedBrightness = nil
+        isBright = nil
+    }
+
+    @objc private func becameActive() {
+        guard viewIfLoaded?.window != nil, savedBrightness == nil else { return }
+        savedBrightness = UIScreen.main.brightness
+        if style == .headUp { UIScreen.main.brightness = 1 }
+        refresh()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         if let brightness = savedBrightness { UIScreen.main.brightness = brightness }
         savedBrightness = nil
+        isBright = nil
         UIApplication.shared.isIdleTimerDisabled = model.navigationActive && settings.keepScreenOn
     }
 
@@ -80,11 +114,13 @@ final class HeadUpViewController: UIViewController {
         distanceLabel.font = Theme.system(compact ? 48 : 64, .bold, rounded: true, monospaced: true)
         instructionLabel.font = Theme.system(compact ? 22 : 26, .semibold)
         instructionLabel.numberOfLines = compact ? 1 : 2
+        roadLabel.isHidden = compact
         speedLabel.font = Theme.system(compact ? 36 : 44, .bold, rounded: true, monospaced: true)
         refresh()
     }
 
     deinit {
+        NotificationCenter.default.removeObserver(self)
         Changes.stopObserving(self)
     }
 
@@ -100,9 +136,10 @@ final class HeadUpViewController: UIViewController {
             content.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -20),
         ])
 
-        maneuver.tintColor = Self.green
+        let main = style == .rest ? UIColor.white : Self.green
+        maneuver.tintColor = main
         distanceLabel.font = Theme.system(64, .bold, rounded: true, monospaced: true)
-        distanceLabel.textColor = Self.green
+        distanceLabel.textColor = main
         distanceLabel.adjustsFontSizeToFitWidth = true
         distanceLabel.minimumScaleFactor = 0.5
         distanceLabel.textAlignment = .center
@@ -117,6 +154,11 @@ final class HeadUpViewController: UIViewController {
         warningLabel.textAlignment = .center
         warningLabel.adjustsFontSizeToFitWidth = true
         warningLabel.minimumScaleFactor = 0.6
+        roadLabel.font = Theme.system(20, .medium)
+        roadLabel.textColor = UIColor(white: 0.65, alpha: 1)
+        roadLabel.textAlignment = .center
+        roadLabel.adjustsFontSizeToFitWidth = true
+        roadLabel.minimumScaleFactor = 0.6
 
         speedLabel.font = Theme.system(44, .bold, rounded: true, monospaced: true)
         speedLabel.textColor = .white
@@ -129,7 +171,7 @@ final class HeadUpViewController: UIViewController {
 
         let top = VStack([maneuver, distanceLabel], spacing: 4, alignment: .center)
         let bottom = HStack([speedLabel, limitLabel, Spacer(), etaLabel], spacing: 14, alignment: .firstBaseline)
-        let stack = VStack([top, instructionLabel, warningLabel, Spacer(), bottom], spacing: 14, alignment: .fill)
+        let stack = VStack([top, instructionLabel, roadLabel, warningLabel, Spacer(), bottom], spacing: 14, alignment: .fill)
         content.addSubview(stack)
         stack.pin(to: content)
     }
@@ -145,8 +187,9 @@ final class HeadUpViewController: UIViewController {
             button.contentEdgeInsets = UIEdgeInsets(top: 12, left: 16, bottom: 12, right: 16)
         }
         mirrorButton.addTarget(self, action: #selector(toggleMirror), for: .touchUpInside)
-        closeButton.setTitle(" " + L("Schließen"), for: .normal)
+        closeButton.setTitle(" " + (style == .rest ? L("Zur Karte") : L("Schließen")), for: .normal)
         closeButton.addTarget(self, action: #selector(close), for: .touchUpInside)
+        mirrorButton.isHidden = style == .rest
         let row = HStack([mirrorButton, closeButton], spacing: 4)
         controls.addSubview(row)
         row.pin(to: controls, insets: UIEdgeInsets(top: 2, left: 6, bottom: 2, right: 6))
@@ -167,7 +210,7 @@ final class HeadUpViewController: UIViewController {
             if presentingViewController != nil, !isBeingDismissed { dismiss(animated: true) }
             return
         }
-        let mirror = settings.headUpMirror
+        let mirror = style == .headUp && settings.headUpMirror
         content.transform = mirror ? CGAffineTransform(scaleX: 1, y: -1) : .identity
         mirrorButton.setTitle(" " + (mirror ? L("Gespiegelt") : L("Normal")), for: .normal)
 
@@ -193,11 +236,23 @@ final class HeadUpViewController: UIViewController {
             limitLabel.isHidden = true
         }
         etaLabel.text = hud.etaText
+        roadLabel.text = style == .rest ? hud.roadName : nil
+        roadLabel.isHidden = compact || roadLabel.text?.isEmpty != false
+        if style == .rest { updateBrightness(near: hud.distanceMeters < 400 || !warningLabel.isHidden) }
+    }
+
+    /** Ruhe-Bildschirm: gedimmt, kurz vor dem Manöver/einer Warnung so hell wie vorher. */
+    private func updateBrightness(near: Bool) {
+        guard near != isBright, let saved = savedBrightness else { return }
+        isBright = near
+        UIScreen.main.brightness = near ? max(saved, 0.5) : min(saved, max(saved * 0.25, 0.05))
     }
 
     // MARK: Knöpfe
 
     @objc private func tapped() {
+        // Ruhe-Bildschirm: jedes Tippen bringt die Karte zurück.
+        if style == .rest { close(); return }
         if controls.alpha > 0.5 { hideNow() } else { showControls() }
     }
 
@@ -225,6 +280,7 @@ final class HeadUpViewController: UIViewController {
     }
 
     @objc private func close() {
-        dismiss(animated: true)
+        let onClose = self.onClose
+        dismiss(animated: true) { onClose?() }
     }
 }

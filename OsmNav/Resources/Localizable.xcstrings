@@ -7811,6 +7811,22 @@
         }
       }
     },
+    "Nach dem Entsperren zeigen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach dem Entsperren zeigen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show after unlocking"
+          }
+        }
+      }
+    },
     "Nach der eingestellten reinen Fahrzeit kommt eine Ansage mit der nächsten Rastmöglichkeit auf der Autobahn (falls bekannt). Steht das Auto länger als 15 Minuten, beginnt die Zählung neu.": {
       "localizations": {
         "de": {
@@ -10016,6 +10032,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Load routing data"
+          }
+        }
+      }
+    },
+    "Ruhe-Bildschirm": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ruhe-Bildschirm"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rest screen"
+          }
+        }
+      }
+    },
+    "Ruhe-Bildschirm nach": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ruhe-Bildschirm nach"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rest screen after"
           }
         }
       }
@@ -12484,6 +12532,22 @@
         }
       }
     },
+    "Vollbild-Navi wie bei Apple Karten: schwarzer Bildschirm mit großem Pfeil, Entfernung, Straße und Tempo, gedimmt; kurz vor dem Abbiegen wird er hell. Erscheint, wenn du während der Navigation eine Weile nichts antippst, und nach dem Entsperren. Antippen bringt die Karte zurück. Auf dem gesperrten iPhone selbst dürfen nur Apps von Apple so eine Anzeige zeigen – dort steht die Navigation als Mitteilung oder im Player-Feld.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vollbild-Navi wie bei Apple Karten: schwarzer Bildschirm mit großem Pfeil, Entfernung, Straße und Tempo, gedimmt; kurz vor dem Abbiegen wird er hell. Erscheint, wenn du während der Navigation eine Weile nichts antippst, und nach dem Entsperren. Antippen bringt die Karte zurück. Auf dem gesperrten iPhone selbst dürfen nur Apps von Apple so eine Anzeige zeigen – dort steht die Navigation als Mitteilung oder im Player-Feld."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full-screen navigation like Apple Maps: a black screen with a large arrow, distance, street and speed, dimmed; it lights up shortly before a turn. It appears when you do not touch the screen for a while during navigation, and after unlocking. Tap to return to the map. On the locked iPhone itself only Apple’s apps may show such a view – there navigation appears as a notification or in the player."
+          }
+        }
+      }
+    },
     "Von hier gestartet, zeigt LumoGo auch das nächste Lied. Gespielt wird in der Musik-App, auch bei gesperrtem iPhone; die Navigation erscheint dann als Mitteilung auf dem Sperrbildschirm.": {
       "localizations": {
         "de": {
@@ -13392,6 +13456,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Navigate to my car"
+          }
+        }
+      }
+    },
+    "Zur Karte": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zur Karte"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to map"
           }
         }
       }

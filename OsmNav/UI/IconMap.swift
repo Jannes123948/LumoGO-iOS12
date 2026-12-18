@@ -129,6 +129,8 @@ enum IconMap {
         "megaphone.fill": (false, 0xef49),
         "mountain.2.fill": (false, 0xe3f7),
         "music.note": (false, 0xe405),
+        "moon.fill": (false, 0xe3a8),
+        "lock.open.fill": (false, 0xe898),
         "music.note.list": (false, 0xe03d),
         "backward.end.fill": (false, 0xe045),
         "forward.end.fill": (false, 0xe044),

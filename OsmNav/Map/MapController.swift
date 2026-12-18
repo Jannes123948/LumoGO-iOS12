@@ -63,7 +63,7 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
     private static let arrowLayerId = "maneuver-arrow-layer"
     private static let arrowHeadSourceId = "maneuver-arrow-head"
     private static let arrowHeadLayerId = "maneuver-arrow-head-layer"
-    private static let arrowHeadIcon = "maneuver-head"
+    private static let arrowHeadCasingLayerId = "maneuver-arrow-head-casing"
     private static let favoritesSourceId = "favorites"
     private static let favoritesLayerId = "favorites-layer"
     private static let favoritesLabelLayerId = "favorites-label-layer"
@@ -139,6 +139,8 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
     private var selectedPoi: LatLon?
     private var tourTrack: [LatLon] = []
     private var maneuverArrow: [LatLon] = []
+    /** Zoom, für den die Pfeilspitze (eine Fläche in Metern) zuletzt berechnet wurde. */
+    private var arrowHeadZoom: Double?
     private var parkedCar: LatLon?
     private var favorites: [Favorite] = []
     /** Tipp auf einen Favoriten-Pin (ID). */
@@ -272,6 +274,10 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
     func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
         layoutPuck()
         onDirectionChange?(mapView.direction)
+        // Pfeilspitze ist in Metern gezeichnet: bei geändertem Zoom an die Linienbreite anpassen.
+        if !maneuverArrow.isEmpty, let zoom = arrowHeadZoom, abs(mapView.zoomLevel - zoom) > 0.25 {
+            setManeuverArrow(maneuverArrow)
+        }
     }
 
     @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
@@ -420,19 +426,19 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
         arrowLine.lineCap = NSExpression(forConstantValue: "butt")
         arrowLine.lineJoin = NSExpression(forConstantValue: "round")
         style.addLayer(arrowLine)
-        style.setImage(Self.renderArrowHead(), forName: Self.arrowHeadIcon)
+        // Spitze als Fläche (Dreieck in Metern, je Zoom neu berechnet) — eine gedrehte Symbolebene mit
+        // Bild erschien unter iOS 12 (MapLibre 6.31) nie, genau wie früher der Standort-Pfeil.
         let headSource = MLNShapeSource(identifier: Self.arrowHeadSourceId, shape: nil, options: nil)
         style.addSource(headSource)
-        let headLayer = MLNSymbolStyleLayer(identifier: Self.arrowHeadLayerId, source: headSource)
-        headLayer.iconImageName = NSExpression(forConstantValue: Self.arrowHeadIcon)
-        headLayer.iconRotation = NSExpression(forKeyPath: "heading")
-        headLayer.iconRotationAlignment = NSExpression(forConstantValue: "map")
-        headLayer.iconPitchAlignment = NSExpression(forConstantValue: "map")
-        headLayer.iconAllowsOverlap = NSExpression(forConstantValue: true)
-        headLayer.iconIgnoresPlacement = NSExpression(forConstantValue: true)
-        // Spitze passend zur Linienbreite mitwachsen lassen.
-        headLayer.iconScale = NSExpression(format: "mgl_interpolate:withCurveType:parameters:stops:($zoomLevel, 'exponential', 1.5, %@)",
-                                           [13: 0.3, 16: 0.55, 19: 1.0])
+        let headCasing = MLNLineStyleLayer(identifier: Self.arrowHeadCasingLayerId, source: headSource)
+        headCasing.lineColor = NSExpression(forConstantValue: UIColor(white: 0.12, alpha: 1))
+        headCasing.lineWidth = NSExpression(format: "mgl_interpolate:withCurveType:parameters:stops:($zoomLevel, 'exponential', 1.5, %@)",
+                                            [13: 2, 16: 3.5, 19: 6])
+        headCasing.lineJoin = NSExpression(forConstantValue: "round")
+        style.addLayer(headCasing)
+        let headLayer = MLNFillStyleLayer(identifier: Self.arrowHeadLayerId, source: headSource)
+        headLayer.fillColor = NSExpression(forConstantValue: UIColor.white)
+        headLayer.fillAntialiased = NSExpression(forConstantValue: true)
         style.addLayer(headLayer)
 
         let destSource = MLNShapeSource(identifier: Self.destinationSourceId, shape: nil, options: nil)
@@ -712,16 +718,47 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
         guard line.count >= 2, let end = line.last else {
             source.shape = nil
             headSource.shape = nil
+            arrowHeadZoom = nil
             return
         }
         // Richtung des letzten Stücks aus einem Punkt ≥ 3 m davor (Endpunkte liegen oft dicht beieinander).
         let before = line.dropLast().last { GeoUtils.distanceMeters($0, end) >= 3 } ?? line[line.count - 2]
         var coords = line.map(\.coordinate)
         source.shape = MLNPolylineFeature(coordinates: &coords, count: UInt(coords.count))
-        let head = MLNPointFeature()
-        head.coordinate = end.coordinate
-        head.attributes = ["heading": GeoUtils.bearing(before, end)]
-        headSource.shape = head
+
+        // Dreieck: Grundlinie quer am Linienende, Spitze voraus — Größe in Pixeln wie die Linie.
+        let zoom = mapView?.zoomLevel ?? 16
+        arrowHeadZoom = zoom
+        let metersPerPoint = 40_075_016.686 * cos(end.latitude * .pi / 180) / (512 * pow(2, zoom))
+        let halfWidth = Self.arrowHeadHalfWidth(zoom) * metersPerPoint
+        let heading = GeoUtils.bearing(before, end)
+        let base = Self.offset(end, meters: -halfWidth * 0.15, bearing: heading)
+        var triangle = [
+            Self.offset(base, meters: halfWidth, bearing: heading - 90),
+            Self.offset(end, meters: halfWidth * 1.5, bearing: heading),
+            Self.offset(base, meters: halfWidth, bearing: heading + 90),
+            Self.offset(base, meters: halfWidth, bearing: heading - 90),
+        ].map(\.coordinate)
+        headSource.shape = MLNPolygonFeature(coordinates: &triangle, count: UInt(triangle.count))
+    }
+
+    /** Halbe Breite der Pfeilspitze in Punkten, passend zur Linienbreite (Rand 5/10/18 bei Zoom 13/16/19). */
+    private static func arrowHeadHalfWidth(_ zoom: Double) -> Double {
+        let stops: [(Double, Double)] = [(13, 6), (16, 12), (19, 22)]
+        if zoom <= stops[0].0 { return stops[0].1 }
+        for (a, b) in zip(stops, stops.dropFirst()) where zoom <= b.0 {
+            return a.1 + (b.1 - a.1) * (zoom - a.0) / (b.0 - a.0)
+        }
+        return stops[stops.count - 1].1
+    }
+
+    /** Punkt [meters] von [point] in Richtung [bearing] (Grad; kurze Strecken, flach gerechnet). */
+    private static func offset(_ point: LatLon, meters: Double, bearing: Double) -> LatLon {
+        let radians = bearing * .pi / 180
+        let earth = 6_371_000.0
+        let dLat = meters * cos(radians) / earth
+        let dLon = meters * sin(radians) / (earth * max(cos(point.latitude * .pi / 180), 0.01))
+        return LatLon(point.latitude + dLat * 180 / .pi, point.longitude + dLon * 180 / .pi)
     }
 
     /** Favoriten-Pins; leer = ausblenden. */
@@ -869,28 +906,6 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
             ctx.cgContext.fillEllipse(in: CGRect(x: 4, y: 2, width: 36, height: 36))
             let s = symbol.size
             symbol.draw(in: CGRect(x: 22 - s.width / 2, y: 20 - s.height / 2, width: s.width, height: s.height))
-        }
-    }
-
-    /**
-     * Pfeilspitze: zeigt nach oben, die Grundlinie liegt in der Bildmitte — so sitzt sie beim Drehen
-     * genau auf dem Linienende.
-     */
-    private static func renderArrowHead() -> UIImage {
-        let size: CGFloat = 64
-        return UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { ctx in
-            let path = UIBezierPath()
-            path.move(to: CGPoint(x: size / 2, y: 4))
-            path.addLine(to: CGPoint(x: size - 10, y: size / 2 + 1))
-            path.addLine(to: CGPoint(x: 10, y: size / 2 + 1))
-            path.close()
-            path.lineJoinStyle = .round
-            UIColor(white: 0.12, alpha: 1).setStroke()
-            path.lineWidth = 5
-            path.stroke()
-            UIColor.white.setFill()
-            path.fill()
-            _ = ctx
         }
     }
 

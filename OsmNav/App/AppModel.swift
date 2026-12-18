@@ -12,6 +12,8 @@ struct NavHudState {
     var lanes: [OsrmLane] = []
     /** Aktuelle Straße für die Namensleiste unten; nil = ausblenden. */
     var roadName: String?
+    /** Entfernung zum nächsten Manöver in Metern (Ruhe-Bildschirm wird davor hell). */
+    var distanceMeters: Double = .infinity
 }
 
 /**
@@ -1564,7 +1566,8 @@ final class AppModel {
             summaryText: "\(FormatUtils.formatDistance(remainingDistance)) · \(FormatUtils.formatDuration(remainingDuration))",
             // Spurempfehlung erst kurz vor der Abzweigung (wie Google Maps).
             lanes: settings.laneGuidance && distanceToNext <= 400 ? (next.lanes ?? []) : [],
-            roadName: settings.showRoadName ? tracker.currentRoadName(current) : nil
+            roadName: settings.showRoadName ? tracker.currentRoadName(current) : nil,
+            distanceMeters: distanceToNext
         )
         LockScreenNav.shared.update(mode: settings.lockScreenMode, hud: hud, arrival: arrival)
     }

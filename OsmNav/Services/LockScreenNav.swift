@@ -34,7 +34,7 @@ final class LockScreenNav: NSObject {
     private var activeMode: LockScreenMode = .off
     private var lastNotified = ""
     private var lastPlayerKey = ""
-    private var lastArtworkIcon: ManeuverIconResolver.Icon?
+    private var lastArtworkKey: String?
     private var artwork: MPMediaItemArtwork?
     private var silence: AVAudioPlayer?
     private var commandTargets: [(MPRemoteCommand, Any)] = []
@@ -237,7 +237,7 @@ final class LockScreenNav: NSObject {
         UIApplication.shared.endReceivingRemoteControlEvents()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         artwork = nil
-        lastArtworkIcon = nil
+        lastArtworkKey = nil
     }
 
     private func showInPlayer(_ hud: NavHudState, arrivalText: String) {
@@ -245,9 +245,10 @@ final class LockScreenNav: NSObject {
         let key = [hud.distanceText, hud.instruction, arrivalText, hud.summaryText, road].joined(separator: "|")
         guard key != lastPlayerKey else { return }
         lastPlayerKey = key
-        if hud.icon != lastArtworkIcon {
-            lastArtworkIcon = hud.icon
-            let image = Self.arrowImage(hud.icon)
+        let artworkKey = "\(hud.icon.symbolName)|\(hud.icon.rotationDegrees)|\(hud.icon.mirrored)|\(hud.distanceText)"
+        if artworkKey != lastArtworkKey {
+            lastArtworkKey = artworkKey
+            let image = Self.arrowImage(hud.icon, distance: hud.distanceText)
             artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
         }
         var info: [String: Any] = [
@@ -269,17 +270,27 @@ final class LockScreenNav: NSObject {
         silence?.play()
     }
 
-    /** Abbiegepfeil auf Akzentfarbe als Bild für das Player-Feld. */
-    private static func arrowImage(_ icon: ManeuverIconResolver.Icon) -> UIImage {
+    /** Abbiegepfeil und Entfernung auf Akzentfarbe als Bild für das Player-Feld (so groß wie möglich lesbar). */
+    private static func arrowImage(_ icon: ManeuverIconResolver.Icon, distance: String) -> UIImage {
         let size = CGSize(width: 300, height: 300)
-        let symbol = Icon.image(icon.symbolName, size: 170, weight: .bold, color: .white)
+        let symbol = Icon.image(icon.symbolName, size: 150, weight: .bold, color: .white)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             Theme.accent.setFill()
             context.fill(CGRect(origin: .zero, size: size))
+            if !distance.isEmpty {
+                let paragraph = NSMutableParagraphStyle()
+                paragraph.alignment = .center
+                let attributes: [NSAttributedString.Key: Any] = [
+                    .font: Theme.system(56, .heavy, rounded: true, monospaced: true),
+                    .foregroundColor: UIColor.white,
+                    .paragraphStyle: paragraph,
+                ]
+                (distance as NSString).draw(in: CGRect(x: 6, y: 214, width: size.width - 12, height: 76), withAttributes: attributes)
+            }
             let cg = context.cgContext
-            cg.translateBy(x: size.width / 2, y: size.height / 2)
+            cg.translateBy(x: size.width / 2, y: distance.isEmpty ? size.height / 2 : 110)
             cg.rotate(by: CGFloat(icon.rotationDegrees * .pi / 180))
             if icon.mirrored { cg.scaleBy(x: -1, y: 1) }
             symbol.draw(in: CGRect(x: -symbol.size.width / 2, y: -symbol.size.height / 2,

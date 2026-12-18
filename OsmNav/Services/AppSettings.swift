@@ -258,6 +258,10 @@ final class AppSettings {
     /** Head-up-Anzeige gespiegelt (Spiegelung in der Windschutzscheibe). */
     @Live var headUpMirror: Bool { didSet { defaults.set(headUpMirror, forKey: "head_up_mirror") } }
     /** Musik-Knopf auf der Karte (steuert die Musik-App). */
+    /** Ruhe-Bildschirm (Vollbild-Navi, gedimmt) nach so vielen Sekunden ohne Tippen; 0 = aus. */
+    @Live var restScreenSeconds: Int { didSet { defaults.set(restScreenSeconds, forKey: "rest_screen_seconds") } }
+    /** Ruhe-Bildschirm gleich nach dem Entsperren / Zurückkehren in die App zeigen. */
+    @Live var restScreenOnUnlock: Bool { didSet { defaults.set(restScreenOnUnlock, forKey: "rest_screen_on_unlock") } }
     @Live var musicButton: Bool { didSet { defaults.set(musicButton, forKey: "music_button") } }
     /** Sekunden je Tipp auf Vor-/Zurückspulen. */
     @Live var musicSkipSeconds: Int { didSet { defaults.set(musicSkipSeconds, forKey: "music_skip_seconds") } }
@@ -426,6 +430,8 @@ final class AppSettings {
         motorwayBar = defaults.object(forKey: "motorway_bar") as? Bool ?? true
         restAreaPanel = defaults.object(forKey: "rest_area_panel") as? Bool ?? true
         headUpMirror = defaults.object(forKey: "head_up_mirror") as? Bool ?? true
+        restScreenSeconds = defaults.object(forKey: "rest_screen_seconds") as? Int ?? 20
+        restScreenOnUnlock = defaults.object(forKey: "rest_screen_on_unlock") as? Bool ?? true
         musicButton = defaults.object(forKey: "music_button") as? Bool ?? true
         musicSkipSeconds = defaults.object(forKey: "music_skip_seconds") as? Int ?? 15
         musicShuffle = defaults.object(forKey: "music_shuffle") as? Bool ?? false
@@ -568,6 +574,8 @@ final class AppSettings {
         motorwayBar = true
         restAreaPanel = true
         headUpMirror = true
+        restScreenSeconds = 20
+        restScreenOnUnlock = true
         musicButton = true
         musicSkipSeconds = 15
         musicShuffle = false
