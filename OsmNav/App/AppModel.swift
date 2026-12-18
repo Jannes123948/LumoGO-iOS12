@@ -137,6 +137,16 @@ final class AppModel {
     private var motorwayPois: [MotorwayPoi] = []
     private var restAreaPlaces: [MotorwayInfo.RestAreaPlace] = []
     private var restAreaTask: Job?
+    /** Rastanlagen voraus (Symbole unten rechts). */
+    @Live private(set) var restStopsAhead: [RestStopAhead] = []
+    /** Abgefragtes Angebot je Rastanlage (POI-ID → Tanken, Essen, WC …). */
+    private var restAmenities: [String: Set<RestAmenity>] = [:]
+    private var restAmenityTask: Job?
+
+    // Blendwarnung (tief stehende Sonne von vorn)
+    @Live private(set) var sunGlare = false
+    private var sunGlareCheckedAt = Date.distantPast
+    private var sunGlareAnnouncedAt = Date.distantPast
     private var routeCumulative: (routeId: UUID, distances: [Double])?
 
     // Tunnel-Modus
@@ -200,6 +210,7 @@ final class AppModel {
             if self.followEnabled { self.followEnabled = false }
         }
         roadSnapper.onUpdate = { [weak self] in self?.roadSnapperUpdated() }
+        LockScreenNav.shared.onNotice = { [weak self] text in self?.showToast(text) }
         location.onLocation = { [weak self] loc in
             self?.onLocationUpdate(loc)
         }
@@ -827,14 +838,8 @@ final class AppModel {
     }
 
     private func fitRouteInView(_ route: OsrmRoute) {
-        guard let mapView = map.mapView, !route.geometry.isEmpty else { return }
-        var coords = route.geometry.map(\.coordinate)
-        let camera = mapView.cameraThatFitsShape(
-            MLNPolyline(coordinates: &coords, count: UInt(coords.count)),
-            direction: 0,
-            edgePadding: UIEdgeInsets(top: 160, left: 50, bottom: 320, right: 50)
-        )
-        mapView.setCamera(camera, animated: true)
+        // Platz für Suchleiste (oben) und Routen-Panel (unten); schrumpft bei wenig Platz (siehe fit).
+        map.fit(route.geometry, top: 160, bottom: 320, side: 50)
     }
 
     /** Grobes Höhenprofil (Open-Elevation) — eine verspätete Antwort für eine bereits
@@ -931,6 +936,8 @@ final class AppModel {
         resetGuidanceExtras()
         restAreaTask?.cancel()
         restAreaTask = nil
+        restAmenityTask?.cancel()
+        restAmenityTask = nil
         navigationActive = false
         arrivalDate = nil
         sharedArrival = nil
@@ -1129,6 +1136,9 @@ final class AppModel {
         speedLimitTask?.cancel()
         restAreaTask?.cancel()
         restAreaTask = nil
+        restAmenityTask?.cancel()
+        restAmenityTask = nil
+        restAmenities = [:]
         speedLimits.replace([])
         speedLimit = nil
         motorwayPois = []
@@ -1163,16 +1173,33 @@ final class AppModel {
         guard let tracker, lastRoute?.id == route.id else { return }
         let cumulative = cumulativeDistances(route)
         let junctions = MotorwayInfo.junctionPois(speedLimits.junctions, tracker: tracker, line: route.geometry, cumulative: cumulative)
-        motorwayPois = MotorwayInfo.mergeRestAreas(restAreaPlaces, into: junctions, line: route.geometry, cumulative: cumulative) { [speedLimits] point in
+        var pois = MotorwayInfo.mergeRestAreas(restAreaPlaces, into: junctions, line: route.geometry, cumulative: cumulative) { [speedLimits] point in
             speedLimits.peekSegment(at: point, maxDistanceMeters: 40)?.motorway ?? false
         }
-        guard restAreaTask == nil, settings.motorwayBar, speedLimits.segments.contains(where: \.motorway) else { return }
-        restAreaTask = Job.run { [weak self] in
-            guard let places = try? MotorwayInfo.fetchRestAreas(line: route.geometry, cumulative: cumulative) else { return }
-            onMain {
-                guard let self, !Job.isCancelled, self.navigationActive, self.lastRoute?.id == route.id else { return }
-                self.restAreaPlaces = places
-                self.updateMotorwayPois(route)
+        for i in pois.indices {
+            if let known = restAmenities[pois[i].id] { pois[i].amenities = (pois[i].amenities ?? []).union(known) }
+        }
+        motorwayPois = pois
+        if restAreaTask == nil, settings.motorwayBar || settings.restAreaPanel, speedLimits.segments.contains(where: \.motorway) {
+            restAreaTask = Job.run { [weak self] in
+                guard let places = try? MotorwayInfo.fetchRestAreas(line: route.geometry, cumulative: cumulative) else { return }
+                onMain {
+                    guard let self, !Job.isCancelled, self.navigationActive, self.lastRoute?.id == route.id else { return }
+                    self.restAreaPlaces = places
+                    self.updateMotorwayPois(route)
+                }
+            }
+        }
+        // Angebot der Rastanlagen (Tanken, Essen, WC …) — erst wenn die Anlagen bekannt sind, einmal je Route.
+        let open = pois.filter { $0.areaPoint != nil && restAmenities[$0.id] == nil }
+        if restAmenityTask == nil, settings.restAreaPanel, !restAreaPlaces.isEmpty, !open.isEmpty {
+            restAmenityTask = Job.run { [weak self] in
+                guard let found = try? MotorwayInfo.fetchAmenities(open) else { return }
+                onMain {
+                    guard let self, !Job.isCancelled, self.navigationActive, self.lastRoute?.id == route.id else { return }
+                    self.restAmenities.merge(found) { $0.union($1) }
+                    self.updateMotorwayPois(route)
+                }
             }
         }
     }
@@ -1232,6 +1259,9 @@ final class AppModel {
         arrowManeuverIndex = nil
         map.setManeuverArrow([])
         if !motorwayAhead.isEmpty { motorwayAhead = [] }
+        if !restStopsAhead.isEmpty { restStopsAhead = [] }
+        if sunGlare { sunGlare = false }
+        sunGlareCheckedAt = .distantPast
     }
 
     /** Kreuzungsansicht, Abbiegepfeil und Autobahn-Leiste für die aktuelle Position. */
@@ -1254,11 +1284,59 @@ final class AppModel {
         updateHazards(current, tracker, speedMps: speedMps)
 
         var ahead: [MotorwayAheadItem] = []
-        if settings.motorwayBar, speedLimits.peekSegment(at: current)?.motorway == true {
-            ahead = MotorwayInfo.upcoming(motorwayPois, traveled: tracker.traveled(current))
+        var restStops: [RestStopAhead] = []
+        if speedLimits.peekSegment(at: current)?.motorway == true {
+            let traveled = tracker.traveled(current)
+            if settings.restAreaPanel {
+                restStops = MotorwayInfo.upcomingRestStops(motorwayPois, traveled: traveled)
+            }
+            if settings.motorwayBar {
+                // Rastanlagen stehen dann unten rechts — oben nur Ausfahrten und Kreuze.
+                let pois = settings.restAreaPanel ? motorwayPois.filter { $0.kind == .exit || $0.kind == .interchange } : motorwayPois
+                ahead = MotorwayInfo.upcoming(pois, traveled: traveled)
+            }
+            updateExitHint(current, tracker)
         }
         if ahead != motorwayAhead { motorwayAhead = ahead }
-        if !ahead.isEmpty { updateExitHint(current, tracker) }
+        if restStops != restStopsAhead { restStopsAhead = restStops }
+        updateSunGlare(current, tracker, speedMps: speedMps)
+    }
+
+    /**
+     * Blendwarnung: Steht die Sonne tief (0,5°–15° über dem Horizont) und höchstens ≈ 25° neben der
+     * Fahrtrichtung, kommt ein Hinweis (und höchstens alle 20 Minuten eine Ansage). Fahrtrichtung =
+     * Richtung der Route auf den nächsten 150 m. Bei bedecktem Himmel/Regen laut Routen-Wetter nicht.
+     */
+    private func updateSunGlare(_ current: LatLon, _ tracker: RouteProgressTracker, speedMps: Double) {
+        guard settings.sunGlareWarning else {
+            if sunGlare { sunGlare = false }
+            return
+        }
+        let now = Date()
+        guard now.timeIntervalSince(sunGlareCheckedAt) >= 3 else { return }
+        sunGlareCheckedAt = now
+        let sun = SunPosition.at(now, current)
+        var glare = false
+        if sun.elevation > 0.5, sun.elevation < (sunGlare ? 17 : 15),
+           let route = lastRoute, route.geometry.count >= 2 {
+            let cumulative = cumulativeDistances(route)
+            let traveled = tracker.traveled(current)
+            let ahead = AlongRouteSearch.point(at: min(traveled + 150, cumulative.last ?? 0), on: route.geometry, cumulative: cumulative)
+            if GeoUtils.distanceMeters(current, ahead) > 30 {
+                let heading = GeoUtils.bearing(current, ahead)
+                glare = Self.angleDifference(heading, sun.azimuth) <= (sunGlare ? 32 : 25)
+            }
+            if glare, let weather = routeWeather,
+               let nearest = weather.points.min(by: { abs($0.alongMeters - traveled) < abs($1.alongMeters - traveled) }),
+               nearest.weatherCode >= 3 {
+                glare = false // bedeckt, Nebel, Regen, Schnee
+            }
+        }
+        if glare != sunGlare { sunGlare = glare }
+        if glare, speedMps > 5, now.timeIntervalSince(sunGlareAnnouncedAt) > 20 * 60 {
+            sunGlareAnnouncedAt = now
+            say(L("Achtung, tief stehende Sonne von vorn."))
+        }
     }
 
     /** Vor der eigenen Ausfahrt: einmal ≈ 1,5 km vorher und einmal kurz davor die Spur ansagen. */

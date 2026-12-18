@@ -369,6 +369,22 @@
         }
       }
     },
+    "%lld Lieder": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Lieder"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld songs"
+          }
+        }
+      }
+    },
     "%lld Markierungen": {
       "localizations": {
         "de": {
@@ -413,6 +429,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld routes"
+          }
+        }
+      }
+    },
+    "%lld Sekunden vor": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Sekunden vor"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forward %lld seconds"
+          }
+        }
+      }
+    },
+    "%lld Sekunden zurück": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Sekunden zurück"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back %lld seconds"
           }
         }
       }
@@ -541,6 +589,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld m"
+          }
+        }
+      }
+    },
+    "%lld s": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld s"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld s"
           }
         }
       }
@@ -865,6 +929,22 @@
         }
       }
     },
+    "Abspielen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abspielen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play"
+          }
+        }
+      }
+    },
     "Abzweig": {
       "localizations": {
         "de": {
@@ -893,6 +973,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Caution, speed limit %lld."
+          }
+        }
+      }
+    },
+    "Achtung, tief stehende Sonne von vorn.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Achtung, tief stehende Sonne von vorn."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caution, low sun ahead."
           }
         }
       }
@@ -1009,6 +1105,54 @@
         }
       }
     },
+    "Alben": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Albums"
+          }
+        }
+      }
+    },
+    "Alben/Playlists zufällig abspielen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alben/Playlists zufällig abspielen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shuffle albums/playlists"
+          }
+        }
+      }
+    },
+    "Album oder Playlist abspielen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Album oder Playlist abspielen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play an album or playlist"
+          }
+        }
+      }
+    },
     "Alle Einstellungen auf Standard zurücksetzen?": {
       "localizations": {
         "de": {
@@ -1101,6 +1245,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Export as CSV (Excel, Numbers)"
+          }
+        }
+      }
+    },
+    "Als Nächstes: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als Nächstes: %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up next: %@"
           }
         }
       }
@@ -1661,6 +1821,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Also without navigation"
+          }
+        }
+      }
+    },
+    "Auf der Autobahn stehen unten rechts die nächsten Rastanlagen und Parkplätze mit Entfernung und Symbolen für Tankstelle, Ladesäule, Restaurant, Café und WC (OpenStreetMap, nur online berechnete Auto-Routen). Die Autobahn-Leiste oben zeigt dann nur Ausfahrten und Kreuze.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf der Autobahn stehen unten rechts die nächsten Rastanlagen und Parkplätze mit Entfernung und Symbolen für Tankstelle, Ladesäule, Restaurant, Café und WC (OpenStreetMap, nur online berechnete Auto-Routen). Die Autobahn-Leiste oben zeigt dann nur Ausfahrten und Kreuze."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the motorway, the next service areas and rest stops appear at the bottom right with distance and symbols for fuel, charging, restaurant, café and toilets (OpenStreetMap, car routes calculated online only). The motorway bar at the top then shows only exits and interchanges."
           }
         }
       }
@@ -2529,6 +2705,22 @@
         }
       }
     },
+    "Blendung durch tiefe Sonne": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blendung durch tiefe Sonne"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glare from low sun"
+          }
+        }
+      }
+    },
     "Blitzer": {
       "localizations": {
         "de": {
@@ -2749,6 +2941,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Display"
+          }
+        }
+      }
+    },
+    "Das Player-Feld ließ sich nicht starten – die Navigation steht als Mitteilung auf dem Sperrbildschirm.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Player-Feld ließ sich nicht starten – die Navigation steht als Mitteilung auf dem Sperrbildschirm."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The player could not be started – navigation appears on the lock screen as a notification."
           }
         }
       }
@@ -2993,6 +3201,22 @@
         }
       }
     },
+    "Der Knopf rechts auf der Karte öffnet die Musik-Steuerung: Cover, Titel, Play/Pause, Lied vor/zurück und Spulen. Gesteuert wird die Musik-App von Apple (Apple Music und Lieder auf dem iPhone) — Spotify & Co. lassen sich unter iOS von anderen Apps aus nicht steuern. „Als Nächstes“ kennt LumoGo nur bei Alben/Playlists, die im Musik-Blatt gestartet wurden.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Knopf rechts auf der Karte öffnet die Musik-Steuerung: Cover, Titel, Play/Pause, Lied vor/zurück und Spulen. Gesteuert wird die Musik-App von Apple (Apple Music und Lieder auf dem iPhone) — Spotify & Co. lassen sich unter iOS von anderen Apps aus nicht steuern. „Als Nächstes“ kennt LumoGo nur bei Alben/Playlists, die im Musik-Blatt gestartet wurden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The button on the right of the map opens the music controls: cover, title, play/pause, next/previous song and skipping. It controls Apple’s Music app (Apple Music and songs on the iPhone) — Spotify and others cannot be controlled by other apps on iOS. “Up next” is only known for albums/playlists started from the music sheet."
+          }
+        }
+      }
+    },
     "Der Parkplatz wird automatisch gemerkt, wenn du mit dem Auto am Ziel ankommst (oder die Navigation kurz davor beendest). Fährst du am Auto los, wird er wieder vergessen.": {
       "localizations": {
         "de": {
@@ -3005,6 +3229,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "The parking spot is saved automatically when you arrive at your destination by car (or end navigation just before). It is forgotten again when you drive off from your car."
+          }
+        }
+      }
+    },
+    "Der Zugriff auf Musik ist aus. In den iPhone-Einstellungen unter LumoGo → „Medien & Apple Music“ erlauben.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Zugriff auf Musik ist aus. In den iPhone-Einstellungen unter LumoGo → „Medien & Apple Music“ erlauben."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access to music is off. Allow it in the iPhone settings under LumoGo → “Media & Apple Music”."
           }
         }
       }
@@ -3581,6 +3821,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Electronics"
+          }
+        }
+      }
+    },
+    "Ende der Liste": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ende der Liste"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End of list"
           }
         }
       }
@@ -4769,6 +5025,22 @@
         }
       }
     },
+    "Gespiegelt": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gespiegelt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirrored"
+          }
+        }
+      }
+    },
     "Geteilte Orte übernehmen": {
       "localizations": {
         "de": {
@@ -5070,6 +5342,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Phone shop"
+          }
+        }
+      }
+    },
+    "Head-up-Anzeige": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Head-up-Anzeige"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Head-up display"
+          }
+        }
+      }
+    },
+    "Head-up-Anzeige spiegeln": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Head-up-Anzeige spiegeln"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirror head-up display"
           }
         }
       }
@@ -5874,6 +6178,22 @@
         }
       }
     },
+    "Keine Alben in der Mediathek.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Alben in der Mediathek."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No albums in the library."
+          }
+        }
+      }
+    },
     "Keine Anweisungen vorhanden.": {
       "localizations": {
         "de": {
@@ -5950,6 +6270,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "No internet connection – and offline didn't work either:\n%@"
+          }
+        }
+      }
+    },
+    "Keine Musik": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Musik"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No music"
+          }
+        }
+      }
+    },
+    "Keine Playlists in der Mediathek.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Playlists in der Mediathek."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No playlists in the library."
           }
         }
       }
@@ -6514,6 +6866,22 @@
         }
       }
     },
+    "Lied in der Musik-App starten oder unten ein Album wählen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lied in der Musik-App starten oder unten ein Album wählen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start a song in the Music app or pick an album below"
+          }
+        }
+      }
+    },
     "Lila": {
       "localizations": {
         "de": {
@@ -6622,6 +6990,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "LumoGo is not ready right now."
+          }
+        }
+      }
+    },
+    "LumoGo steuert die Musik-App von Apple (Apple Music und Lieder auf dem iPhone). Dafür braucht es Zugriff auf deine Mediathek.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LumoGo steuert die Musik-App von Apple (Apple Music und Lieder auf dem iPhone). Dafür braucht es Zugriff auf deine Mediathek."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LumoGo controls Apple’s Music app (Apple Music and songs on the iPhone). This needs access to your media library."
           }
         }
       }
@@ -7283,6 +7667,38 @@
         }
       }
     },
+    "Musik": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Musik"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Music"
+          }
+        }
+      }
+    },
+    "Musik läuft – die Navigation steht auf dem Sperrbildschirm als Mitteilung, die Musik bleibt im Player.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Musik läuft – die Navigation steht auf dem Sperrbildschirm als Mitteilung, die Musik bleibt im Player."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Music is playing – navigation appears on the lock screen as a notification, the music stays in the player."
+          }
+        }
+      }
+    },
     "Musik während Ansagen leiser": {
       "localizations": {
         "de": {
@@ -7295,6 +7711,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lower music during announcements"
+          }
+        }
+      }
+    },
+    "Musik-Knopf": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Musik-Knopf"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Music button"
+          }
+        }
+      }
+    },
+    "Musik-Knopf auf der Karte": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Musik-Knopf auf der Karte"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Music button on the map"
           }
         }
       }
@@ -7391,6 +7839,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Name"
+          }
+        }
+      }
+    },
+    "Navi hat Vorrang": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navi hat Vorrang"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navigation comes first"
           }
         }
       }
@@ -7844,6 +8308,22 @@
         }
       }
     },
+    "Normal": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal"
+          }
+        }
+      }
+    },
     "Notiz": {
       "localizations": {
         "de": {
@@ -7952,6 +8432,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Next rest option: %@ in %@."
+          }
+        }
+      }
+    },
+    "Nächstes Lied": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nächstes Lied"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next song"
           }
         }
       }
@@ -8676,6 +9172,22 @@
         }
       }
     },
+    "Pause": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause"
+          }
+        }
+      }
+    },
     "Pause empfehlen nach": {
       "localizations": {
         "de": {
@@ -8816,6 +9328,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Planning"
+          }
+        }
+      }
+    },
+    "Playlist": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playlist"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playlist"
+          }
+        }
+      }
+    },
+    "Playlists": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playlists"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playlists"
           }
         }
       }
@@ -9024,6 +9568,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Service area"
+          }
+        }
+      }
+    },
+    "Rastanlagen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rastanlagen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rest areas"
+          }
+        }
+      }
+    },
+    "Rastanlagen unten rechts": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rastanlagen unten rechts"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rest areas at bottom right"
           }
         }
       }
@@ -10020,6 +10596,22 @@
         }
       }
     },
+    "Sonne": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sonne"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sun"
+          }
+        }
+      }
+    },
     "Sonnig": {
       "localizations": {
         "de": {
@@ -10372,6 +10964,22 @@
         }
       }
     },
+    "Spulen um": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spulen um"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip by"
+          }
+        }
+      }
+    },
     "Spur vor der Ausfahrt ansagen": {
       "localizations": {
         "de": {
@@ -10624,6 +11232,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Statistics"
+          }
+        }
+      }
+    },
+    "Steht die Sonne tief (unter 15°) in Fahrtrichtung, erscheint ein Hinweis, und eine Ansage warnt (höchstens alle 20 Minuten). Berechnet aus Uhrzeit, Ort und Routenverlauf, geht auch offline; meldet das Routen-Wetter bedeckten Himmel oder Regen, kommt keine Warnung.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Steht die Sonne tief (unter 15°) in Fahrtrichtung, erscheint ein Hinweis, und eine Ansage warnt (höchstens alle 20 Minuten). Berechnet aus Uhrzeit, Ort und Routenverlauf, geht auch offline; meldet das Routen-Wetter bedeckten Himmel oder Regen, kommt keine Warnung."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When the sun is low (below 15°) in your direction of travel, a notice appears and a voice warning plays (at most every 20 minutes). Calculated from time, location and route, works offline too; no warning when the route weather reports overcast skies or rain."
           }
         }
       }
@@ -11396,6 +12020,38 @@
         }
       }
     },
+    "Tief stehende Sonne": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tief stehende Sonne"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Low sun"
+          }
+        }
+      }
+    },
+    "Tief stehende Sonne – Blendgefahr": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tief stehende Sonne – Blendgefahr"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Low sun – risk of glare"
+          }
+        }
+      }
+    },
     "Tipp: Premium-Stimmen klingen am natürlichsten.": {
       "localizations": {
         "de": {
@@ -11620,6 +12276,38 @@
         }
       }
     },
+    "Unbekannter Titel": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unbekannter Titel"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown title"
+          }
+        }
+      }
+    },
+    "Unbekanntes Album": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unbekanntes Album"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown album"
+          }
+        }
+      }
+    },
     "Universität": {
       "localizations": {
         "de": {
@@ -11780,6 +12468,22 @@
         }
       }
     },
+    "Von hier gestartet, zeigt LumoGo auch das nächste Lied. Gespielt wird in der Musik-App, auch bei gesperrtem iPhone; die Navigation erscheint dann als Mitteilung auf dem Sperrbildschirm.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von hier gestartet, zeigt LumoGo auch das nächste Lied. Gespielt wird in der Musik-App, auch bei gesperrtem iPhone; die Navigation erscheint dann als Mitteilung auf dem Sperrbildschirm."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Started from here, LumoGo also shows the next song. It plays in the Music app, even with the iPhone locked; navigation then appears as a notification on the lock screen."
+          }
+        }
+      }
+    },
     "Vor deiner Ausfahrt sagt die App einmal etwa 1,5 km vorher und einmal kurz davor, auf welche Seite du dich einordnen sollst („Bald Ausfahrt 78 – bitte rechts einordnen“). Nur mit online berechneten Auto-Routen.": {
       "localizations": {
         "de": {
@@ -11844,6 +12548,22 @@
         }
       }
     },
+    "Voriges Lied": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voriges Lied"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous song"
+          }
+        }
+      }
+    },
     "Vorschau": {
       "localizations": {
         "de": {
@@ -11856,6 +12576,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Preview"
+          }
+        }
+      }
+    },
+    "WC": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WC"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toilets"
           }
         }
       }
@@ -12244,6 +12980,38 @@
         }
       }
     },
+    "Während der Navigation öffnet der Knopf rechts eine schwarze Anzeige mit Pfeil, Entfernung und Tempo. Nachts das iPhone flach aufs Armaturenbrett legen (Oberkante zur Scheibe): Gespiegelt ist die Spiegelung in der Windschutzscheibe richtig herum lesbar. Antippen zeigt die Knöpfe.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Während der Navigation öffnet der Knopf rechts eine schwarze Anzeige mit Pfeil, Entfernung und Tempo. Nachts das iPhone flach aufs Armaturenbrett legen (Oberkante zur Scheibe): Gespiegelt ist die Spiegelung in der Windschutzscheibe richtig herum lesbar. Antippen zeigt die Knöpfe."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "During navigation, the HUD button on the right opens a black display with arrow, distance and speed. At night, lay the iPhone flat on the dashboard (top edge towards the windscreen): when mirrored, the reflection in the windscreen reads the right way round. Tap to show the buttons."
+          }
+        }
+      }
+    },
+    "Während einer Ansage wird die Musik leiser und danach wieder laut. Auf dem Sperrbildschirm gehört das Player-Feld der Musik; die Navigation erscheint dort als Mitteilung (Einstellungen → Navigation → Sperrbildschirm).": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Während einer Ansage wird die Musik leiser und danach wieder laut. Auf dem Sperrbildschirm gehört das Player-Feld der Musik; die Navigation erscheint dort als Mitteilung (Einstellungen → Navigation → Sperrbildschirm)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "During an announcement the music gets quieter and then loud again. On the lock screen the player belongs to the music; navigation appears there as a notification (Settings → Navigation → Lock screen)."
+          }
+        }
+      }
+    },
     "Zahnarzt": {
       "localizations": {
         "de": {
@@ -12532,6 +13300,38 @@
         }
       }
     },
+    "Zufällige Reihenfolge": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zufällige Reihenfolge"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shuffle"
+          }
+        }
+      }
+    },
+    "Zugriff auf Musik erlauben": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zugriff auf Musik erlauben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow access to music"
+          }
+        }
+      }
+    },
     "Zum Ausprobieren: Demo-Schlüssel": {
       "localizations": {
         "de": {
@@ -12721,6 +13521,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "iCloud"
+          }
+        }
+      }
+    },
+    "iPhone-Einstellungen öffnen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone-Einstellungen öffnen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open iPhone settings"
           }
         }
       }
@@ -13233,6 +14049,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@” will be used after navigation."
+          }
+        }
+      }
+    },
+    "„Als Nächstes“ anzeigen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„Als Nächstes“ anzeigen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show “Up next”"
           }
         }
       }

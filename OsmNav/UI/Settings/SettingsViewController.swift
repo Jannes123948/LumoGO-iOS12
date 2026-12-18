@@ -41,6 +41,7 @@ final class SettingsViewController: SettingsPage {
                 link(L("Tempolimit"), "gauge.medium", SysColor.red,
                      value: s.showSpeedLimit ? (s.speedWarning ? L("Mit Warnung") : L("An")) : L("Aus")) { Self.speedPage($0) },
                 link(L("Suche & Orte"), "magnifyingglass", SysColor.purple) { Self.searchPage($0) },
+                link(L("Musik"), "music.note", SysColor.pink, value: s.musicButton ? L("An") : L("Aus")) { Self.musicPage($0) },
             ]),
             FormSection(id: "data", header: L("Daten"), [
                 FormRow.button(L("Fahrtenbuch"), icon: FormIcon("book.closed.fill", SysColor.brown), role: .plain) { [weak self] in
@@ -289,6 +290,24 @@ final class SettingsViewController: SettingsPage {
         }
     }
 
+    // MARK: Musik
+
+    static func musicPage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Musik"), model: model) { page in
+            [
+                FormSection(id: "music", header: L("Musik-Knopf"), footer: L("Der Knopf rechts auf der Karte öffnet die Musik-Steuerung: Cover, Titel, Play/Pause, Lied vor/zurück und Spulen. Gesteuert wird die Musik-App von Apple (Apple Music und Lieder auf dem iPhone) — Spotify & Co. lassen sich unter iOS von anderen Apps aus nicht steuern. „Als Nächstes“ kennt LumoGo nur bei Alben/Playlists, die im Musik-Blatt gestartet wurden."), [
+                    page.toggle(L("Musik-Knopf auf der Karte"), "music.note", SysColor.pink, \.musicButton),
+                    page.picker(L("Spulen um"), "goforward", SysColor.orange, options: MusicSkip.options.map { (L("%lld s", $0), $0) }, \.musicSkipSeconds),
+                    page.toggle(L("„Als Nächstes“ anzeigen"), "music.note.list", SysColor.purple, \.musicShowNext),
+                    page.toggle(L("Alben/Playlists zufällig abspielen"), "shuffle", SysColor.orange, \.musicShuffle),
+                ]),
+                FormSection(id: "priority", header: L("Navi hat Vorrang"), footer: L("Während einer Ansage wird die Musik leiser und danach wieder laut. Auf dem Sperrbildschirm gehört das Player-Feld der Musik; die Navigation erscheint dort als Mitteilung (Einstellungen → Navigation → Sperrbildschirm)."), [
+                    page.toggle(L("Musik während Ansagen leiser"), "speaker.wave.2.fill", SysColor.red, \.duckMusic),
+                ]),
+            ]
+        }
+    }
+
     // MARK: Navigation
 
     static func navigationPage(_ model: AppModel) -> UIViewController {
@@ -407,6 +426,12 @@ final class SettingsViewController: SettingsPage {
                 page.toggle(L("Straßenname auch ohne Navigation"), "signpost.right", SysColor.green, \.roadNameFreeMode),
                 page.toggle(L("Abbiegepfeil auf der Karte"), "arrow.turn.up.right", SysColor.gray, \.maneuverArrow),
                 page.toggle(L("Autobahn-Leiste"), "road.lanes", SysColor.blue, \.motorwayBar),
+            ]),
+            FormSection(id: "reststops", header: L("Rastanlagen"), footer: L("Auf der Autobahn stehen unten rechts die nächsten Rastanlagen und Parkplätze mit Entfernung und Symbolen für Tankstelle, Ladesäule, Restaurant, Café und WC (OpenStreetMap, nur online berechnete Auto-Routen). Die Autobahn-Leiste oben zeigt dann nur Ausfahrten und Kreuze."), [
+                page.toggle(L("Rastanlagen unten rechts"), "fuelpump.fill", SysColor.blue, \.restAreaPanel),
+            ]),
+            FormSection(id: "headup", header: L("Head-up-Anzeige"), footer: L("Während der Navigation öffnet der Knopf rechts eine schwarze Anzeige mit Pfeil, Entfernung und Tempo. Nachts das iPhone flach aufs Armaturenbrett legen (Oberkante zur Scheibe): Gespiegelt ist die Spiegelung in der Windschutzscheibe richtig herum lesbar. Antippen zeigt die Knöpfe."), [
+                page.toggle(L("Head-up-Anzeige spiegeln"), "arrow.up.and.down.righttriangle.up.righttriangle.down", SysColor.indigo, \.headUpMirror),
             ])]
         }
     }
@@ -435,6 +460,9 @@ final class SettingsViewController: SettingsPage {
                     page.toggle(L("Gefahrenstellen"), "exclamationmark.triangle.fill", SysColor.yellow, \.hazardWarnings),
                     page.toggle(L("Blitzer-Warnung"), "camera.fill", SysColor.gray, \.speedCameraWarnings),
                     page.toggle(L("Scharfe Kurven ansagen"), "arrow.turn.up.right", SysColor.red, \.curveWarnings),
+                ]),
+                FormSection(id: "sun", header: L("Sonne"), footer: L("Steht die Sonne tief (unter 15°) in Fahrtrichtung, erscheint ein Hinweis, und eine Ansage warnt (höchstens alle 20 Minuten). Berechnet aus Uhrzeit, Ort und Routenverlauf, geht auch offline; meldet das Routen-Wetter bedeckten Himmel oder Regen, kommt keine Warnung."), [
+                    page.toggle(L("Blendung durch tiefe Sonne"), "sun.max.fill", SysColor.orange, \.sunGlareWarning),
                 ]),
                 FormSection(id: "breaks", header: L("Pausen"), footer: L("Nach der eingestellten reinen Fahrzeit kommt eine Ansage mit der nächsten Rastmöglichkeit auf der Autobahn (falls bekannt). Steht das Auto länger als 15 Minuten, beginnt die Zählung neu."), [
                     page.picker(L("Pause empfehlen nach"), "cup.and.saucer.fill", SysColor.brown, options: breakOptions, \.breakReminderMinutes),

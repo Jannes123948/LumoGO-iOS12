@@ -39,6 +39,11 @@ final class LockScreenNav: NSObject {
     private var silence: AVAudioPlayer?
     private var commandTargets: [(MPRemoteCommand, Any)] = []
     private var authorizationRequested = false
+    /** Hinweis für die Oberfläche (AppModel zeigt ihn als Meldung). */
+    var onNotice: ((String) -> Void)?
+    /** Player-Start ging schief (nicht wegen Musik): später noch einmal versuchen. */
+    private var playerRetryAt: Date?
+    private var playerRetries = 0
 
     override init() {
         super.init()
@@ -55,6 +60,8 @@ final class LockScreenNav: NSObject {
         if mode != requestedMode {
             requestedMode = mode
             start(mode)
+        } else if let retryAt = playerRetryAt, Date() >= retryAt {
+            retryPlayer()
         }
         let arrivalText = arrival.map { L("Ankunft %@", Fmt.time($0)) } ?? ""
         switch activeMode {
@@ -82,6 +89,8 @@ final class LockScreenNav: NSObject {
         activeMode = .off
         requestedMode = .off
         fellBack = false
+        playerRetryAt = nil
+        playerRetries = 0
         lastNotified = ""
         lastPlayerKey = ""
     }
@@ -96,6 +105,8 @@ final class LockScreenNav: NSObject {
         if activeMode == .notification, mode != .notification { removeNotification() }
         activeMode = mode
         fellBack = false
+        playerRetryAt = nil
+        playerRetries = 0
         lastNotified = ""
         lastPlayerKey = ""
         switch mode {
@@ -104,11 +115,39 @@ final class LockScreenNav: NSObject {
         case .notification:
             requestAuthorization()
         case .player:
-            if AVAudioSession.sharedInstance().isOtherAudioPlaying || !startPlayer() {
-                activeMode = .notification
-                fellBack = true
-                requestAuthorization()
+            if AVAudioSession.sharedInstance().isOtherAudioPlaying {
+                // Das Player-Feld gibt es nur einmal — es zu übernehmen hielte die Musik an.
+                fallBackToNotification()
+                onNotice?(L("Musik läuft – die Navigation steht auf dem Sperrbildschirm als Mitteilung, die Musik bleibt im Player."))
+            } else if !startPlayer() {
+                // Oft nur kurz belegt (z. B. während der ersten Ansage) → gleich noch einmal versuchen.
+                fallBackToNotification()
+                playerRetryAt = Date().addingTimeInterval(3)
             }
+        }
+    }
+
+    private func fallBackToNotification() {
+        activeMode = .notification
+        fellBack = true
+        requestAuthorization()
+    }
+
+    /** Erneuter Player-Start nach einem Fehlschlag (höchstens 5-mal je Fahrt; nicht, wenn inzwischen Musik läuft). */
+    private func retryPlayer() {
+        playerRetryAt = nil
+        guard requestedMode == .player, fellBack, !AVAudioSession.sharedInstance().isOtherAudioPlaying else { return }
+        if startPlayer() {
+            removeNotification()
+            activeMode = .player
+            fellBack = false
+            lastNotified = ""
+            lastPlayerKey = ""
+        } else if playerRetries < 5 {
+            playerRetries += 1
+            playerRetryAt = Date().addingTimeInterval(5)
+        } else {
+            onNotice?(L("Das Player-Feld ließ sich nicht starten – die Navigation steht als Mitteilung auf dem Sperrbildschirm."))
         }
     }
 
@@ -163,7 +202,8 @@ final class LockScreenNav: NSObject {
             try session.setActive(true)
             let player = try AVAudioPlayer(data: Self.silentWav())
             player.numberOfLoops = -1
-            player.volume = 0
+            // Die Datei ist reine Stille; Lautstärke 0 lässt iOS die App eventuell nicht als Wiedergabe gelten.
+            player.volume = 1
             guard player.play() else { return false }
             silence = player
         } catch {
@@ -214,6 +254,7 @@ final class LockScreenNav: NSObject {
             MPMediaItemPropertyTitle: "\(hud.distanceText) · \(hud.instruction)",
             MPMediaItemPropertyArtist: [arrivalText, hud.summaryText].filter { !$0.isEmpty }.joined(separator: " · "),
             MPNowPlayingInfoPropertyPlaybackRate: 1.0,
+            MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
         ]
         if !road.isEmpty { info[MPMediaItemPropertyAlbumTitle] = road }
         if let artwork = artwork { info[MPMediaItemPropertyArtwork] = artwork }

@@ -1,0 +1,266 @@
+import MediaPlayer
+import UIKit
+
+/** Wählbare Sprünge beim Vor-/Zurückspulen (Sekunden). */
+enum MusicSkip {
+    static let options = [5, 10, 15, 30, 60]
+}
+
+/**
+ * Musik-Blatt (Knopf rechts auf der Karte): Cover, Titel, Fortschritt, Lied zurück/vor, Spulen um die
+ * eingestellten Sekunden, Play/Pause, „Als Nächstes“; Album oder Playlist aus LumoGo starten.
+ * Steuert die Musik-App von Apple (siehe [MusicControl]).
+ */
+final class MusicViewController: FormViewController, SheetSizing {
+    private let model: AppModel
+    private var settings: AppSettings { model.settings }
+    var preferredDetents: [SheetDetent] { [.medium, .large] }
+
+    init(model: AppModel) {
+        self.model = model
+        super.init(title: L("Musik"))
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        MusicControl.shared.requestAccess { [weak self] _ in self?.reload() }
+    }
+
+    override func makeSections() -> [FormSection] {
+        let control = MusicControl.shared
+        var sections: [FormSection] = []
+        switch control.accessStatus {
+        case .authorized:
+            let now = FormRow.custom(id: "now", make: { MusicNowPlayingView() }, update: { [weak self] view in
+                guard let self = self, let view = view as? MusicNowPlayingView else { return }
+                view.update(control.nowPlaying, skipSeconds: self.settings.musicSkipSeconds, showNext: self.settings.musicShowNext)
+            })
+            sections.append(FormSection(id: "now", [now]))
+        case .notDetermined:
+            sections.append(FormSection(id: "access", footer: L("LumoGo steuert die Musik-App von Apple (Apple Music und Lieder auf dem iPhone). Dafür braucht es Zugriff auf deine Mediathek."), [
+                FormRow.button(L("Zugriff auf Musik erlauben"), icon: FormIcon("music.note", SysColor.pink), role: .normal) { [weak self] in
+                    MusicControl.shared.requestAccess { _ in self?.reload() }
+                },
+            ]))
+        default:
+            sections.append(FormSection(id: "denied", footer: L("Der Zugriff auf Musik ist aus. In den iPhone-Einstellungen unter LumoGo → „Medien & Apple Music“ erlauben."), [
+                FormRow.button(L("iPhone-Einstellungen öffnen"), icon: FormIcon("gearshape.fill", SysColor.gray), role: .normal) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                },
+            ]))
+        }
+
+        let skipIndex = Bind<Int>(get: { [weak self] in
+            MusicSkip.options.firstIndex(of: self?.settings.musicSkipSeconds ?? 15) ?? 2
+        }, set: { [weak self] index in
+            guard MusicSkip.options.indices.contains(index) else { return }
+            self?.settings.musicSkipSeconds = MusicSkip.options[index]
+        })
+        sections.append(FormSection(id: "skip", header: L("Spulen um"), [
+            FormRow.segmented(MusicSkip.options.map { L("%lld s", $0) }, id: "skip", selection: skipIndex),
+        ]))
+
+        if control.accessStatus == .authorized {
+            sections.append(FormSection(id: "start", header: L("Album oder Playlist abspielen"),
+                                        footer: L("Von hier gestartet, zeigt LumoGo auch das nächste Lied. Gespielt wird in der Musik-App, auch bei gesperrtem iPhone; die Navigation erscheint dann als Mitteilung auf dem Sperrbildschirm."), [
+                FormRow.link(L("Playlists"), icon: FormIcon("music.note.list", SysColor.pink)) { [weak self] in
+                    guard let self = self else { return nil }
+                    return MusicCollectionsViewController(albums: false, settings: self.settings)
+                },
+                FormRow.link(L("Alben"), icon: FormIcon("rectangle.stack.fill", SysColor.red)) { [weak self] in
+                    guard let self = self else { return nil }
+                    return MusicCollectionsViewController(albums: true, settings: self.settings)
+                },
+                FormRow.toggle(L("Zufällige Reihenfolge"), id: "shuffle", icon: FormIcon("shuffle", SysColor.orange), isOn: settings.bind(\.musicShuffle)),
+            ]))
+        }
+        return sections
+    }
+}
+
+/** Liste der Playlists bzw. Alben; Antippen spielt sie in der Musik-App ab. */
+final class MusicCollectionsViewController: FormViewController {
+    private let albums: Bool
+    private let settings: AppSettings
+    private lazy var collections: [MPMediaItemCollection] = albums ? MusicControl.albums() : MusicControl.playlists()
+
+    init(albums: Bool, settings: AppSettings) {
+        self.albums = albums
+        self.settings = settings
+        super.init(title: albums ? L("Alben") : L("Playlists"))
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func makeSections() -> [FormSection] {
+        guard !collections.isEmpty else {
+            return [FormSection(id: "empty", footer: albums ? L("Keine Alben in der Mediathek.") : L("Keine Playlists in der Mediathek."), [])]
+        }
+        let rows = collections.enumerated().map { index, collection -> FormRow in
+            let item = collection.representativeItem
+            let name: String
+            let detail: String
+            if albums {
+                name = item?.albumTitle ?? L("Unbekanntes Album")
+                detail = [item?.albumArtist ?? item?.artist, L("%lld Lieder", collection.count)].compactMap { $0 }.joined(separator: " · ")
+            } else {
+                name = (collection as? MPMediaPlaylist)?.name ?? L("Playlist")
+                detail = L("%lld Lieder", collection.count)
+            }
+            return FormRow.button(name, id: "c\(index)", role: .plain, subtitle: detail) { [weak self] in
+                guard let self = self else { return }
+                MusicControl.shared.play(collection.items, shuffled: self.settings.musicShuffle)
+                self.navigationController?.popViewController(animated: true)
+            }
+        }
+        return [FormSection(id: "list", rows)]
+    }
+}
+
+/** Kopf des Musik-Blatts: Cover, Titel, Fortschritt, Knöpfe, „Als Nächstes“. */
+final class MusicNowPlayingView: UIView {
+    private let cover = UIImageView()
+    private let titleLabel = makeLabel(font: Theme.font(.headline))
+    private let artistLabel = makeLabel(font: Theme.font(.subheadline))
+    private let progress = UIProgressView(progressViewStyle: .default)
+    private let elapsedLabel = makeLabel(font: Theme.system(12, .medium, monospaced: true))
+    private let remainingLabel = makeLabel(font: Theme.system(12, .medium, monospaced: true))
+    private let nextLabel = makeLabel(font: Theme.font(.footnote))
+    private let previousButton = UIButton(type: .system)
+    private let backButton = UIButton(type: .system)
+    private let playButton = UIButton(type: .system)
+    private let forwardButton = UIButton(type: .system)
+    private let nextButton = UIButton(type: .system)
+    private var skipSeconds = 15
+    private var duration = 0.0
+    private var timer: Timer?
+    private var shownId: MPMediaEntityPersistentID?
+    private var isPlaying = false
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        cover.contentMode = .scaleAspectFill
+        cover.clipsToBounds = true
+        cover.layer.cornerRadius = 10
+        cover.size(width: 84, height: 84)
+        for label in [titleLabel, artistLabel, nextLabel] {
+            label.lineBreakMode = .byTruncatingTail
+            label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        }
+        remainingLabel.textAlignment = .right
+        let times = HStack([elapsedLabel, Spacer(), remainingLabel], spacing: 4)
+        let info = VStack([titleLabel, artistLabel, progress, times], spacing: 4)
+        info.setCustomSpacing(10, after: artistLabel)
+        let top = HStack([cover, info], spacing: 14)
+
+        for (button, symbol, size) in [(previousButton, "backward.end.fill", CGFloat(22)), (backButton, "gobackward", 22),
+                                       (playButton, "play.fill", 34), (forwardButton, "goforward", 22), (nextButton, "forward.end.fill", 22)] {
+            button.setImage(Icon.image(symbol, size: size, weight: .semibold), for: .normal)
+            button.titleLabel?.font = Theme.system(12, .bold)
+            button.size(height: 54)
+        }
+        previousButton.accessibilityLabel = L("Voriges Lied")
+        nextButton.accessibilityLabel = L("Nächstes Lied")
+        previousButton.addTarget(self, action: #selector(previousTapped), for: .touchUpInside)
+        backButton.addTarget(self, action: #selector(backTapped), for: .touchUpInside)
+        playButton.addTarget(self, action: #selector(playTapped), for: .touchUpInside)
+        forwardButton.addTarget(self, action: #selector(forwardTapped), for: .touchUpInside)
+        nextButton.addTarget(self, action: #selector(nextTapped), for: .touchUpInside)
+        let controls = UIStackView(arrangedSubviews: [previousButton, backButton, playButton, forwardButton, nextButton])
+        controls.distribution = .fillEqually
+        controls.alignment = .center
+
+        let stack = VStack([top, controls, nextLabel], spacing: 10)
+        addSubview(stack)
+        stack.pin(to: self, insets: UIEdgeInsets(top: 6, left: 0, bottom: 6, right: 0))
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func update(_ now: MusicNowPlaying?, skipSeconds: Int, showNext: Bool) {
+        self.skipSeconds = skipSeconds
+        backButton.setTitle(" −\(skipSeconds)", for: .normal)
+        forwardButton.setTitle(" +\(skipSeconds)", for: .normal)
+        backButton.accessibilityLabel = L("%lld Sekunden zurück", skipSeconds)
+        forwardButton.accessibilityLabel = L("%lld Sekunden vor", skipSeconds)
+        titleLabel.textColor = Theme.label
+        artistLabel.textColor = Theme.secondaryLabel
+        nextLabel.textColor = Theme.secondaryLabel
+        elapsedLabel.textColor = Theme.secondaryLabel
+        remainingLabel.textColor = Theme.secondaryLabel
+        progress.progressTintColor = Theme.tint
+        for button in [previousButton, backButton, playButton, forwardButton, nextButton] {
+            button.tintColor = Theme.tint
+            button.isEnabled = now != nil
+        }
+        guard let now = now else {
+            shownId = nil
+            cover.image = Icon.image("music.note", size: 34, weight: .semibold)
+            cover.contentMode = .center
+            cover.tintColor = Theme.secondaryLabel
+            cover.backgroundColor = Theme.secondaryLabel.withAlphaComponent(0.15)
+            titleLabel.text = L("Keine Musik")
+            artistLabel.text = L("Lied in der Musik-App starten oder unten ein Album wählen")
+            nextLabel.isHidden = true
+            duration = 0
+            isPlaying = false
+            updateTime()
+            return
+        }
+        if now.id != shownId {
+            shownId = now.id
+            if let artwork = now.artwork {
+                cover.image = artwork
+                cover.contentMode = .scaleAspectFill
+                cover.backgroundColor = .clear
+            } else {
+                cover.image = Icon.image("music.note", size: 34, weight: .semibold)
+                cover.contentMode = .center
+                cover.tintColor = .white
+                cover.backgroundColor = UIColor(red: 0.98, green: 0.24, blue: 0.35, alpha: 1)
+            }
+        }
+        titleLabel.text = now.title
+        artistLabel.text = now.artist
+        duration = now.duration
+        isPlaying = now.isPlaying
+        playButton.setImage(Icon.image(now.isPlaying ? "pause.fill" : "play.fill", size: 34, weight: .semibold), for: .normal)
+        playButton.accessibilityLabel = now.isPlaying ? L("Pause") : L("Abspielen")
+        if showNext, let next = now.next {
+            nextLabel.text = L("Als Nächstes: %@", next)
+            nextLabel.isHidden = false
+        } else {
+            nextLabel.isHidden = true
+        }
+        updateTime()
+    }
+
+    /** Fortschritt jede Sekunde nachführen, solange das Blatt sichtbar ist. */
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        timer?.invalidate()
+        timer = nil
+        guard window != nil else { return }
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.updateTime() }
+    }
+
+    private func updateTime() {
+        let elapsed = shownId == nil ? 0 : MusicControl.shared.currentTime
+        progress.progress = duration > 0 ? Float(min(elapsed / duration, 1)) : 0
+        elapsedLabel.text = Self.clock(elapsed)
+        remainingLabel.text = duration > 0 ? "−" + Self.clock(max(duration - elapsed, 0)) : ""
+    }
+
+    private static func clock(_ seconds: Double) -> String {
+        let total = Int(seconds.isFinite ? max(seconds, 0) : 0)
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+
+    @objc private func previousTapped() { MusicControl.shared.previous() }
+    @objc private func backTapped() { MusicControl.shared.skip(-Double(skipSeconds)); updateTime() }
+    @objc private func playTapped() { MusicControl.shared.togglePlay() }
+    @objc private func forwardTapped() { MusicControl.shared.skip(Double(skipSeconds)); updateTime() }
+    @objc private func nextTapped() { MusicControl.shared.next() }
+}

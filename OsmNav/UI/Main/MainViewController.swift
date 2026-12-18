@@ -15,6 +15,8 @@ final class MainViewController: UIViewController {
     private lazy var hazardRow = hazardPill.centeredRow()
     private let deadReckoningPill = PillView(blur: false)
     private lazy var deadReckoningRow = deadReckoningPill.centeredRow()
+    private let sunGlarePill = PillView(blur: false)
+    private lazy var sunGlareRow = sunGlarePill.centeredRow()
     private let motorwayBar = MotorwayBarView()
     private lazy var motorwayRow = motorwayBar.trailingRow(maxWidth: 340)
     private lazy var searchPanel = SearchPanelView(model: model, onOpenDownloads: { [weak self] in self?.show(.offline) })
@@ -39,10 +41,15 @@ final class MainViewController: UIViewController {
     private let topSpacer = Spacer()
     private var wantsWeatherButton = true
     private var wantsThreeDButton = true
-    private lazy var bottomRow = HStack([leftColumn, Spacer(), rightButtons], spacing: 8, alignment: .bottom)
+    private var wantsHeadUpButton = false
+    private let restStopPanel = RestStopPanelView()
+    private lazy var bottomRow = HStack([leftColumn, Spacer(), restStopPanel, rightButtons], spacing: 8, alignment: .bottom)
     private let compassButton = CompassButton()
     private lazy var weatherButton = MapButton(symbol: "cloud.sun.fill", accessibility: L("Wetter")) { [weak self] in self?.show(.weather) }
     private lazy var threeDButton = MapButton(text: "3D") { [weak self] in self?.model.toggle3D() }
+    private lazy var headUpButton = MapButton(text: "HUD", accessibility: L("Head-up-Anzeige")) { [weak self] in self?.showHeadUp() }
+    private lazy var musicButton = MapButton(symbol: "music.note", accessibility: L("Musik")) { [weak self] in self?.show(.music) }
+    private var wantsMusicButton = true
     private lazy var locateButton = MapButton(symbol: "location.fill") { [weak self] in self?.model.recenter() }
     private lazy var etaBanner = EtaShiftBanner(model: model)
     private let roadPill = RoadNamePill()
@@ -130,15 +137,16 @@ final class MainViewController: UIViewController {
         compassButton.onTap = { [weak self] in self?.model.compassTapped() }
         rightButtons.axis = .vertical
         rightButtons.spacing = 10
-        for button in [compassButton, weatherButton, threeDButton, locateButton] { rightButtons.addArrangedSubview(button) }
+        for button in [compassButton, headUpButton, musicButton, weatherButton, threeDButton, locateButton] { rightButtons.addArrangedSubview(button) }
 
-        for view in [hud, hazardRow, deadReckoningRow, motorwayRow, searchPanel, offlineRow, pickingRow,
+        for view in [hud, hazardRow, sunGlareRow, deadReckoningRow, motorwayRow, searchPanel, offlineRow, pickingRow,
                      topSpacer, bottomRow, etaBanner, roadRow, navBottomBar, routePanel] {
             column.addArrangedSubview(view)
         }
         // Alles, was nur zeitweise erscheint, startet unsichtbar — sonst stehen beim Start leere Balken da.
-        for view in [hud, hazardRow, deadReckoningRow, motorwayRow, offlineRow, pickingRow,
-                     etaBanner, roadRow, navBottomBar, routePanel, speedIndicator, carButton, compassButton] {
+        for view in [hud, hazardRow, sunGlareRow, deadReckoningRow, motorwayRow, offlineRow, pickingRow,
+                     etaBanner, roadRow, navBottomBar, routePanel, speedIndicator, carButton, compassButton,
+                     headUpButton, musicButton, restStopPanel] {
             view.isHidden = true
         }
 
@@ -201,10 +209,19 @@ final class MainViewController: UIViewController {
         let rowHeight = column.bounds.height - used
         let slot: CGFloat = 48 + leftButtons.spacing
 
-        // Rechts: Kompass + Standort immer, dann 3D, zuletzt Wetter.
+        // Rastanlagen unten rechts: so viele, wie in die Höhe passen.
+        restStopPanel.availableHeight = max(0, rowHeight)
+
+        // Rechts: Kompass + Standort immer, dann HUD (Navigation), 3D, zuletzt Wetter.
         let rightEssentials: [UIView] = [compassButton, locateButton]
         let rightFixed = rightEssentials.filter { !$0.isHidden }.count
         var rightRoom = Int(((rowHeight + rightButtons.spacing) / slot).rounded(.down)) - rightFixed
+        let showHeadUp = wantsHeadUpButton && rightRoom > 0
+        if showHeadUp { rightRoom -= 1 }
+        if headUpButton.isHidden == showHeadUp { headUpButton.isHidden = !showHeadUp }
+        let showMusic = wantsMusicButton && rightRoom > 0
+        if showMusic { rightRoom -= 1 }
+        if musicButton.isHidden == showMusic { musicButton.isHidden = !showMusic }
         let showThreeD = wantsThreeDButton && rightRoom > 0
         if showThreeD { rightRoom -= 1 }
         let showWeather = wantsWeatherButton && rightRoom > 0
@@ -301,6 +318,14 @@ final class MainViewController: UIViewController {
         } else {
             hazardRow.setVisible(false)
         }
+        if nav, model.sunGlare {
+            sunGlarePill.set(L("Tief stehende Sonne – Blendgefahr"), icon: "sun.max.fill",
+                             font: Theme.font(.footnote, .semibold), color: .black,
+                             fill: UIColor(red: 1, green: 0.72, blue: 0.2, alpha: 1))
+            sunGlareRow.setVisible(true)
+        } else {
+            sunGlareRow.setVisible(false)
+        }
         if nav, let reckoning = model.deadReckoning {
             deadReckoningPill.set(reckoning.inTunnel ? L("Tunnel – Position geschätzt") : L("Kein GPS – Position geschätzt"),
                                   icon: reckoning.inTunnel ? "road.lanes" : "location.slash.fill",
@@ -347,6 +372,14 @@ final class MainViewController: UIViewController {
         compassButton.set(direction: model.mapDirection, northUp: model.northUpNavigation)
         wantsWeatherButton = settings.weatherButton
         wantsThreeDButton = settings.mapEngine.supports3D
+        wantsHeadUpButton = nav
+        wantsMusicButton = settings.musicButton
+        if nav, !model.restStopsAhead.isEmpty {
+            restStopPanel.update(model.restStopsAhead, settings: settings)
+            restStopPanel.setHidden(false, animated: true)
+        } else {
+            restStopPanel.setHidden(true, animated: true)
+        }
         threeDButton.set(symbol: nil, text: model.is3DEnabled ? "2D" : "3D")
         locateButton.isHidden = model.followEnabled
 
@@ -401,6 +434,11 @@ final class MainViewController: UIViewController {
     }
 
     // MARK: Blätter
+
+    private func showHeadUp() {
+        guard model.navigationActive, presentedViewController == nil else { return }
+        present(HeadUpViewController(model: model), animated: true)
+    }
 
     private func handleSheets() {
         // Deep Link / Kurzbefehl: `.some(nil)` = alle Blätter schließen.
@@ -499,6 +537,7 @@ final class MainViewController: UIViewController {
         case .parking: controller = ParkingViewController(model: model); detents = [.medium, .large]
         case .arrivalPlanner: controller = ArrivalPlannerViewController(model: model); detents = [.medium, .large]
         case .markers: controller = MarkersViewController(model: model); detents = [.medium, .large]
+        case .music: controller = MusicViewController(model: model); detents = [.medium, .large]
         }
         activeSheet = sheet
         let nav = presentSheet(controller, detents: detents) { [weak self] in

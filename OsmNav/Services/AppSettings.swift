@@ -253,6 +253,18 @@ final class AppSettings {
     @Live var maneuverArrow: Bool { didSet { defaults.set(maneuverArrow, forKey: "maneuver_arrow") } }
     /** Auf der Autobahn: nächste Ausfahrten und Rastanlagen. */
     @Live var motorwayBar: Bool { didSet { defaults.set(motorwayBar, forKey: "motorway_bar") } }
+    /** Auf der Autobahn: nächste Rastanlagen mit Symbolen (Tanken, Essen, WC …) unten rechts. */
+    @Live var restAreaPanel: Bool { didSet { defaults.set(restAreaPanel, forKey: "rest_area_panel") } }
+    /** Head-up-Anzeige gespiegelt (Spiegelung in der Windschutzscheibe). */
+    @Live var headUpMirror: Bool { didSet { defaults.set(headUpMirror, forKey: "head_up_mirror") } }
+    /** Musik-Knopf auf der Karte (steuert die Musik-App). */
+    @Live var musicButton: Bool { didSet { defaults.set(musicButton, forKey: "music_button") } }
+    /** Sekunden je Tipp auf Vor-/Zurückspulen. */
+    @Live var musicSkipSeconds: Int { didSet { defaults.set(musicSkipSeconds, forKey: "music_skip_seconds") } }
+    /** Album/Playlist aus LumoGo in zufälliger Reihenfolge starten. */
+    @Live var musicShuffle: Bool { didSet { defaults.set(musicShuffle, forKey: "music_shuffle") } }
+    /** „Als Nächstes“ im Musik-Blatt zeigen. */
+    @Live var musicShowNext: Bool { didSet { defaults.set(musicShowNext, forKey: "music_show_next") } }
     /** Ohne GPS (Tunnel) Position entlang der Route weiterrechnen. */
     @Live var tunnelMode: Bool { didSet { defaults.set(tunnelMode, forKey: "tunnel_mode") } }
     /** Parkplatz bei Ankunft merken, Auto-Symbol auf der Karte. */
@@ -335,6 +347,8 @@ final class AppSettings {
     }
     /** Scharfe Kurven (aus der Routenlinie) außerorts ansagen. */
     @Live var curveWarnings: Bool { didSet { defaults.set(curveWarnings, forKey: "curve_warnings") } }
+    /** Hinweis + Ansage, wenn tief stehende Sonne von vorn blendet. */
+    @Live var sunGlareWarning: Bool { didSet { defaults.set(sunGlareWarning, forKey: "sun_glare_warning") } }
     /** „Route offline sichern“ im Routen-Panel (Korridor-Paket entlang der Route). */
     @Live var routeOffline: Bool { didSet { defaults.set(routeOffline, forKey: "route_offline") } }
     /** „Ankommen um …“ im Routen-Panel (Losfahrzeit + Erinnerung). */
@@ -410,6 +424,12 @@ final class AppSettings {
         junctionView = defaults.object(forKey: "junction_view") as? Bool ?? true
         maneuverArrow = defaults.object(forKey: "maneuver_arrow") as? Bool ?? true
         motorwayBar = defaults.object(forKey: "motorway_bar") as? Bool ?? true
+        restAreaPanel = defaults.object(forKey: "rest_area_panel") as? Bool ?? true
+        headUpMirror = defaults.object(forKey: "head_up_mirror") as? Bool ?? true
+        musicButton = defaults.object(forKey: "music_button") as? Bool ?? true
+        musicSkipSeconds = defaults.object(forKey: "music_skip_seconds") as? Int ?? 15
+        musicShuffle = defaults.object(forKey: "music_shuffle") as? Bool ?? false
+        musicShowNext = defaults.object(forKey: "music_show_next") as? Bool ?? true
         tunnelMode = defaults.object(forKey: "tunnel_mode") as? Bool ?? true
         parkingMemory = defaults.object(forKey: "parking_memory") as? Bool ?? true
         sharedPlaces = defaults.object(forKey: "shared_places") as? Bool ?? true
@@ -455,6 +475,7 @@ final class AppSettings {
         speedToleranceRural = defaults.object(forKey: "speed_tol_rural") as? Int ?? 5
         speedToleranceMotorway = defaults.object(forKey: "speed_tol_motorway") as? Int ?? 8
         curveWarnings = defaults.object(forKey: "curve_warnings") as? Bool ?? true
+        sunGlareWarning = defaults.object(forKey: "sun_glare_warning") as? Bool ?? true
         calendarTrips = defaults.object(forKey: "calendar_trips") as? Bool ?? true
         departureBuffer = defaults.object(forKey: "departure_buffer") as? Int ?? 10
         fuelConsumption = defaults.object(forKey: "fuel_consumption") as? Double ?? 6.5
@@ -545,6 +566,12 @@ final class AppSettings {
         junctionView = true
         maneuverArrow = true
         motorwayBar = true
+        restAreaPanel = true
+        headUpMirror = true
+        musicButton = true
+        musicSkipSeconds = 15
+        musicShuffle = false
+        musicShowNext = true
         tunnelMode = true
         parkingMemory = true
         sharedPlaces = true
@@ -583,6 +610,7 @@ final class AppSettings {
         speedToleranceRural = 5
         speedToleranceMotorway = 8
         curveWarnings = true
+        sunGlareWarning = true
         calendarTrips = true
         departureBuffer = 10
         fuelConsumption = 6.5

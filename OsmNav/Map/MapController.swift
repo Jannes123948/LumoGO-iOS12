@@ -226,11 +226,29 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
 
     func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
         self.style = style
+        styleRetries = 0
         setupSources(style)
         if appearance.widerMotorways { emphasizeMotorwayWidth(style) }
         if appearance.emphasizeStreetNames { emphasizeStreetNameLabels(style) }
         applyBuildings(style)
         redrawAll()
+    }
+
+    /** Fehlgeschlagene Stil-Ladeversuche hintereinander (siehe mapViewDidFailLoadingMap). */
+    private var styleRetries = 0
+
+    /**
+     * Kartenstil nicht geladen (kurz kein Netz, Server langsam, offline ohne Paket): Ohne Stil gibt es
+     * keine eigenen Ebenen — Ziel-Pin, Route und Favoriten blieben bis zum App-Neustart unsichtbar.
+     * Deshalb mit wachsendem Abstand neu laden (3, 6, 9 … s, höchstens 8-mal hintereinander).
+     */
+    func mapViewDidFailLoadingMap(_ mapView: MLNMapView, withError error: Error) {
+        guard style == nil, styleRetries < 8, let url = currentStyleURL else { return }
+        styleRetries += 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + Double(styleRetries) * 3) { [weak self, weak mapView] in
+            guard let self, let mapView, self.style == nil, self.currentStyleURL == url else { return }
+            mapView.reloadStyle(nil)
+        }
     }
 
     func mapView(_ mapView: MLNMapView, regionWillChangeWith reason: MLNCameraChangeReason, animated: Bool) {
@@ -766,6 +784,46 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
     var visibleBounds: BoundingBox? {
         guard let bounds = mapView?.visibleCoordinateBounds else { return nil }
         return BoundingBox(south: bounds.sw.latitude, north: bounds.ne.latitude, west: bounds.sw.longitude, east: bounds.ne.longitude)
+    }
+
+    /**
+     * Punkte (Route) ins Bild holen, mit Rändern für die Bedienelemente. Die Ränder schrumpfen, wenn
+     * die Karte wenig Platz hat (Querformat, kleines iPhone, eingerückter Navi-Pfeil) — sonst bleibt
+     * keine Fläche übrig und MapLibre zoomt auf die ganze Welt heraus. Ungültige Punkte zählen nicht.
+     */
+    func fit(_ points: [LatLon], top: CGFloat, bottom: CGFloat, side: CGFloat) {
+        guard let mapView, mapView.bounds.width > 0, mapView.bounds.height > 0 else { return }
+        let valid = points.filter {
+            $0.latitude.isFinite && $0.longitude.isFinite && abs($0.latitude) <= 85 && abs($0.longitude) <= 180
+                && !($0.latitude == 0 && $0.longitude == 0)
+        }
+        guard !valid.isEmpty else { return }
+        let inset = mapView.contentInset
+        let freeHeight = max(mapView.bounds.height - inset.top - inset.bottom, 1)
+        let freeWidth = max(mapView.bounds.width - inset.left - inset.right, 1)
+        // Ränder zusammen höchstens 60 % der freien Höhe bzw. 40 % der freien Breite.
+        let vertical = min(1, freeHeight * 0.6 / max(top + bottom, 1))
+        let horizontal = min(1, freeWidth * 0.4 / max(2 * side, 1))
+        let padding = UIEdgeInsets(top: top * vertical, left: side * horizontal, bottom: bottom * vertical, right: side * horizontal)
+        if valid.count >= 2 {
+            var coords = valid.map(\.coordinate)
+            let camera = mapView.cameraThatFitsShape(MLNPolyline(coordinates: &coords, count: UInt(coords.count)),
+                                                     direction: 0, edgePadding: padding)
+            if camera.altitude.isFinite, camera.altitude > 50, camera.altitude < 15_000_000,
+               CLLocationCoordinate2DIsValid(camera.centerCoordinate) {
+                puckAnimation?.camera = nil
+                mapView.setCamera(camera, animated: true)
+                return
+            }
+        }
+        // Ersatz (ein Punkt oder unbrauchbare Kamera): Mitte + Zoom selbst aus der Ausdehnung.
+        let lats = valid.map(\.latitude), lons = valid.map(\.longitude)
+        let south = lats.min()!, north = lats.max()!, west = lons.min()!, east = lons.max()!
+        let center = LatLon((south + north) / 2, (west + east) / 2)
+        let span = max(GeoUtils.distanceMeters(LatLon(south, west), LatLon(north, east)), 300)
+        let room = Double(max(min(freeWidth - padding.left - padding.right, freeHeight - padding.top - padding.bottom), 80))
+        let zoom = log2(cos(center.latitude * .pi / 180) * 2 * .pi * 6_378_137 / (512 * span / room))
+        ease(center: center, zoom: zoom.isFinite ? min(max(zoom, 3), 17) : 12, heading: 0)
     }
 
     /** Animierte Kamerafahrt; nicht gesetzte Werte bleiben wie aktuell. */

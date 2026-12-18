@@ -62,6 +62,13 @@ Beenden, Wie geht es weiter, Markieren).
 | OSM-Wechsel bei „Komplett offline“ nur mit Rückfrage (OSM gibt es offline nicht) | `SettingsViewController.confirmOsmOnline` |
 | Hinweise nicht als Buchstaben-Säule / „…“ | `PillView.updateMaxWidth` (Fensterbreite), Toast `preferredMaxLayoutWidth` |
 | Keine stehenden Lade-Kreise in Knöpfen | `FilledButton` (nur start/stop, `hidesWhenStopped = true`) |
+| Head-up-Anzeige (HUD-Knopf rechts, nur Navigation; gespiegelt, quer kompakt) | `UI/Main/HeadUpViewController.swift`, `AppSettings.headUpMirror` |
+| Blendwarnung (Sonne < 15° in Fahrtrichtung, nicht bei Bewölkung laut Routen-Wetter) | `Util/SunPosition.swift`, `AppModel.updateSunGlare`, Pille `sunGlareRow` |
+| Rastanlagen unten rechts mit Symbolen (Tanken/Laden/Essen/Café/WC/P) | `MotorwayInfo.fetchAmenities/upcomingRestStops`, `RestStopPanelView` (NavViews), `AppSettings.restAreaPanel`; Autobahn-Leiste zeigt dann nur Ausfahrten |
+| Musik-Knopf + Musik-Blatt (nur Musik-App von Apple, `systemMusicPlayer`; Spotify nicht steuerbar) | `Services/MusicControl.swift`, `UI/Sheets/MusicViewController.swift`, Einstellungen → Musik; „Als Nächstes“ nur bei in LumoGo gestarteten Alben/Playlists; `NSAppleMusicUsageDescription` |
+| Karte zoomte beim Routen-Einpassen ganz heraus (feste Ränder > Kartenhöhe, z. B. quer) | `MapController.fit` (Ränder schrumpfen, ungültige Punkte raus, Ersatz-Zoom) |
+| Pin/Route fehlten nach fehlgeschlagenem Stil-Laden | `MapController.mapViewDidFailLoadingMap` (neu laden, 3/6/9 … s) |
+| Sperrbildschirm „Wie Musik-Player“: Hinweis bei laufender Musik (dann Mitteilung), erneuter Versuch bei Startfehler | `LockScreenNav.retryPlayer/onNotice` |
 
 ## Davor (SwiftUI-Phase) gebaut
 | Feature | Dateien / Stelle |
@@ -116,7 +123,12 @@ Zuletzt vorgeschlagen, noch nichts davon gebaut:
 14. Automatisch Tag/Nacht; Apple-Watch-Haptik (mit Gratis-Konto schwierig)
 Empfohlen wurden zuletzt: Nr. 1, 3, 2.
 
-## Nächste Schritte (Stand v0.4.0, 2026-12-14)
+## Nächste Schritte (Stand v0.5.0, 2026-12-18)
+- Neu in 0.5.0 auf dem iPhone 6 prüfen: HUD (gespiegelt, quer), Blendwarnung, Rastanlagen-Symbole unten rechts,
+  Musik-Blatt (Zugriffsabfrage, Cover, Spulen, „Als Nächstes“), Karte zoomt nicht mehr ganz raus, Pin erscheint.
+- Kurven-, Tunnel-, Spur- und „Route offline sichern“-Funktionen gab es schon (nicht neu vorschlagen).
+
+## Davor (Stand v0.4.0, 2026-12-14)
 - Vom Nutzer auf dem iPhone 6 bestätigen lassen: Lade-Kreise in „Auf der Route“/„Mehr“/„Starten“ weg, „Komplett
   offline“-Hinweis vollständig, Suche („Ratze“ → Ratzeburg oben), Sperrbildschirm (beide Modi), Bildrate 30/60,
   Glas-Optik (Aussehen/Ruckeln), Meiden mit ORS-Schlüssel (Nutzer muss ihn am PC holen).

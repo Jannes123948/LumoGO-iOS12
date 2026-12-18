@@ -678,3 +678,80 @@ final class FuelPriceView: UIView {
         gradient?.frame = bounds
     }
 }
+
+/**
+ * Rastanlagen voraus (unten rechts, nur auf der Autobahn): je Anlage die Symbole wie auf dem blauen
+ * Schild (Tanken, Laden, Essen, Café, WC, Parken), darunter Entfernung und Name; die nächste oben.
+ */
+final class RestStopPanelView: PassThroughView {
+    private let stack = UIStackView()
+    private var signature = ""
+    /** Freie Höhe neben den Knöpfen (setzt MainViewController); passt nicht alles, entfallen die fernsten. */
+    var availableHeight: CGFloat = .greatestFiniteMagnitude {
+        didSet { if oldValue != availableHeight { applyLimit() } }
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        stack.axis = .vertical
+        stack.spacing = 8
+        stack.alignment = .trailing
+        addSubview(stack)
+        stack.pin(to: self)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func update(_ stops: [RestStopAhead], settings: AppSettings) {
+        let style = "\(settings.largeHud)|\(settings.hudText)|\(settings.hudBackground)|\(settings.hudOpacity)"
+        let key = stops.map { "\($0.id)|\($0.distanceText)|\($0.symbols)" }.joined(separator: ";") + style
+        guard key != signature else { return }
+        signature = key
+        stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for stop in stops { stack.addArrangedSubview(card(stop, settings)) }
+        applyLimit()
+    }
+
+    private func applyLimit() {
+        var used: CGFloat = 0
+        for (index, card) in stack.arrangedSubviews.enumerated() {
+            let height = card.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height
+            used += height + (index > 0 ? stack.spacing : 0)
+            let hide = used > availableHeight
+            if card.isHidden != hide { card.isHidden = hide }
+        }
+    }
+
+    private func card(_ stop: RestStopAhead, _ settings: AppSettings) -> UIView {
+        let large = settings.largeHud
+        let text = settings.hudText
+        let panel = HudPanel(cornerRadius: 14)
+        panel.applyHud(settings)
+        let side: CGFloat = large ? 26 : 22
+        let icons = stop.symbols.prefix(5).map { name -> UIView in
+            let icon = UIImageView(image: Icon.image(name, size: side * 0.58, weight: .bold))
+            icon.tintColor = .white
+            icon.contentMode = .center
+            icon.backgroundColor = MotorwayBarView.signBlue
+            icon.layer.cornerRadius = 5
+            icon.clipsToBounds = true
+            icon.size(width: side, height: side)
+            return icon
+        }
+        let iconRow = HStack(Array(icons), spacing: 4)
+        let distance = makeLabel(stop.distanceText, font: Theme.system(large ? 18 : 15, .bold, monospaced: true), color: text)
+        distance.setContentHuggingPriority(.required, for: .horizontal)
+        distance.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let title = makeLabel(stop.title, font: Theme.system(large ? 14 : 12, .semibold), color: text.withAlphaComponent(0.85))
+        title.lineBreakMode = .byTruncatingTail
+        title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let textRow = HStack([distance, title], spacing: 6, alignment: .firstBaseline)
+        let column = VStack([iconRow, textRow], spacing: 5, alignment: .leading)
+        panel.content.addSubview(column)
+        column.pin(to: panel.content, insets: UIEdgeInsets(top: 8, left: 10, bottom: 8, right: 10))
+        panel.maxWidth(large ? 220 : 180)
+        panel.isAccessibilityElement = true
+        panel.accessibilityLabel = "\(stop.title), \(stop.distanceText)"
+        return panel
+    }
+}
