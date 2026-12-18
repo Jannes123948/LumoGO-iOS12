@@ -498,10 +498,24 @@ final class MainViewController: UIViewController {
         miniPlayerShown.toggle()
         if miniPlayerShown {
             miniPlayer.onOpen = { [weak self] in self?.show(.music) }
-            miniPlayer.onClose = { [weak self] in self?.miniPlayerShown = false; self?.refresh() }
+            miniPlayer.onMenu = { [weak self] source in self?.showMusicMenu(from: source) }
             MusicControl.shared.requestAccess { [weak self] _ in self?.refresh() }
         }
         refresh()
+    }
+
+    /** Dropdown am Zahnrad des Mini-Players (Sekunden, großer Player). */
+    private func showMusicMenu(from source: UIView) {
+        guard presentedViewController == nil else { return }
+        let menu = MusicMenuViewController(settings: settings)
+        menu.onOpenPlayer = { [weak self] in self?.show(.music) }
+        if let popover = menu.popoverPresentationController {
+            popover.sourceView = source
+            popover.sourceRect = source.bounds
+            popover.permittedArrowDirections = [.up, .down]
+            popover.delegate = self
+        }
+        present(menu, animated: true)
     }
 
     private func showHeadUp() {
@@ -669,4 +683,11 @@ final class CompassButton: UIControl {
     override var isHighlighted: Bool { didSet { alpha = isHighlighted ? 0.6 : 1 } }
 
     @objc private func tapped() { onTap?() }
+}
+
+extension MainViewController: UIPopoverPresentationControllerDelegate {
+    /** Popover auch auf dem iPhone als kleines Dropdown statt Vollbild. */
+    func adaptivePresentationStyle(for controller: UIPresentationController, traitCollection: UITraitCollection) -> UIModalPresentationStyle {
+        .none
+    }
 }

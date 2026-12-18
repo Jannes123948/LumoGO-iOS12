@@ -52,16 +52,6 @@ final class MusicViewController: FormViewController, SheetSizing {
             ]))
         }
 
-        let skipIndex = Bind<Int>(get: { [weak self] in
-            MusicSkip.options.firstIndex(of: self?.settings.musicSkipSeconds ?? 15) ?? 2
-        }, set: { [weak self] index in
-            guard MusicSkip.options.indices.contains(index) else { return }
-            self?.settings.musicSkipSeconds = MusicSkip.options[index]
-        })
-        sections.append(FormSection(id: "skip", header: L("Spulen um"), [
-            FormRow.segmented(MusicSkip.options.map { L("%lld s", $0) }, id: "skip", selection: skipIndex),
-        ]))
-
         if control.accessStatus == .authorized {
             sections.append(FormSection(id: "start", header: L("Album oder Playlist abspielen"),
                                         footer: L("Von hier gestartet, zeigt LumoGo auch das nächste Lied. Gespielt wird in der Musik-App, auch bei gesperrtem iPhone; die Navigation erscheint dann als Mitteilung auf dem Sperrbildschirm."), [
@@ -272,7 +262,8 @@ final class MusicNowPlayingView: UIView {
  */
 final class MiniPlayerView: CardView {
     var onOpen: (() -> Void)?
-    var onClose: (() -> Void)?
+    /** Zahnrad: Dropdown öffnen (Quelle für das Popover). */
+    var onMenu: ((UIView) -> Void)?
 
     private let cover = UIImageView()
     private let titleLabel = makeLabel(font: Theme.font(.subheadline, .semibold))
@@ -281,7 +272,7 @@ final class MiniPlayerView: CardView {
     private let playButton = UIButton(type: .system)
     private let forwardButton = UIButton(type: .system)
     private let nextButton = UIButton(type: .system)
-    private let closeButton = UIButton(type: .system)
+    private let menuButton = UIButton(type: .system)
     private var skipSeconds = 15
     private var shownId: MPMediaEntityPersistentID?
 
@@ -308,19 +299,19 @@ final class MiniPlayerView: CardView {
 
         for (button, symbol, size) in [(backButton, "gobackward", CGFloat(17)), (playButton, "play.fill", 22),
                                        (forwardButton, "goforward", 17), (nextButton, "forward.end.fill", 17),
-                                       (closeButton, "xmark", 13)] {
+                                       (menuButton, "gearshape.fill", 16)] {
             button.setImage(Icon.image(symbol, size: size, weight: .semibold), for: .normal)
-            button.size(width: button === closeButton ? 26 : 36, height: 44)
+            button.size(width: button === menuButton ? 32 : 36, height: 44)
         }
         nextButton.accessibilityLabel = L("Nächstes Lied")
-        closeButton.accessibilityLabel = L("Schließen")
+        menuButton.accessibilityLabel = L("Musik-Einstellungen")
         backButton.addTarget(self, action: #selector(backTapped), for: .touchUpInside)
         playButton.addTarget(self, action: #selector(playTapped), for: .touchUpInside)
         forwardButton.addTarget(self, action: #selector(forwardTapped), for: .touchUpInside)
         nextButton.addTarget(self, action: #selector(nextTapped), for: .touchUpInside)
-        closeButton.addTarget(self, action: #selector(closeTapped), for: .touchUpInside)
+        menuButton.addTarget(self, action: #selector(menuTapped), for: .touchUpInside)
 
-        let row = HStack([info, backButton, playButton, forwardButton, nextButton, closeButton], spacing: 0)
+        let row = HStack([info, backButton, playButton, forwardButton, nextButton, menuButton], spacing: 0)
         content.addSubview(row)
         row.pin(to: content, insets: UIEdgeInsets(top: 4, left: 7, bottom: 4, right: 8))
     }
@@ -337,7 +328,7 @@ final class MiniPlayerView: CardView {
             button.tintColor = Theme.tint
             button.isEnabled = now != nil
         }
-        closeButton.tintColor = Theme.secondaryLabel
+        menuButton.tintColor = Theme.secondaryLabel
         guard let now = now else {
             shownId = nil
             setPlaceholderCover()
@@ -370,9 +361,94 @@ final class MiniPlayerView: CardView {
     }
 
     @objc private func openTapped() { onOpen?() }
-    @objc private func closeTapped() { onClose?() }
+    @objc private func menuTapped() { onMenu?(menuButton) }
     @objc private func backTapped() { MusicControl.shared.skip(-Double(skipSeconds)) }
     @objc private func playTapped() { MusicControl.shared.togglePlay() }
     @objc private func forwardTapped() { MusicControl.shared.skip(Double(skipSeconds)) }
     @objc private func nextTapped() { MusicControl.shared.next() }
+}
+
+/**
+ * Dropdown am Zahnrad des Mini-Players (Popover, auch auf dem iPhone): Sekunden fürs Spulen wählen
+ * (wie in Einstellungen → Musik) und das große Musik-Blatt öffnen.
+ */
+final class MusicMenuViewController: UIViewController {
+    private let settings: AppSettings
+    var onOpenPlayer: (() -> Void)?
+    private let stack = UIStackView()
+
+    init(settings: AppSettings) {
+        self.settings = settings
+        super.init(nibName: nil, bundle: nil)
+        modalPresentationStyle = .popover
+        preferredContentSize = CGSize(width: 230, height: CGFloat(MusicSkip.options.count + 2) * 44 + 10)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = Theme.card
+        stack.axis = .vertical
+        view.addSubview(stack)
+        stack.pin(to: view.safeAreaLayoutGuide, insets: UIEdgeInsets(top: 5, left: 0, bottom: 5, right: 0))
+        rebuild()
+    }
+
+    private func rebuild() {
+        stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        let header = makeLabel(L("Spulen um"), font: Theme.font(.footnote, .semibold), color: Theme.secondaryLabel)
+        let headerRow = HStack([header], spacing: 0)
+        headerRow.isLayoutMarginsRelativeArrangement = true
+        headerRow.layoutMargins = UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)
+        header.size(height: 44)
+        stack.addArrangedSubview(headerRow)
+        for seconds in MusicSkip.options {
+            let selected = settings.musicSkipSeconds == seconds
+            stack.addArrangedSubview(row(L("%lld Sekunden", seconds), symbol: selected ? "checkmark" : nil, bold: selected) { [weak self] in
+                self?.settings.musicSkipSeconds = seconds
+                self?.dismiss(animated: true)
+            })
+        }
+        stack.addArrangedSubview(row(L("Großer Player"), symbol: "music.note.list", bold: false) { [weak self] in
+            let open = self?.onOpenPlayer
+            self?.dismiss(animated: true) { open?() }
+        })
+    }
+
+    private func row(_ title: String, symbol: String?, bold: Bool, action: @escaping () -> Void) -> UIView {
+        let button = ClosureButton(action: action)
+        button.contentHorizontalAlignment = .leading
+        button.contentEdgeInsets = UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)
+        button.setTitle(title, for: .normal)
+        button.setTitleColor(Theme.label, for: .normal)
+        button.titleLabel?.font = bold ? Theme.font(.body, .semibold) : Theme.font(.body)
+        button.size(height: 44)
+        if let symbol = symbol {
+            let icon = UIImageView(image: Icon.image(symbol, size: 15, weight: .semibold))
+            icon.tintColor = Theme.tint
+            button.addSubview(icon)
+            icon.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                icon.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: -16),
+                icon.centerYAnchor.constraint(equalTo: button.centerYAnchor),
+            ])
+        }
+        return button
+    }
+}
+
+/** UIButton mit Closure statt Target/Action. */
+final class ClosureButton: UIButton {
+    private let action: () -> Void
+
+    init(action: @escaping () -> Void) {
+        self.action = action
+        super.init(frame: .zero)
+        addTarget(self, action: #selector(tapped), for: .touchUpInside)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    @objc private func tapped() { action() }
 }

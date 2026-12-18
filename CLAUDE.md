@@ -73,7 +73,7 @@ Beenden, Wie geht es weiter, Markieren).
 | README auf Englisch (öffentliches Repo, Projektseite für HeiGIT) | `README.md` – bei neuen Funktionen dort die Feature-Liste mitpflegen |
 | 0.7.0: Ruhe-Bildschirm (Vollbild-Navi gedimmt nach N s ohne Tippen / nach Entsperren; echte Sperrbildschirm-Vollbildansicht dürfen nur Apple-Apps) | `HeadUpViewController(style: .rest)`, `MainViewController.checkRestScreen/TouchWatcher`, `AppSettings.restScreenSeconds/restScreenOnUnlock` |
 | 0.7.0: Player-Feld-Bild mit Pfeil + Entfernung | `LockScreenNav.arrowImage(_:distance:)` |
-| 0.7.0: Musik-Knopf blendet runden Mini-Player unter der Navi-Leiste ein (Route bleibt sichtbar); Tippen auf Cover/Titel → großes Blatt | `MiniPlayerView` (MusicViewController.swift), `MainViewController.toggleMiniPlayer` |
+| 0.7.0: Musik-Knopf blendet runden Mini-Player unter der Navi-Leiste ein (Route bleibt sichtbar); Tippen auf Cover/Titel → großes Blatt; Zahnrad → Dropdown (Popover) mit Sekunden + „Großer Player“ | `MiniPlayerView` (MusicViewController.swift), `MainViewController.toggleMiniPlayer` |
 | 0.7.0: Pfeilspitze des Abbiegepfeils fehlte auf iOS 12 → Fläche statt gedrehtes Symbol (**gedrehte Symbolebenen mit Bild erscheinen auf iOS 12 nicht**) | `MapController.setManeuverArrow` (Dreieck in Metern, bei Zoomänderung neu) |
 
 ## Davor (SwiftUI-Phase) gebaut

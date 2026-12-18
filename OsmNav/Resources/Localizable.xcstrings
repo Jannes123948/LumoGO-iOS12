@@ -433,6 +433,22 @@
         }
       }
     },
+    "%lld Sekunden": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Sekunden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld seconds"
+          }
+        }
+      }
+    },
     "%lld Sekunden vor": {
       "localizations": {
         "de": {
@@ -5250,6 +5266,22 @@
         }
       }
     },
+    "Großer Player": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Großer Player"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full player"
+          }
+        }
+      }
+    },
     "Gruppe": {
       "localizations": {
         "de": {
@@ -7711,6 +7743,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lower music during announcements"
+          }
+        }
+      }
+    },
+    "Musik-Einstellungen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Musik-Einstellungen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Music settings"
           }
         }
       }
