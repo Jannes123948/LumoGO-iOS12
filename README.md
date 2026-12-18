@@ -21,8 +21,9 @@ It is a hobby project: there is no App Store release, no tracking, no ads and no
 - Navigation on the lock screen (as a notification or in the media player area, with a large arrow and distance)
 - Rest screen: after a few seconds without touching the screen, or after unlocking, a dimmed full-screen view with a
   large arrow, distance and street that lights up before each turn
-- Music controls for Apple’s Music app: play/pause, previous/next song, skip by an adjustable number of
-  seconds, cover art, and “up next” for albums and playlists started from LumoGo
+- Music controls for Apple’s Music app in a small round mini player below the navigation bar (the route stays
+  visible): play/pause, next song, skip by an adjustable number of seconds, cover art; the full music sheet adds
+  previous song and “up next” for albums and playlists started from LumoGo
 
 **Planning**
 - Routing with OSRM, including alternatives and waypoints

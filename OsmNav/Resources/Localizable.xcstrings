@@ -12164,6 +12164,22 @@
         }
       }
     },
+    "Tippen für Alben und Playlists": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tippen für Alben und Playlists"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap for albums and playlists"
+          }
+        }
+      }
+    },
     "Toilette": {
       "localizations": {
         "de": {

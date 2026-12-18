@@ -264,3 +264,115 @@ final class MusicNowPlayingView: UIView {
     @objc private func forwardTapped() { MusicControl.shared.skip(Double(skipSeconds)); updateTime() }
     @objc private func nextTapped() { MusicControl.shared.next() }
 }
+
+/**
+ * Mini-Player (runde Leiste unter der Navigationsleiste): Cover, Titel, Spulen, Play/Pause, nächstes Lied.
+ * Der Musik-Knopf blendet ihn ein/aus; Tippen auf Cover/Titel öffnet das große Musik-Blatt. So bleibt die
+ * Route sichtbar, anders als beim halben Blatt.
+ */
+final class MiniPlayerView: CardView {
+    var onOpen: (() -> Void)?
+    var onClose: (() -> Void)?
+
+    private let cover = UIImageView()
+    private let titleLabel = makeLabel(font: Theme.font(.subheadline, .semibold))
+    private let artistLabel = makeLabel(font: Theme.font(.caption1))
+    private let backButton = UIButton(type: .system)
+    private let playButton = UIButton(type: .system)
+    private let forwardButton = UIButton(type: .system)
+    private let nextButton = UIButton(type: .system)
+    private let closeButton = UIButton(type: .system)
+    private var skipSeconds = 15
+    private var shownId: MPMediaEntityPersistentID?
+
+    init() {
+        super.init(cornerRadius: 26, shadowRadius: 6)
+        capsule = true
+        // So breit wie möglich (höchstens 380), auf schmalen Geräten schrumpft er mit der Spalte.
+        let width = widthAnchor.constraint(equalToConstant: 380)
+        width.priority = .defaultHigh
+        width.isActive = true
+        cover.contentMode = .scaleAspectFill
+        cover.clipsToBounds = true
+        cover.layer.cornerRadius = 19
+        cover.size(width: 38, height: 38)
+        for label in [titleLabel, artistLabel] {
+            label.lineBreakMode = .byTruncatingTail
+            label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            label.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        }
+        let texts = VStack([titleLabel, artistLabel], spacing: 0, alignment: .fill)
+        let info = HStack([cover, texts], spacing: 8)
+        info.isUserInteractionEnabled = true
+        info.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(openTapped)))
+
+        for (button, symbol, size) in [(backButton, "gobackward", CGFloat(17)), (playButton, "play.fill", 22),
+                                       (forwardButton, "goforward", 17), (nextButton, "forward.end.fill", 17),
+                                       (closeButton, "xmark", 13)] {
+            button.setImage(Icon.image(symbol, size: size, weight: .semibold), for: .normal)
+            button.size(width: button === closeButton ? 26 : 36, height: 44)
+        }
+        nextButton.accessibilityLabel = L("Nächstes Lied")
+        closeButton.accessibilityLabel = L("Schließen")
+        backButton.addTarget(self, action: #selector(backTapped), for: .touchUpInside)
+        playButton.addTarget(self, action: #selector(playTapped), for: .touchUpInside)
+        forwardButton.addTarget(self, action: #selector(forwardTapped), for: .touchUpInside)
+        nextButton.addTarget(self, action: #selector(nextTapped), for: .touchUpInside)
+        closeButton.addTarget(self, action: #selector(closeTapped), for: .touchUpInside)
+
+        let row = HStack([info, backButton, playButton, forwardButton, nextButton, closeButton], spacing: 0)
+        content.addSubview(row)
+        row.pin(to: content, insets: UIEdgeInsets(top: 4, left: 7, bottom: 4, right: 8))
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func update(_ now: MusicNowPlaying?, skipSeconds: Int, access: MPMediaLibraryAuthorizationStatus) {
+        self.skipSeconds = skipSeconds
+        backButton.accessibilityLabel = L("%lld Sekunden zurück", skipSeconds)
+        forwardButton.accessibilityLabel = L("%lld Sekunden vor", skipSeconds)
+        titleLabel.textColor = Theme.label
+        artistLabel.textColor = Theme.secondaryLabel
+        for button in [backButton, playButton, forwardButton, nextButton] {
+            button.tintColor = Theme.tint
+            button.isEnabled = now != nil
+        }
+        closeButton.tintColor = Theme.secondaryLabel
+        guard let now = now else {
+            shownId = nil
+            setPlaceholderCover()
+            titleLabel.text = access == .authorized ? L("Keine Musik") : L("Zugriff auf Musik erlauben")
+            artistLabel.text = L("Tippen für Alben und Playlists")
+            playButton.setImage(Icon.image("play.fill", size: 22, weight: .semibold), for: .normal)
+            return
+        }
+        if now.id != shownId {
+            shownId = now.id
+            if let artwork = now.artwork {
+                cover.image = artwork
+                cover.contentMode = .scaleAspectFill
+                cover.backgroundColor = .clear
+            } else {
+                setPlaceholderCover()
+            }
+        }
+        titleLabel.text = now.title
+        artistLabel.text = now.artist
+        playButton.setImage(Icon.image(now.isPlaying ? "pause.fill" : "play.fill", size: 22, weight: .semibold), for: .normal)
+        playButton.accessibilityLabel = now.isPlaying ? L("Pause") : L("Abspielen")
+    }
+
+    private func setPlaceholderCover() {
+        cover.image = Icon.image("music.note", size: 18, weight: .semibold)
+        cover.contentMode = .center
+        cover.tintColor = .white
+        cover.backgroundColor = UIColor(red: 0.98, green: 0.24, blue: 0.35, alpha: 1)
+    }
+
+    @objc private func openTapped() { onOpen?() }
+    @objc private func closeTapped() { onClose?() }
+    @objc private func backTapped() { MusicControl.shared.skip(-Double(skipSeconds)) }
+    @objc private func playTapped() { MusicControl.shared.togglePlay() }
+    @objc private func forwardTapped() { MusicControl.shared.skip(Double(skipSeconds)) }
+    @objc private func nextTapped() { MusicControl.shared.next() }
+}

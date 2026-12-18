@@ -59,7 +59,10 @@ final class MainViewController: UIViewController {
     private lazy var weatherButton = MapButton(symbol: "cloud.sun.fill", accessibility: L("Wetter")) { [weak self] in self?.show(.weather) }
     private lazy var threeDButton = MapButton(text: "3D") { [weak self] in self?.model.toggle3D() }
     private lazy var headUpButton = MapButton(text: "HUD", accessibility: L("Head-up-Anzeige")) { [weak self] in self?.showHeadUp() }
-    private lazy var musicButton = MapButton(symbol: "music.note", accessibility: L("Musik")) { [weak self] in self?.show(.music) }
+    private lazy var musicButton = MapButton(symbol: "music.note", accessibility: L("Musik")) { [weak self] in self?.toggleMiniPlayer() }
+    private let miniPlayer = MiniPlayerView()
+    private lazy var miniPlayerRow = miniPlayer.centeredRow()
+    private var miniPlayerShown = false
     private var wantsMusicButton = true
     private lazy var locateButton = MapButton(symbol: "location.fill") { [weak self] in self?.model.recenter() }
     private lazy var etaBanner = EtaShiftBanner(model: model)
@@ -188,12 +191,12 @@ final class MainViewController: UIViewController {
         rightButtons.spacing = 10
         for button in [compassButton, headUpButton, musicButton, weatherButton, threeDButton, locateButton] { rightButtons.addArrangedSubview(button) }
 
-        for view in [hud, hazardRow, sunGlareRow, deadReckoningRow, motorwayRow, searchPanel, offlineRow, pickingRow,
+        for view in [hud, miniPlayerRow, hazardRow, sunGlareRow, deadReckoningRow, motorwayRow, searchPanel, offlineRow, pickingRow,
                      topSpacer, bottomRow, etaBanner, roadRow, navBottomBar, routePanel] {
             column.addArrangedSubview(view)
         }
         // Alles, was nur zeitweise erscheint, startet unsichtbar — sonst stehen beim Start leere Balken da.
-        for view in [hud, hazardRow, sunGlareRow, deadReckoningRow, motorwayRow, offlineRow, pickingRow,
+        for view in [hud, miniPlayerRow, hazardRow, sunGlareRow, deadReckoningRow, motorwayRow, offlineRow, pickingRow,
                      etaBanner, roadRow, navBottomBar, routePanel, speedIndicator, carButton, compassButton,
                      headUpButton, musicButton, restStopPanel] {
             view.isHidden = true
@@ -423,6 +426,12 @@ final class MainViewController: UIViewController {
         wantsThreeDButton = settings.mapEngine.supports3D
         wantsHeadUpButton = nav
         wantsMusicButton = settings.musicButton
+        if miniPlayerShown, !settings.musicButton { miniPlayerShown = false }
+        if miniPlayerShown {
+            miniPlayer.update(MusicControl.shared.nowPlaying, skipSeconds: settings.musicSkipSeconds,
+                              access: MusicControl.shared.accessStatus)
+        }
+        if miniPlayerRow.isHidden == miniPlayerShown { miniPlayerRow.setVisible(miniPlayerShown) }
         if nav, !model.restStopsAhead.isEmpty {
             restStopPanel.update(model.restStopsAhead, settings: settings)
             restStopPanel.setHidden(false, animated: true)
@@ -483,6 +492,17 @@ final class MainViewController: UIViewController {
     }
 
     // MARK: Blätter
+
+    /** Musik-Knopf: Mini-Player unter der Navigationsleiste ein-/ausblenden (Route bleibt sichtbar). */
+    private func toggleMiniPlayer() {
+        miniPlayerShown.toggle()
+        if miniPlayerShown {
+            miniPlayer.onOpen = { [weak self] in self?.show(.music) }
+            miniPlayer.onClose = { [weak self] in self?.miniPlayerShown = false; self?.refresh() }
+            MusicControl.shared.requestAccess { [weak self] _ in self?.refresh() }
+        }
+        refresh()
+    }
 
     private func showHeadUp() {
         guard model.navigationActive, presentedViewController == nil else { return }
