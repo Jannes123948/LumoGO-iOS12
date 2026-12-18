@@ -1,71 +1,133 @@
-# LumoGo (iOS)
+# LumoGo for iOS 12
 
-Die iOS-App heißt **LumoGo** (Anzeigename unter dem Icon). Intern heißen Projekt, Target und
-Bundle-ID weiter `OsmNav`/`com.jannehorst.osmnav` — eine neue Bundle-ID wäre für iOS eine neue App
-(Favoriten/Einstellungen weg).
+**LumoGo** is a free, non-commercial turn-by-turn navigation app built entirely on **OpenStreetMap** data.
+This edition is written in UIKit and runs on **iOS 12 and later**. It is developed and tested on an iPhone 6,
+so older devices that can no longer run current navigation apps stay useful in the car.
 
+It is a hobby project: there is no App Store release, no tracking, no ads and no account.
 
-**iOS-12-Ausgabe** (UIKit, Minimum **iOS 12**) — abgeleitet von der SwiftUI-Version für iOS 16
-(Basis-Commit 71deabc), Funktionen 1:1 gleich, ohne Liquid Glass. Karte: MapLibre Native iOS 6.31.0
-(Swift Package, wird von Xcode beim ersten Öffnen automatisch geladen). Kartenkacheln: OpenFreeMap,
-Routing: OSRM, Suche: Nominatim + Overpass.
+➡️ **Download:** the latest `LumoGo.ipa` is on the [Releases page](https://github.com/Jannes123948/LumoGO-iOS12/releases).
 
-Was es unter iOS 12 nicht gibt und deshalb fehlt: Widgets, Live-Aktivität (Sperrbildschirm/Dynamic
-Island), App Intents. Siri läuft stattdessen über „Zu Siri hinzufügen“ (Einstellungen → Navigation →
-„Siri & Teilen“). Symbole: ab iOS 13 SF Symbols, unter iOS 12 Material Icons (`Resources/Fonts`,
-Zuordnung in `UI/IconMap.swift`). Hell/Dunkel steuert die App selbst (`UI/Theme.swift`).
+## Features
 
-## Öffnen & starten
-1. `OsmNav.xcodeproj` in Xcode öffnen (Swift Package „MapLibre“ wird automatisch aufgelöst).
-2. Targets **OsmNav** UND **LumoGoShare** → *Signing & Capabilities* → jeweils eigenes
-   Team wählen (für echtes iPhone nötig; ggf. Bundle-IDs `com.jannehorst.osmnav` /
-   `….osmnav.share` anpassen — die Erweiterungs-ID muss mit der App-ID beginnen). Beide nutzen die
-   App Group `group.com.jannehorst.osmnav` (geteilte Orte) — Xcode legt sie beim
-   automatischen Signieren an; bei geänderter Bundle-ID auch die Gruppe in `OsmNav.entitlements`,
-   `LumoGoShare.entitlements` und `Shared/NavWidgetState.swift` anpassen.
-   Ohne Mac: GitHub Actions (`.github/workflows/build-ipa.yml`, Xcode 16) baut eine unsignierte IPA
-   zum Sideloaden (AltStore/Sideloadly); das Build-Log liegt als Artefakt bei.
-3. Gerät/Simulator wählen → Run (⌘R). Im Simulator Standort über *Features → Location* setzen.
+**Navigation**
+- Turn-by-turn guidance with voice announcements (German and English)
+- Lane arrows, motorway exit hints and a motorway bar with upcoming exits and junctions
+- Rest areas ahead in the bottom right corner, with symbols for fuel, charging, food, café, toilets and parking
+- Warnings for sharp curves, speed limits (with a tolerance per road type), hazards and a break reminder
+- Sun glare warning when the sun is low in the direction of travel (calculated on the device)
+- Tunnel mode: the position keeps moving along the route when GPS drops out
+- Head-up display: a simplified, mirrored view for reflecting the screen in the windscreen at night
+- Navigation on the lock screen (as a notification or in the media player area)
+- Music controls for Apple’s Music app: play/pause, previous/next song, skip by an adjustable number of
+  seconds, cover art, and “up next” for albums and playlists started from LumoGo
 
-## Struktur (`OsmNav/`)
-| Ordner | Inhalt (Android-Pendant) |
+**Planning**
+- Routing with OSRM, including alternatives and waypoints
+- Avoid tolls, motorways or ferries (via openrouteservice or Valhalla)
+- Weather along the route at the time you will be there (Open-Meteo)
+- Elevation profile, search along the route, parking near the destination, arrival planner
+- Search with Photon and Nominatim (nearby results first) and points of interest from Overpass
+
+**Offline**
+- Offline map packages for the vector map
+- Offline routing with a built-in router on a downloaded road network
+- “Save route offline” downloads the map along a route with one tap; a fully offline mode is available
+
+**Places and trips**
+- Favourites, custom map markers with warnings, search history
+- Trip log with statistics
+- Backup and restore as a file
+- Share extension: take over places from Apple Maps, Google Maps and other apps
+- Siri shortcuts via “Add to Siri”
+
+**Look**
+- Two map types: vector map (MapLibre, with 3D buildings) or the classic OpenStreetMap raster map
+- Light and dark mode, accent colours, 30 or 60 fps
+- Optional “glass” look (beta)
+
+## Installing
+
+1. Download `LumoGo.ipa` from the [Releases page](https://github.com/Jannes123948/LumoGO-iOS12/releases).
+2. Install it with a sideloading tool such as **AltStore** or **Sideloadly** and a free Apple ID.
+   With a free Apple ID the app has to be re-signed every 7 days.
+
+Requirements: iOS 12.0 or later (iPhone 5s and newer).
+
+To avoid roads, LumoGo can use your own free [openrouteservice](https://openrouteservice.org) API key
+(Settings → Navigation → Avoid on route). The sign-up page does not work in Safari on iOS 12, so create the key on a computer.
+
+## Limitations
+
+- No CarPlay (it needs a navigation entitlement from Apple) and no picture-in-picture (iOS allows it only for video).
+- No widgets, Live Activities or App Intents, because they need iOS 14 or 16. Siri works through “Add to Siri” instead.
+- Only Apple’s Music app can be controlled. iOS does not allow other apps to control Spotify and similar apps.
+- The OpenStreetMap raster map is online only; offline packages exist for the vector map.
+- iOS 12 cannot connect to servers that only support TLS 1.3. For this reason the public OSRM servers are
+  reached over plain HTTP on iOS 12 and 13.
+- Built with a free Apple developer account, so there is no iCloud sync. Use the backup file instead.
+
+## Data and services
+
+LumoGo would not exist without these open projects and services. Thank you!
+
+| Purpose | Service |
 |---|---|
-| `App/` | `AppDelegate` (Einstieg), `AppModel` (Logik aus `MainActivity.kt`), Siri (`Shortcuts.swift`) |
-| `Model/`, `Util/` | `LatLon`, OSRM-Modelle, `GeoUtils`, `FormatUtils` |
-| `Network/` | `OsrmClient`, `NominatimClient`, `OverpassClient`, `PoiSearchClient`/`SearchFetcher` |
-| `Routing/` | `RouteProgressTracker`, `InstructionFormatter`, Icons, NavZoom, BearingFilter, RoadSnapper, Höhenprofil |
-| `Stores/` | Favoriten, Suchverlauf, Fahrtenbuch (UserDefaults), Offline-Suchdaten (JSON) |
-| `Services/` | Einstellungen, Standort (CoreLocation), Sprachausgabe (AVSpeechSynthesizer) |
-| `Map/` | `MapController` (MapLibre-Quellen/Layer/Kamera) |
-| `Offline/` | Offline-Kartenpakete (`MLNOfflineStorage`), Straßennetz + Offline-Router |
-| `UI/` | UIKit-Oberfläche: Bausteine (`Theme`, `Icon`, `Form`, `Sheet`, `Charts`, `ColorWheel`), `Main/` (Karte, Panels), `Sheets/`, `Settings/` |
+| Map data | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors |
+| Vector map tiles | [OpenFreeMap](https://openfreemap.org) |
+| Raster map tiles | [OpenStreetMap](https://www.openstreetmap.org) tile servers |
+| Map rendering | [MapLibre Native](https://maplibre.org) 6.31 |
+| Routing | [OSRM](https://project-osrm.org) (FOSSGIS servers) |
+| Avoiding roads | [openrouteservice](https://openrouteservice.org) by [HeiGIT](https://heigit.org), [Valhalla](https://github.com/valhalla/valhalla) (FOSSGIS) |
+| Search | [Photon](https://photon.komoot.io), [Nominatim](https://nominatim.org) |
+| Points of interest, speed limits, rest areas | [Overpass API](https://overpass-api.de) |
+| Weather | [Open-Meteo](https://open-meteo.com) |
+| Fuel prices (Germany) | [Tankerkönig](https://creativecommons.tankerkoenig.de) |
+| Icons on iOS 12 | [Material Icons](https://fonts.google.com/icons) (Apache 2.0); SF Symbols on iOS 13+ |
 
-Außerdem: `LumoGoShare/` = Teilen-Erweiterung (Orte aus Apple Karten, Google Maps & Co.
-übernehmen), `Shared/` = Code für App UND Erweiterung (`L()`/`Fmt` statt `String(localized:)`/`.formatted`,
-`Job`/`Future` statt async/await, `lumogo://`-Links, geteilte Orte).
+## For developers
 
-**Sprachen**: Deutsch (Quellsprache) und Englisch — Einstellungen → „Sprache“ (gilt ab dem nächsten Start).
-Übersetzungen in den String-Katalogen `OsmNav/Resources/Localizable.xcstrings` und
-`LumoGoShare/Localizable.xcstrings` (Schlüssel = deutscher Text in `L("…")`, Platzhalter `%@`/`%lld`). Nach neuen
-Texten: `python3 Tools/l10n_keys.py .` (zeigt `L("…")`-Schlüssel, die im Katalog fehlen; Xcode
-extrahiert `L()` nicht selbst — neue Einträge mit `de` + `en` von Hand bzw. per Skript ergänzen).
+The project is called `OsmNav` internally (bundle ID `com.jannehorst.osmnav`). Changing the bundle ID would make iOS
+treat it as a new app and lose favourites and settings. This iOS 12 edition was derived from the SwiftUI version
+for iOS 16 (base commit 71deabc) and replaces SwiftUI, Combine and async/await with UIKit and small helpers.
 
-Das Xcode-Projekt nutzt „synchronisierte Ordner“ (Xcode 16): neue Dateien in `OsmNav/`, `Shared/` und `LumoGoShare/` werden
-automatisch mitgebaut, ohne sie im Projekt eintragen zu müssen.
+### Building
 
-## Unterschiede zur Android-Version
-- **Zwei Karten wie auf Android** (Einstellungen → „Karte“): Vektorkarte (MapLibre, 3D) oder
-  klassische OpenStreetMap-Karte (2D, nordausgerichtet, dunkel = invertierte Farben). osmdroid gibt
-  es nicht für iOS — die OSM-Kacheln werden ebenfalls über MapLibre angezeigt (`Resources/osm_raster_*.json`),
-  dadurch funktionieren Route/Navigation in beiden ohne doppelten Code. Offline-Kartenpakete gibt
-  es wie auf Android nur für die Vektorkarte (OSM-Server verbietet Massen-Downloads).
-- **Offline-Routing ohne BRouter** (das gibt es nur für Android): Beim Download eines Kartenpakets
-  lädt die App zusätzlich das Straßennetz (Overpass) und routet ohne Internet mit einem eigenen
-  A*-Router (`Offline/OfflineRouter.swift`) inkl. selbst erzeugter Abbiegehinweise. Keine
-  Fahrstreifen-Empfehlung, keine Alternativrouten, Fahrzeiten nur geschätzt (Tempo je Straßenklasse/
-  `maxspeed`).
-- **Kein CarPlay**: bräuchte ein von Apple freizuschaltendes Navigations-Entitlement.
-- **Kein Bild-im-Bild**: iOS erlaubt PiP nur für Video. Stattdessen laufen Standort und
-  Sprachansagen bei aktiver Navigation im Hintergrund weiter (`UIBackgroundModes`).
-- **Offline-Downloads** pausieren, wenn die App verlassen wird (kein Foreground-Service wie auf Android).
-- UI nur auf Deutsch.
+- **With a Mac:** open `OsmNav.xcodeproj` in Xcode 16. The MapLibre Swift package is resolved automatically.
+  Choose your own team for the targets **OsmNav** and **LumoGoShare** under *Signing & Capabilities*.
+  Both use the app group `group.com.jannehorst.osmnav`. If you change the bundle IDs, also change the group in
+  `OsmNav.entitlements`, `LumoGoShare.entitlements` and `Shared/NavWidgetState.swift`.
+- **Without a Mac:** every push to `main` runs `.github/workflows/build-ipa.yml`, which builds an unsigned IPA
+  for sideloading. The IPA and the build log are attached as artifacts.
+
+New files in `OsmNav/`, `Shared/` and `LumoGoShare/` are compiled automatically (Xcode 16 synchronized folders).
+
+### Structure (`OsmNav/`)
+
+| Folder | Contents |
+|---|---|
+| `App/` | `AppDelegate` (entry point), `AppModel` (app logic), Siri shortcuts |
+| `Model/`, `Util/` | `LatLon`, OSRM models, geo and format helpers, sun position |
+| `Network/` | OSRM, Nominatim, Photon, Overpass and POI search clients |
+| `Routing/` | Route progress, instructions, lanes, motorway info, hazards, speed limits, avoiding roads, elevation |
+| `Stores/` | Favourites, markers, search history, trip log, offline search data, backup |
+| `Services/` | Settings, location, speech, lock screen navigation, music control |
+| `Map/` | `MapController` (MapLibre sources, layers, camera) |
+| `Offline/` | Offline map packages, road network and offline router |
+| `UI/` | UIKit interface: building blocks (`Theme`, `Icon`, `Form`, `Sheet`, `Charts`), `Main/`, `Sheets/`, `Settings/` |
+
+`LumoGoShare/` is the share extension. `Shared/` contains code used by both the app and the extension:
+`L()`/`Fmt` instead of `String(localized:)`/`.formatted`, `Job`/`Future` instead of async/await, `lumogo://` links.
+
+### Translations
+
+German is the source language, English is the translation. The language can be changed in Settings → Language.
+Strings live in `OsmNav/Resources/Localizable.xcstrings` and `LumoGoShare/Localizable.xcstrings`. The key is the
+German text passed to `L("…")`, and placeholders are `%@` and `%lld`. Xcode does not extract `L()` calls, so after
+adding text run:
+
+```sh
+python3 -X utf8 Tools/l10n_keys.py .
+```
+
+It lists keys that are missing from the catalogs; it must report `0 fehlen` (0 missing).

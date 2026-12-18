@@ -4337,18 +4337,18 @@
         }
       }
     },
-    "Favoriten, Suchverlauf, Fahrtenbuch und Offline-Karten bleiben erhalten.\n\nKartendaten © OpenStreetMap-Mitwirkende · Kacheln: OpenFreeMap · Routing: OSRM · Suche: Nominatim/Overpass": {
+    "Favoriten, Suchverlauf, Fahrtenbuch und Offline-Karten bleiben erhalten.\n\nKartendaten © OpenStreetMap-Mitwirkende · Kacheln: OpenFreeMap · Routing: OSRM · Meiden: © openrouteservice.org by HeiGIT, Valhalla (FOSSGIS) · Suche: Photon, Nominatim, Overpass · Wetter: Open-Meteo": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Favoriten, Suchverlauf, Fahrtenbuch und Offline-Karten bleiben erhalten.\n\nKartendaten © OpenStreetMap-Mitwirkende · Kacheln: OpenFreeMap · Routing: OSRM · Suche: Nominatim/Overpass"
+            "value": "Favoriten, Suchverlauf, Fahrtenbuch und Offline-Karten bleiben erhalten.\n\nKartendaten © OpenStreetMap-Mitwirkende · Kacheln: OpenFreeMap · Routing: OSRM · Meiden: © openrouteservice.org by HeiGIT, Valhalla (FOSSGIS) · Suche: Photon, Nominatim, Overpass · Wetter: Open-Meteo"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Favorites, search history, trip log and offline maps are kept.\n\nMap data © OpenStreetMap contributors · Tiles: OpenFreeMap · Routing: OSRM · Search: Nominatim/Overpass"
+            "value": "Favourites, search history, trip log and offline maps are kept.\n\nMap data © OpenStreetMap contributors · Tiles: OpenFreeMap · Routing: OSRM · Avoiding: © openrouteservice.org by HeiGIT, Valhalla (FOSSGIS) · Search: Photon, Nominatim, Overpass · Weather: Open-Meteo"
           }
         }
       }
@@ -11424,6 +11424,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Loading track …"
+          }
+        }
+      }
+    },
+    "Streckenverlauf beim Meiden: © openrouteservice.org by HeiGIT bzw. Valhalla (FOSSGIS) · Kartendaten © OpenStreetMap-Mitwirkende": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Streckenverlauf beim Meiden: © openrouteservice.org by HeiGIT bzw. Valhalla (FOSSGIS) · Kartendaten © OpenStreetMap-Mitwirkende"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Route shape when avoiding: © openrouteservice.org by HeiGIT or Valhalla (FOSSGIS) · Map data © OpenStreetMap contributors"
           }
         }
       }

@@ -69,6 +69,8 @@ Beenden, Wie geht es weiter, Markieren).
 | Karte zoomte beim Routen-Einpassen ganz heraus (feste Ränder > Kartenhöhe, z. B. quer) | `MapController.fit` (Ränder schrumpfen, ungültige Punkte raus, Ersatz-Zoom) |
 | Pin/Route fehlten nach fehlgeschlagenem Stil-Laden | `MapController.mapViewDidFailLoadingMap` (neu laden, 3/6/9 … s) |
 | Sperrbildschirm „Wie Musik-Player“: Hinweis bei laufender Musik (dann Mitteilung), erneuter Versuch bei Startfehler | `LockScreenNav.retryPlayer/onNotice` |
+| 0.6.0: Quellenhinweis „© openrouteservice.org by HeiGIT“ (Lizenzpflicht; Nutzer beantragt bei HeiGIT ein Upgrade) | `RouteFetcher.orsAttribution` → `AppModel.routeAttribution` → Zeile im `RoutePanelView`; Einstellungen-Fußzeilen (Start + „Route meiden“) |
+| README auf Englisch (öffentliches Repo, Projektseite für HeiGIT) | `README.md` – bei neuen Funktionen dort die Feature-Liste mitpflegen |
 
 ## Davor (SwiftUI-Phase) gebaut
 | Feature | Dateien / Stelle |

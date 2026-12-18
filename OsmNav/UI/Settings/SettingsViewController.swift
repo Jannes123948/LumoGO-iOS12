@@ -51,7 +51,7 @@ final class SettingsViewController: SettingsPage {
                 }.with { $0.accessory = .disclosureIndicator },
                 link(L("Datensicherung"), "externaldrive.fill", SysColor.cyan) { BackupSettingsPage(model: $0) },
             ]),
-            FormSection(id: "reset", footer: L("Favoriten, Suchverlauf, Fahrtenbuch und Offline-Karten bleiben erhalten.\n\nKartendaten © OpenStreetMap-Mitwirkende · Kacheln: OpenFreeMap · Routing: OSRM · Suche: Nominatim/Overpass"), [
+            FormSection(id: "reset", footer: L("Favoriten, Suchverlauf, Fahrtenbuch und Offline-Karten bleiben erhalten.\n\nKartendaten © OpenStreetMap-Mitwirkende · Kacheln: OpenFreeMap · Routing: OSRM · Meiden: © openrouteservice.org by HeiGIT, Valhalla (FOSSGIS) · Suche: Photon, Nominatim, Overpass · Wetter: Open-Meteo"), [
                 FormRow.button(L("Alle Einstellungen zurücksetzen"), icon: FormIcon("arrow.counterclockwise", SysColor.gray), role: .destructive) { [weak self] in
                     self?.confirm(L("Alle Einstellungen auf Standard zurücksetzen?"), action: L("Zurücksetzen")) {
                         self?.settings.resetAll()
@@ -393,6 +393,7 @@ final class SettingsViewController: SettingsPage {
                     page.toggle(L("Fähren meiden"), "ferry.fill", SysColor.teal, \.avoidFerries),
                 ]),
                 FormSection(id: "ors", header: L("OpenRouteService"), footer: L("Nur Profil Auto und nur online. Den Streckenverlauf liefert OpenRouteService (mit eigenem, kostenlosem Schlüssel, bis 2000 Routen am Tag) oder ohne Schlüssel der Valhalla-Server (FOSSGIS, erst ab iOS 14 erreichbar); die Abbiegehinweise berechnet wie gewohnt OSRM. Lässt sich Maut oder eine Fähre nicht umgehen, sagt die App es. Ohne Internet (Offline-Routing) wird „Meiden“ nicht berücksichtigt. Auf langen Strecken kann die Route stellenweise vom Idealverlauf abweichen. GPX-Touren sind ausgenommen. Auch im Routen-Panel unter dem Profil umschaltbar."), keyRows),
+                FormSection(id: "orsCredits", footer: L("Streckenverlauf beim Meiden: © openrouteservice.org by HeiGIT bzw. Valhalla (FOSSGIS) · Kartendaten © OpenStreetMap-Mitwirkende"), []),
             ]
         }
     }

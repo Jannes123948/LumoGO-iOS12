@@ -5,6 +5,8 @@ struct RouteFetchResult {
     let usedOfflineRouting: Bool
     /** Hinweis zu „Route meiden“ (z.B. Maut nicht vermeidbar); nil = alles wie gewünscht. */
     var avoidNote: String? = nil
+    /** Quellenhinweis unter der Route, wenn der Streckenverlauf von OpenRouteService/Valhalla kommt. */
+    var attribution: String? = nil
 }
 
 /**
@@ -70,8 +72,13 @@ enum RouteFetcher {
         if avoid.tolls, plan.hasToll { notes.append(L("Maut ist auf dieser Strecke nicht vermeidbar.")) }
         if avoid.ferries, plan.hasFerry { notes.append(L("Fähre ist auf dieser Strecke nicht vermeidbar.")) }
         return RouteFetchResult(routes: [first.mergingLegs(groups: groups)], usedOfflineRouting: false,
-                                avoidNote: notes.isEmpty ? nil : notes.joined(separator: " "))
+                                avoidNote: notes.isEmpty ? nil : notes.joined(separator: " "),
+                                attribution: orsKey.isEmpty ? Self.valhallaAttribution : Self.orsAttribution)
     }
+
+    /** Pflicht-Hinweis der Dienste (Lizenz-Bedingung von OpenRouteService). */
+    static let orsAttribution = "© openrouteservice.org by HeiGIT | Map data © OpenStreetMap contributors"
+    static let valhallaAttribution = "Valhalla (FOSSGIS) | Map data © OpenStreetMap contributors"
 
     /** Warum „Meiden“ nicht ging — für den Hinweis bei der Ersatz-Route. */
     private static func avoidFailureNote(_ error: Error) -> String {

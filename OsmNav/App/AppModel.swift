@@ -61,6 +61,8 @@ final class AppModel {
     // Ziele & Route
     @Live private(set) var waypoints: [Waypoint] = []
     @Live private(set) var routeOptions: [OsrmRoute] = []
+    /** Quellenhinweis der aktuellen Route (OpenRouteService/Valhalla beim Meiden), sonst nil. */
+    @Live private(set) var routeAttribution: String?
     @Live private(set) var selectedRouteIndex = 0
     @Live private(set) var lastRoute: OsrmRoute?
     @Live private(set) var instructions: [PreviewInstruction] = []
@@ -629,6 +631,7 @@ final class AppModel {
         routeWeather = nil
         waypointOffset = 0
         routeOptions = []
+        routeAttribution = nil
         selectedRouteIndex = 0
         instructions = []
         showInstructions = false
@@ -667,6 +670,7 @@ final class AppModel {
             defer { routeLoading = false }
             do {
                 let result = try outcome.get()
+                routeAttribution = result.attribution
                 routeOptions = result.routes.map(request.finish)
                 selectRoute(0)
                 fitRouteInView(routeOptions[0])

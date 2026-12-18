@@ -13,6 +13,7 @@ final class RoutePanelView: CardView {
     private let summaryLabel = UILabel()
     private let costLabel = IconLabel("", icon: "fuelpump", font: Theme.font(.subheadline))
     private let summaryRow: UIStackView
+    private let attributionLabel = makeLabel(font: Theme.font(.caption2))
     private let tourLabel = IconLabel("", icon: "point.topleft.down.curvedto.point.bottomright.up", font: Theme.font(.caption1, .semibold))
     private let weatherRow = RouteWeatherRow()
     private let alongButton = FilledButton(L("Auf der Route"), icon: "magnifyingglass", style: .bordered, font: Theme.font(.subheadline))
@@ -59,6 +60,8 @@ final class RoutePanelView: CardView {
         summaryRow.addArrangedSubview(Spacer(minLength: 6))
         summaryRow.addArrangedSubview(costLabel)
         tourLabel.label.lineBreakMode = .byTruncatingTail
+        attributionLabel.adjustsFontSizeToFitWidth = true
+        attributionLabel.minimumScaleFactor = 0.7
 
         alongButton.onTap = { [weak model] in model?.openAlongRoute() }
         moreButton.onTap = { [weak self] in self?.showMoreMenu() }
@@ -74,7 +77,7 @@ final class RoutePanelView: CardView {
         let bottom = HStack([calculateButton, startButton], spacing: 10, alignment: .fill)
         bottom.distribution = .fillEqually
 
-        let stack = VStack([profilePicker, avoidButton.wrapLeading(), optionsScroll, summaryRow, tourLabel, weatherRow,
+        let stack = VStack([profilePicker, avoidButton.wrapLeading(), optionsScroll, summaryRow, attributionLabel, tourLabel, weatherRow,
                             actionsRow, elevation, instructionsButton.wrapLeading(), bottom], spacing: 10)
         content.addSubview(stack)
         stack.pin(to: content, insets: UIEdgeInsets(top: 14, left: 14, bottom: 14, right: 14))
@@ -116,6 +119,10 @@ final class RoutePanelView: CardView {
                 summaryRow.isHidden = true
             }
         }
+
+        attributionLabel.text = model.routeAttribution
+        attributionLabel.textColor = Theme.secondaryLabel
+        attributionLabel.isHidden = model.routeAttribution == nil || model.lastRoute == nil
 
         if let tour = model.activeTour {
             tourLabel.isHidden = false
