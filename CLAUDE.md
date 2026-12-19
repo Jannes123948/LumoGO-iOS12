@@ -74,6 +74,11 @@ Beenden, Wie geht es weiter, Markieren).
 | 0.7.0: Ruhe-Bildschirm (Vollbild-Navi gedimmt nach N s ohne Tippen / nach Entsperren; echte Sperrbildschirm-Vollbildansicht dürfen nur Apple-Apps) | `HeadUpViewController(style: .rest)`, `MainViewController.checkRestScreen/TouchWatcher`, `AppSettings.restScreenSeconds/restScreenOnUnlock` |
 | 0.7.0: Player-Feld-Bild mit Pfeil + Entfernung | `LockScreenNav.arrowImage(_:distance:)` |
 | 0.7.0: Musik-Knopf blendet runden Mini-Player unter der Navi-Leiste ein (Route bleibt sichtbar); Tippen auf Cover/Titel → großes Blatt; Zahnrad → Dropdown (Popover) mit Sekunden + „Großer Player“ | `MiniPlayerView` (MusicViewController.swift), `MainViewController.toggleMiniPlayer` |
+| 0.8.0: Neuberechnung ohne Kehrtwende (Schalter „Kehrtwende erlauben“, OSRM `bearings` nur für den Startpunkt, Rückfall ohne) | `OsrmClient.getRoutes(startBearing:)`, `AppModel.reroute`, `AppSettings.rerouteUTurn` |
+| 0.8.0: Gewohnte Strecken lernen (gefahrene Spur bei Ankunft, ≥ 2× und öfter als jede andere Variante → erste Route über Zwischenpunkte, `continue_straight`); „Kürzere Strecke bevorzugen“ | `Routing/RouteHabits.swift` (`RouteHabitStore`, Datei `route_habits.json`), `AppModel.calculateRoute/logCompletedTrip/shorterRouteIndex`, Route-Einstellungen |
+| 0.8.0: Sperrbildschirm nur Pfeil-Zeichen + Entfernung (10-m-Stufen, Mitteilung höchstens alle 2 s, Player ohne Artist/Album → nichts doppelt im Auto-Display) | `LockScreenNav.compactTitle/glyph` |
+| 0.8.0: Wetter-Knopf blendet Wetter-Pille ein (wie Musik-Mini-Player), Tippen → Wetter-Blatt | `UI/Main/WeatherPillView.swift`, `MainViewController.toggleWeatherPill` |
+| 0.8.0: „Kurze Ansagen“ + bessere Sprache (Ordinalwörter, Kommas statt Klammern, „Str.“, „A7“, km/h); nach Neuberechnung „Neue Route berechnet.“ statt „Los geht's auf …“; „Weitere Stimmen hinzufügen“ = Anleitung (Apps können keine Stimmen installieren) | `AnnouncementPlanner.shortMode`, `InstructionFormatter.tinyAction`, `SpeechService.polished`, `VoiceSettingsPage` |
 | 0.7.0: Pfeilspitze des Abbiegepfeils fehlte auf iOS 12 → Fläche statt gedrehtes Symbol (**gedrehte Symbolebenen mit Bild erscheinen auf iOS 12 nicht**) | `MapController.setManeuverArrow` (Dreieck in Metern, bei Zoomänderung neu) |
 
 ## Davor (SwiftUI-Phase) gebaut

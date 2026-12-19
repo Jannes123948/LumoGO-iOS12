@@ -247,6 +247,12 @@ final class AppSettings {
     /** Namensleiste auch ohne Navigation (unter dem Pfeil, solange die Karte folgt). */
     @Live var roadNameFreeMode: Bool { didSet { defaults.set(roadNameFreeMode, forKey: "road_name_free") } }
     @Live var autoReroute: Bool { didSet { defaults.set(autoReroute, forKey: "auto_reroute") } }
+    /** Kehrtwende bei der Neuberechnung erlaubt; aus = die neue Route führt in Fahrtrichtung weiter. */
+    @Live var rerouteUTurn: Bool { didSet { defaults.set(rerouteUTurn, forKey: "reroute_uturn") } }
+    /** Gewohnte Strecken lernen: wer ein Ziel mehrfach gleich fährt, bekommt diese Strecke zuerst. */
+    @Live var learnRoutes: Bool { didSet { defaults.set(learnRoutes, forKey: "learn_routes") } }
+    /** Kürzere Strecke vorziehen, wenn sie kaum länger dauert (nur bei Alternativrouten). */
+    @Live var preferShorterRoute: Bool { didSet { defaults.set(preferShorterRoute, forKey: "prefer_shorter_route") } }
     /** Vor kniffligen Kreuzungen/Ausfahrten heranzoomen + große Fahrstreifen-Pfeile. */
     @Live var junctionView: Bool { didSet { defaults.set(junctionView, forKey: "junction_view") } }
     /** Weißer Abbiegepfeil auf der Karte am nächsten Manöver. */
@@ -292,6 +298,8 @@ final class AppSettings {
     @Live var preAnnouncements: Bool { didSet { defaults.set(preAnnouncements, forKey: "pre_announcements") } }
     @Live var chainAnnouncements: Bool { didSet { defaults.set(chainAnnouncements, forKey: "chain_announcements") } }
     @Live var duckMusic: Bool { didSet { defaults.set(duckMusic, forKey: "duck_music") } }
+    /** Kurze Ansagen: „Jetzt links abbiegen“ statt ganzer Sätze, ohne Straßennamen. */
+    @Live var shortAnnouncements: Bool { didSet { defaults.set(shortAnnouncements, forKey: "short_announcements") } }
 
     /** Nach dem Teilen der Ankunftszeit erinnern, wenn sie sich um > 5 min verschiebt. */
     @Live var etaSharePrompt: Bool { didSet { defaults.set(etaSharePrompt, forKey: "eta_share_prompt") } }
@@ -425,6 +433,10 @@ final class AppSettings {
         showRoadName = defaults.object(forKey: "show_road_name") as? Bool ?? true
         roadNameFreeMode = defaults.object(forKey: "road_name_free") as? Bool ?? true
         autoReroute = defaults.object(forKey: "auto_reroute") as? Bool ?? true
+        rerouteUTurn = defaults.object(forKey: "reroute_uturn") as? Bool ?? false
+        learnRoutes = defaults.object(forKey: "learn_routes") as? Bool ?? true
+        preferShorterRoute = defaults.object(forKey: "prefer_shorter_route") as? Bool ?? false
+        shortAnnouncements = defaults.object(forKey: "short_announcements") as? Bool ?? false
         junctionView = defaults.object(forKey: "junction_view") as? Bool ?? true
         maneuverArrow = defaults.object(forKey: "maneuver_arrow") as? Bool ?? true
         motorwayBar = defaults.object(forKey: "motorway_bar") as? Bool ?? true
@@ -569,6 +581,10 @@ final class AppSettings {
         showRoadName = true
         roadNameFreeMode = true
         autoReroute = true
+        rerouteUTurn = false
+        learnRoutes = true
+        preferShorterRoute = false
+        shortAnnouncements = false
         junctionView = true
         maneuverArrow = true
         motorwayBar = true

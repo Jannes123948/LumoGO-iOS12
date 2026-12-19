@@ -68,6 +68,30 @@ final class SpeechService: NSObject, AVSpeechSynthesizerDelegate {
         return AVSpeechSynthesisVoice(language: preferredLanguage)
     }
 
+    /**
+     * Text für die Stimme aufräumen, damit es weniger „vorgelesen“ klingt: Abkürzungen ausschreiben
+     * („Hauptstr.“ → „Hauptstraße“), Klammern/Striche als Pause, „A7“ → „A 7“, „km/h“ ausgesprochen.
+     */
+    static func polished(_ text: String) -> String {
+        var result = text
+        let rules: [(String, String)] = [
+            (#"(?i)str\."#, "straße"),
+            (#"\bDr\."#, "Doktor"),
+            (#"\bProf\."#, "Professor"),
+            (#"\bSt\. "#, "Sankt "),
+            (#"\b([ABLK])\s?(\d{1,4})\b"#, "$1 $2"),
+            (#"km/h"#, "Kilometer pro Stunde"),
+            (#"\s*[()]\s*"#, ", "),
+            (#"\s+[–—-]\s+"#, ", "),
+            (#",\s*,"#, ","),
+            (#",\s*\."#, "."),
+        ]
+        for (pattern, template) in rules {
+            result = result.replacingOccurrences(of: pattern, with: template, options: .regularExpression)
+        }
+        return result.trimmingCharacters(in: CharacterSet(charactersIn: ", "))
+    }
+
     /** [interrupt] = laufende/wartende Ansagen verwerfen (z.B. Neuberechnung, Hörprobe); sonst
      *  wird eingereiht, damit "Jetzt …" und eine direkt folgende Vorankündigung sich nicht
      *  gegenseitig abschneiden. */

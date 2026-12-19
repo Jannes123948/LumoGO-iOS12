@@ -63,16 +63,45 @@ final class LockScreenNav: NSObject {
         } else if let retryAt = playerRetryAt, Date() >= retryAt {
             retryPlayer()
         }
-        let arrivalText = arrival.map { L("Ankunft %@", Fmt.time($0)) } ?? ""
+        // Bewusst nur das Nötigste (wie Apple Karten): Abbiegepfeil und Entfernung bis zur Abbiegung.
+        let title = Self.compactTitle(hud)
         switch activeMode {
         case .off:
             break
         case .notification:
-            notify(title: "\(hud.distanceText) · \(hud.instruction)",
-                   body: [arrivalText, hud.summaryText].filter { !$0.isEmpty }.joined(separator: " · "),
-                   key: hud.instruction)
+            notify(title: title, body: "", key: title, urgent: Self.glyph(hud.icon) != lastGlyph)
+            lastGlyph = Self.glyph(hud.icon)
         case .player:
-            showInPlayer(hud, arrivalText: arrivalText)
+            showInPlayer(hud, title: title)
+        }
+    }
+
+    private var lastGlyph = ""
+    private var lastNotifiedAt = Date.distantPast
+
+    /** „↱ 300 m“ — Pfeil als Zeichen, damit auch Auto-Displays (Titelzeile) ihn zeigen. */
+    private static func compactTitle(_ hud: NavHudState) -> String {
+        "\(glyph(hud.icon)) \(distanceText(hud.distanceMeters, fallback: hud.distanceText))"
+    }
+
+    /** Feinere Stufen als im Hauptbildschirm (10 m statt 50 m), damit der Zähler öfter weiterläuft. */
+    private static func distanceText(_ meters: Double, fallback: String) -> String {
+        guard meters.isFinite else { return fallback }
+        if meters >= 1000 { return FormatUtils.formatDistance(meters) }
+        return "\(max(10, Int((meters / 10).rounded()) * 10)) m"
+    }
+
+    private static func glyph(_ icon: ManeuverIconResolver.Icon) -> String {
+        switch icon.symbolName {
+        case "arrow.turn.up.left": return icon.rotationDegrees < 0 ? "↙" : "↰"
+        case "arrow.turn.up.right": return icon.rotationDegrees > 0 ? "↘" : "↱"
+        case "arrow.up.left": return "↖"
+        case "arrow.up.right": return "↗"
+        case "arrow.uturn.down": return "↩"
+        case "flag.checkered": return "⚑"
+        case "arrow.triangle.turn.up.right.circle": return "↻"
+        case "arrow.triangle.merge": return "⇈"
+        default: return "↑"
         }
     }
 
@@ -161,7 +190,7 @@ final class LockScreenNav: NSObject {
 
     private var isInForeground: Bool { UIApplication.shared.applicationState == .active }
 
-    private func notify(title: String, body: String, key: String, force: Bool = false) {
+    private func notify(title: String, body: String, key: String, force: Bool = false, urgent: Bool = false) {
         // Bei offener App zeigt die App selbst alles; neu erst beim nächsten Hinweis.
         guard !isInForeground else {
             lastNotified = ""
@@ -169,7 +198,10 @@ final class LockScreenNav: NSObject {
         }
         // Nur bei einem neuen Hinweis ersetzen — jede Mitteilung schaltet den Bildschirm kurz ein.
         guard force || key != lastNotified else { return }
+        // Jede Mitteilung schaltet den Bildschirm kurz ein → höchstens alle 2 s, außer bei neuem Pfeil.
+        guard force || urgent || Date().timeIntervalSince(lastNotifiedAt) >= 2 else { return }
         lastNotified = key
+        lastNotifiedAt = Date()
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
@@ -240,24 +272,21 @@ final class LockScreenNav: NSObject {
         lastArtworkKey = nil
     }
 
-    private func showInPlayer(_ hud: NavHudState, arrivalText: String) {
-        let road = hud.roadName ?? ""
-        let key = [hud.distanceText, hud.instruction, arrivalText, hud.summaryText, road].joined(separator: "|")
-        guard key != lastPlayerKey else { return }
-        lastPlayerKey = key
-        let artworkKey = "\(hud.icon.symbolName)|\(hud.icon.rotationDegrees)|\(hud.icon.mirrored)|\(hud.distanceText)"
+    /** Player-Feld: Titel = „↱ 300 m“, Bild = großer Pfeil. Sonst nichts — nichts steht doppelt (auch nicht im Auto-Display). */
+    private func showInPlayer(_ hud: NavHudState, title: String) {
+        guard title != lastPlayerKey else { return }
+        lastPlayerKey = title
+        let artworkKey = "\(hud.icon.symbolName)|\(hud.icon.rotationDegrees)|\(hud.icon.mirrored)"
         if artworkKey != lastArtworkKey {
             lastArtworkKey = artworkKey
-            let image = Self.arrowImage(hud.icon, distance: hud.distanceText)
+            let image = Self.arrowImage(hud.icon, distance: "")
             artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
         }
         var info: [String: Any] = [
-            MPMediaItemPropertyTitle: "\(hud.distanceText) · \(hud.instruction)",
-            MPMediaItemPropertyArtist: [arrivalText, hud.summaryText].filter { !$0.isEmpty }.joined(separator: " · "),
+            MPMediaItemPropertyTitle: title,
             MPNowPlayingInfoPropertyPlaybackRate: 1.0,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
         ]
-        if !road.isEmpty { info[MPMediaItemPropertyAlbumTitle] = road }
         if let artwork = artwork { info[MPMediaItemPropertyArtwork] = artwork }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     }

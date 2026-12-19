@@ -660,9 +660,16 @@ final class AppModel {
         routeLoading = true
         let profile = settings.routingProfile
         let avoid = activeTour == nil ? settings.avoidOptions : .none
+        // Gewohnte Strecke (gelernt): nur Auto, ein Ziel ohne Zwischenstopp, ohne „Meiden“.
+        let habit: RouteHabit? = settings.learnRoutes && profile == .car && request.points.count == 2 && activeTour == nil && !avoid.isActive
+            ? RouteHabitStore.best(start: request.points[0], destination: request.points[1]) : nil
         Job.run { [self] in
-            let outcome = Result { try RouteFetcher.getRoutes(request.points, alternatives: alternatives, profile: profile, avoid: avoid) }
-            onMain { applyRouteResult(outcome, request: request, startNavigationAfter: startNavigationAfter, afterSuccess: afterSuccess) }
+            var outcome = Result { try RouteFetcher.getRoutes(request.points, alternatives: alternatives, profile: profile, avoid: avoid) }
+            if let habit, case .success(let result) = outcome {
+                outcome = .success(RouteHabitStore.apply(habit, to: result, start: request.points[0], destination: request.points[1], startBearing: nil))
+            }
+            let finalOutcome = outcome
+            onMain { applyRouteResult(finalOutcome, request: request, startNavigationAfter: startNavigationAfter, afterSuccess: afterSuccess) }
         }
     }
 
@@ -674,8 +681,13 @@ final class AppModel {
                 let result = try outcome.get()
                 routeAttribution = result.attribution
                 routeOptions = result.routes.map(request.finish)
-                selectRoute(0)
-                fitRouteInView(routeOptions[0])
+                // Gelernte Strecke steht vorn; sonst auf Wunsch die kürzere, wenn sie kaum länger dauert.
+                let chosen = result.habitCount != nil ? 0 : shorterRouteIndex(routeOptions)
+                selectRoute(chosen)
+                fitRouteInView(routeOptions[chosen])
+                if let times = result.habitCount, chosen == 0 {
+                    showToast(L("Deine übliche Strecke (%lld-mal gefahren) – andere Routen darunter.", times))
+                }
                 if result.usedOfflineRouting { showToast(L("Offline-Route berechnet.")) }
                 if let note = result.avoidNote { showToast(note) }
                 if startNavigationAfter { startNavigation() }
@@ -690,6 +702,13 @@ final class AppModel {
                     : L("Keine Route gefunden. Ist das Ziel mit „%@“ erreichbar?", "\(settings.routingProfile.label)")
             }
         }
+    }
+
+    /** Index der kürzesten Route, die höchstens 12 % (und 2 min) länger dauert als die schnellste; sonst 0. */
+    private func shorterRouteIndex(_ routes: [OsrmRoute]) -> Int {
+        guard settings.preferShorterRoute, routes.count > 1, let fastest = routes.map(\.duration).min() else { return 0 }
+        let allowed = routes.indices.filter { routes[$0].duration <= fastest * 1.12 + 120 }
+        return allowed.min(by: { routes[$0].distance < routes[$1].distance }) ?? 0
     }
 
     func selectRoute(_ index: Int) {
@@ -896,7 +915,7 @@ final class AppModel {
         }
 
         announcer.reset()
-        say(newTracker.currentInstruction(), interrupt: true)
+        say(settings.shortAnnouncements ? L("Los geht's.") : newTracker.currentInstruction(), interrupt: true)
         loadSpeedLimits(route)
         if let loc = lastLocation {
             var current = LatLon(loc.coordinate)
@@ -986,6 +1005,12 @@ final class AppModel {
         }
         trip.fuelCost = fuelCost(meters: trip.drivenMeters ?? route.distance)
         TripHistoryStore.add(trip)
+        // Strecke merken (nur ein Ziel, Auto, keine Tour): beim nächsten Mal gleich als erste Route.
+        if settings.learnRoutes, settings.routingProfile == .car, activeTour == nil, waypoints.count == 1,
+           let destination = waypoints.last?.point, trackPoints.count >= 8 {
+            let track = trackPoints.map(\.point)
+            Job.run { RouteHabitStore.record(track: track, destination: destination) }
+        }
     }
 
     /** Tour: erreichte Durchgangspunkte abhaken; Halt erreicht (zweite Etappe begonnen) → vergessen. */
@@ -1002,7 +1027,7 @@ final class AppModel {
 
     /** Streckenpunkt für das Fahrtenbuch: nur genaue Fixes, frühestens alle 10 m. */
     private func recordTrackPoint(_ loc: CLLocation) {
-        guard settings.recordTracks, loc.horizontalAccuracy >= 0, loc.horizontalAccuracy < 50 else { return }
+        guard settings.recordTracks || settings.learnRoutes, loc.horizontalAccuracy >= 0, loc.horizontalAccuracy < 50 else { return }
         let kmh = loc.speed >= 0 ? loc.speed * 3.6 : nil
         // Höchstgeschwindigkeit nur aus gemessener Geschwindigkeit (GPS-Sprünge würden sonst Spitzen erzeugen).
         if let kmh, loc.speedAccuracy >= 0, loc.speedAccuracy < 3 { trackMaxKmh = max(trackMaxKmh, kmh) }
@@ -1079,6 +1104,7 @@ final class AppModel {
         if !synthetic { recordTrackPoint(loc) }
         updateTourProgress(display, tracker)
         announcer.chainEnabled = settings.chainAnnouncements
+        announcer.shortMode = settings.shortAnnouncements
         if tracker.advanceIfNeeded(display) {
             if let text = announcer.maneuverReached(tracker) { say(text) }
         }
@@ -1516,8 +1542,11 @@ final class AppModel {
         if announce { say(L("Route wird neu berechnet."), interrupt: true) }
         let profile = settings.routingProfile
         let avoid = activeTour == nil ? settings.avoidOptions : .none
+        // Ohne erlaubte Kehrtwende: die neue Route beginnt in Fahrtrichtung (nur bei verlässlichem GPS-Kurs
+        // und echter Fahrt — im Stand/bei einem Halt-Einfügen gilt keine Richtung).
+        let bearing: Double? = !settings.rerouteUTurn && announce ? lastLocation.flatMap { BearingFilter.isReliable($0) ? $0.course : nil } : nil
         Job.run { [weak self] in
-            let outcome = Result { try RouteFetcher.getRoutes(request.points, alternatives: false, profile: profile, avoid: avoid) }
+            let outcome = Result { try RouteFetcher.getRoutes(request.points, alternatives: false, profile: profile, avoid: avoid, startBearing: bearing) }
             onMain { self?.applyReroute(outcome, request: request) }
         }
     }
@@ -1539,7 +1568,8 @@ final class AppModel {
                 lastGoodFix = nil
                 instructions = RouteProgressTracker.previewInstructions(route)
                 announcer.reset()
-                say(newTracker.currentInstruction())
+                // Kein „Los geht's auf …“ mitten auf der Fahrt: die nächste Vorankündigung kommt von selbst.
+                say(L("Neue Route berechnet."))
                 loadSpeedLimits(route)
             } catch {
                 showToast(L("Neuberechnung fehlgeschlagen."))
@@ -1607,7 +1637,7 @@ final class AppModel {
     private func say(_ text: String, interrupt: Bool = false, force: Bool = false) {
         guard settings.voiceEnabled || force else { return }
         speech.speak(
-            text,
+            SpeechService.polished(text),
             voiceIdentifier: settings.voiceIdentifier.isEmpty ? nil : settings.voiceIdentifier,
             rate: settings.speechRate,
             volume: settings.speechVolume * (force ? 1 : speedVolumeFactor),

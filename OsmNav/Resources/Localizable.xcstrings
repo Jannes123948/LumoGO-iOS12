@@ -705,6 +705,22 @@
         }
       }
     },
+    "1. iPhone-Einstellungen öffnen\n2. Bedienungshilfen → Gesprochene Inhalte → Stimmen\n3. Deutsch wählen und eine Stimme laden, z. B. „Anna (Premium)“ oder „Helena (Premium)“\n4. Zurück zu LumoGo: Die Stimme steht dann unter „Stimme“.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. iPhone-Einstellungen öffnen\n2. Bedienungshilfen → Gesprochene Inhalte → Stimmen\n3. Deutsch wählen und eine Stimme laden, z. B. „Anna (Premium)“ oder „Helena (Premium)“\n4. Zurück zu LumoGo: Die Stimme steht dann unter „Stimme“."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. Open iPhone Settings\n2. Accessibility → Spoken Content → Voices\n3. Choose your language and download a voice, e.g. “Ava (Premium)” or “Zoe (Premium)”\n4. Back in LumoGo: the voice then appears under “Voice”."
+          }
+        }
+      }
+    },
     "24 Stunden": {
       "localizations": {
         "de": {
@@ -1377,6 +1393,22 @@
         }
       }
     },
+    "Am Ziel %lld° · %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Am Ziel %lld° · %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At destination %lld° · %@"
+          }
+        }
+      }
+    },
     "An": {
       "localizations": {
         "de": {
@@ -1789,6 +1821,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quit app now"
+          }
+        }
+      }
+    },
+    "Apple erlaubt Apps nicht, Stimmen selbst zu installieren — aber jede Stimme, die du in den iPhone-Einstellungen lädst, erscheint hier in der Liste „Stimme“.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple erlaubt Apps nicht, Stimmen selbst zu installieren — aber jede Stimme, die du in den iPhone-Einstellungen lädst, erscheint hier in der Liste „Stimme“."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple does not allow apps to install voices themselves – but every voice you download in iPhone Settings appears here in the “Voice” list."
           }
         }
       }
@@ -3185,6 +3233,22 @@
         }
       }
     },
+    "Deine übliche Strecke (%lld-mal gefahren) – andere Routen darunter.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine übliche Strecke (%lld-mal gefahren) – andere Routen darunter."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your usual route (driven %lld times) – other routes below."
+          }
+        }
+      }
+    },
     "Demo-Schlüssel: Tankstellen echt, Preise nicht.": {
       "localizations": {
         "de": {
@@ -3773,6 +3837,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Settings"
+          }
+        }
+      }
+    },
+    "Einstellungen öffnen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einstellungen öffnen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings"
           }
         }
       }
@@ -4897,6 +4977,22 @@
         }
       }
     },
+    "Gelernte Strecken löschen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gelernte Strecken löschen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete learned routes"
+          }
+        }
+      }
+    },
     "Geparkt %@ · %@": {
       "localizations": {
         "de": {
@@ -5101,6 +5197,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Thunderstorm"
+          }
+        }
+      }
+    },
+    "Gewohnte Strecken": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gewohnte Strecken"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usual routes"
           }
         }
       }
@@ -5762,6 +5874,22 @@
         }
       }
     },
+    "In 1 Std. %lld° · %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In 1 Std. %lld° · %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In 1 h %lld° · %@"
+          }
+        }
+      }
+    },
     "In 1 Stunde": {
       "localizations": {
         "de": {
@@ -6126,6 +6254,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Department store"
+          }
+        }
+      }
+    },
+    "Kehrtwende erlauben": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kehrtwende erlauben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow U-turn"
+          }
+        }
+      }
+    },
+    "Kehrtwende erlauben: Aus = nach dem Abweichen führt die neue Route in Fahrtrichtung weiter, ohne gleich zu wenden. Das gilt nur bei verlässlichem GPS-Kurs; ist wirklich nur ein Wenden möglich, wird trotzdem gewendet.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kehrtwende erlauben: Aus = nach dem Abweichen führt die neue Route in Fahrtrichtung weiter, ohne gleich zu wenden. Das gilt nur bei verlässlichem GPS-Kurs; ist wirklich nur ein Wenden möglich, wird trotzdem gewendet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow U-turn: off = after leaving the route, the new route continues in your direction of travel without turning around right away. This only applies with a reliable GPS heading; if a U-turn is the only option, it is still used."
           }
         }
       }
@@ -6754,6 +6914,54 @@
         }
       }
     },
+    "Kurze Ansagen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kurze Ansagen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Short announcements"
+          }
+        }
+      }
+    },
+    "Kurze Ansagen: „Jetzt links abbiegen“ statt ganzer Sätze mit Straßennamen. Vorankündigungen: in 1 km, 500 m und 200 m (auf der Autobahn 2 km, 1 km, 500 m). Lautstärke nach Tempo: in der Stadt etwas leiser, ab 100 km/h volle eingestellte Lautstärke — lauter als die iPhone-Lautstärke geht nicht.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kurze Ansagen: „Jetzt links abbiegen“ statt ganzer Sätze mit Straßennamen. Vorankündigungen: in 1 km, 500 m und 200 m (auf der Autobahn 2 km, 1 km, 500 m). Lautstärke nach Tempo: in der Stadt etwas leiser, ab 100 km/h volle eingestellte Lautstärke — lauter als die iPhone-Lautstärke geht nicht."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Short announcements: “Now turn left” instead of full sentences with street names. Advance announcements: at 1 km, 500 m and 200 m (on the motorway 2 km, 1 km, 500 m). Speed-based volume: a bit quieter in town, full set volume from 100 km/h – louder than the iPhone volume is not possible."
+          }
+        }
+      }
+    },
+    "Kürzere Strecke bevorzugen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kürzere Strecke bevorzugen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prefer shorter route"
+          }
+        }
+      }
+    },
     "Laden": {
       "localizations": {
         "de": {
@@ -6866,6 +7074,22 @@
         }
       }
     },
+    "Lernen: Fährst du von ungefähr demselben Start zum selben Ziel mindestens zweimal gleich (und öfter als anders), schlägt LumoGo diese Strecke zuerst vor — auch wenn die Berechnung eine andere für besser hält. Gelernt wird nur bei Ankunft, mit dem Auto und bei einem Ziel ohne Zwischenstopp; alles bleibt auf dem Gerät. Kürzere Strecke: bei Alternativrouten die kürzeste wählen, wenn sie höchstens etwa 12 % länger dauert.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lernen: Fährst du von ungefähr demselben Start zum selben Ziel mindestens zweimal gleich (und öfter als anders), schlägt LumoGo diese Strecke zuerst vor — auch wenn die Berechnung eine andere für besser hält. Gelernt wird nur bei Ankunft, mit dem Auto und bei einem Ziel ohne Zwischenstopp; alles bleibt auf dem Gerät. Kürzere Strecke: bei Alternativrouten die kürzeste wählen, wenn sie höchstens etwa 12 % länger dauert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Learning: if you drive from roughly the same start to the same destination at least twice in the same way (and more often than any other way), LumoGo suggests that route first – even if the calculation thinks another one is better. Routes are only learned on arrival, by car and for a single destination without stops; everything stays on the device. Shorter route: with alternative routes, pick the shortest one if it takes at most about 12 % longer."
+          }
+        }
+      }
+    },
     "Licht folgt der Neigung": {
       "localizations": {
         "de": {
@@ -6958,6 +7182,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Price per liter"
+          }
+        }
+      }
+    },
+    "Los geht's.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los geht's."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let's go."
           }
         }
       }
@@ -7406,6 +7646,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "My markers"
+          }
+        }
+      }
+    },
+    "Meine Strecken lernen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meine Strecken lernen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Learn my routes"
           }
         }
       }
@@ -8131,6 +8387,22 @@
         }
       }
     },
+    "Neuberechnung": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuberechnung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rerouting"
+          }
+        }
+      }
+    },
     "Neuberechnung fehlgeschlagen.": {
       "localizations": {
         "de": {
@@ -8143,6 +8415,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recalculation failed."
+          }
+        }
+      }
+    },
+    "Neue Route berechnet.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Route berechnet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New route calculated."
           }
         }
       }
@@ -9744,6 +10032,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rain %lld %%"
+          }
+        }
+      }
+    },
+    "Regen ab %@ (km %lld)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regen ab %@ (km %lld)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rain from %@ (km %lld)"
           }
         }
       }
@@ -12228,6 +12532,22 @@
         }
       }
     },
+    "Tippen für Details": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tippen für Details"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap for details"
+          }
+        }
+      }
+    },
     "Toilette": {
       "localizations": {
         "de": {
@@ -12660,22 +12980,6 @@
         }
       }
     },
-    "Vorankündigungen: in 1 km, 500 m und 200 m (auf der Autobahn 2 km, 1 km, 500 m). Lautstärke nach Tempo: in der Stadt etwas leiser, ab 100 km/h volle eingestellte Lautstärke — lauter als die iPhone-Lautstärke geht nicht.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vorankündigungen: in 1 km, 500 m und 200 m (auf der Autobahn 2 km, 1 km, 500 m). Lautstärke nach Tempo: in der Stadt etwas leiser, ab 100 km/h volle eingestellte Lautstärke — lauter als die iPhone-Lautstärke geht nicht."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Advance announcements: at 1 km, 500 m and 200 m (on the motorway 2 km, 1 km, 500 m). Volume by speed: a bit quieter in town, full set volume from 100 km/h — louder than the iPhone volume isn't possible."
-          }
-        }
-      }
-    },
     "Voraus suchen": {
       "localizations": {
         "de": {
@@ -12820,6 +13124,38 @@
         }
       }
     },
+    "Weitere Stimmen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weitere Stimmen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More voices"
+          }
+        }
+      }
+    },
+    "Weitere Stimmen hinzufügen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weitere Stimmen hinzufügen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add more voices"
+          }
+        }
+      }
+    },
     "Weiß": {
       "localizations": {
         "de": {
@@ -12896,6 +13232,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weather could not be loaded."
+          }
+        }
+      }
+    },
+    "Wetter nicht verfügbar": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wetter nicht verfügbar"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weather unavailable"
+          }
+        }
+      }
+    },
+    "Wetter wird geladen …": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wetter wird geladen …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading weather …"
           }
         }
       }

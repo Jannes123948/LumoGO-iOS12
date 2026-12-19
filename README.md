@@ -11,14 +11,16 @@ It is a hobby project: there is no App Store release, no tracking, no ads and no
 ## Features
 
 **Navigation**
-- Turn-by-turn guidance with voice announcements (German and English)
+- Turn-by-turn guidance with voice announcements (German and English), optionally as short announcements (“Now turn left”)
+- Rerouting without a U-turn (switchable) and learned routes: a route you always drive is suggested first
+- Weather pill below the navigation bar (like the music mini player)
 - Lane arrows, motorway exit hints and a motorway bar with upcoming exits and junctions
 - Rest areas ahead in the bottom right corner, with symbols for fuel, charging, food, café, toilets and parking
 - Warnings for sharp curves, speed limits (with a tolerance per road type), hazards and a break reminder
 - Sun glare warning when the sun is low in the direction of travel (calculated on the device)
 - Tunnel mode: the position keeps moving along the route when GPS drops out
 - Head-up display: a simplified, mirrored view for reflecting the screen in the windscreen at night
-- Navigation on the lock screen (as a notification or in the media player area, with a large arrow and distance)
+- Navigation on the lock screen (as a notification or in the media player area): just the turn arrow and the distance, updated every few metres
 - Rest screen: after a few seconds without touching the screen, or after unlocking, a dimmed full-screen view with a
   large arrow, distance and street that lights up before each turn
 - Music controls for Apple’s Music app in a small round mini player below the navigation bar (the route stays

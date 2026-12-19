@@ -365,6 +365,15 @@ final class SettingsViewController: SettingsPage {
                     page.picker(L("Neben der Route"), "arrow.left.and.right", SysColor.teal,
                                 options: [300, 600, 1000, 2000].map { ($0 >= 1000 ? "\($0 / 1000) km" : "\($0) m", $0) }, \.alongRouteCorridor),
                 ]),
+                FormSection(id: "habits", header: L("Gewohnte Strecken"), footer: L("Lernen: Fährst du von ungefähr demselben Start zum selben Ziel mindestens zweimal gleich (und öfter als anders), schlägt LumoGo diese Strecke zuerst vor — auch wenn die Berechnung eine andere für besser hält. Gelernt wird nur bei Ankunft, mit dem Auto und bei einem Ziel ohne Zwischenstopp; alles bleibt auf dem Gerät. Kürzere Strecke: bei Alternativrouten die kürzeste wählen, wenn sie höchstens etwa 12 % länger dauert."), [
+                    page.toggle(L("Meine Strecken lernen"), "brain.head.profile", SysColor.purple, \.learnRoutes),
+                    page.toggle(L("Kürzere Strecke bevorzugen"), "arrow.triangle.swap", SysColor.teal, \.preferShorterRoute),
+                    FormRow.button(L("Gelernte Strecken löschen"), icon: FormIcon("trash.fill", SysColor.red), role: .destructive,
+                                   value: "\(RouteHabitStore.count)") { [weak page] in
+                        RouteHabitStore.clear()
+                        page?.reload()
+                    },
+                ]),
             ]
         }
     }
@@ -450,6 +459,9 @@ final class SettingsViewController: SettingsPage {
                     page.toggle(L("Automatisch neu berechnen"), "arrow.clockwise", SysColor.orange, \.autoReroute),
                     page.toggle(L("Kreuzungsansicht"), "arrow.triangle.branch", SysColor.indigo, \.junctionView),
                     page.toggle(L("Tunnel-Modus"), "location.slash.fill", SysColor.brown, \.tunnelMode),
+                ]),
+                FormSection(id: "reroute", header: L("Neuberechnung"), footer: L("Kehrtwende erlauben: Aus = nach dem Abweichen führt die neue Route in Fahrtrichtung weiter, ohne gleich zu wenden. Das gilt nur bei verlässlichem GPS-Kurs; ist wirklich nur ein Wenden möglich, wird trotzdem gewendet."), [
+                    page.toggle(L("Kehrtwende erlauben"), "arrow.uturn.left", SysColor.red, \.rerouteUTurn),
                 ]),
                 FormSection(id: "motorway", header: L("Autobahn"), footer: L("Vor deiner Ausfahrt sagt die App einmal etwa 1,5 km vorher und einmal kurz davor, auf welche Seite du dich einordnen sollst („Bald Ausfahrt 78 – bitte rechts einordnen“). Nur mit online berechneten Auto-Routen."), [
                     page.toggle(L("Spur vor der Ausfahrt ansagen"), "arrow.up.right.circle.fill", SysColor.blue, \.exitLaneHint),
@@ -719,6 +731,19 @@ final class VoiceSettingsPage: SettingsPage {
         super.viewWillAppear(animated)
     }
 
+    /** Anleitung, wo man neue Stimmen lädt (die App selbst kann keine installieren), und Sprung in die Einstellungen. */
+    private func showAddVoiceHelp() {
+        let alert = UIAlertController(
+            title: L("Weitere Stimmen hinzufügen"),
+            message: L("1. iPhone-Einstellungen öffnen\n2. Bedienungshilfen → Gesprochene Inhalte → Stimmen\n3. Deutsch wählen und eine Stimme laden, z. B. „Anna (Premium)“ oder „Helena (Premium)“\n4. Zurück zu LumoGo: Die Stimme steht dann unter „Stimme“."),
+            preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: L("Einstellungen öffnen"), style: .default) { _ in
+            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        })
+        alert.addAction(UIAlertAction(title: L("Schließen"), style: .cancel))
+        topmost.present(alert, animated: true)
+    }
+
     override func makeSections() -> [FormSection] {
         let s = settings
         let off = !s.voiceEnabled
@@ -767,7 +792,13 @@ final class VoiceSettingsPage: SettingsPage {
             FormSection(id: "voice", header: L("Stimme"), footer: hasPremium
                 ? L("Tipp: Premium-Stimmen klingen am natürlichsten.")
                 : L("Viel bessere Stimmen gibt es kostenlos: iPhone-Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Deutsch → z.B. „Anna (Premium)“ oder „Helena (Premium)“ laden. Danach erscheinen sie hier."), voiceRows),
-            FormSection(id: "announcements", header: L("Ansagen"), footer: L("Vorankündigungen: in 1 km, 500 m und 200 m (auf der Autobahn 2 km, 1 km, 500 m). Lautstärke nach Tempo: in der Stadt etwas leiser, ab 100 km/h volle eingestellte Lautstärke — lauter als die iPhone-Lautstärke geht nicht."), [
+            FormSection(id: "moreVoices", header: L("Weitere Stimmen"), footer: L("Apple erlaubt Apps nicht, Stimmen selbst zu installieren — aber jede Stimme, die du in den iPhone-Einstellungen lädst, erscheint hier in der Liste „Stimme“."), [
+                FormRow.button(L("Weitere Stimmen hinzufügen"), icon: FormIcon("plus.circle.fill", SysColor.green), role: .normal) { [weak self] in
+                    self?.showAddVoiceHelp()
+                },
+            ]),
+            FormSection(id: "announcements", header: L("Ansagen"), footer: L("Kurze Ansagen: „Jetzt links abbiegen“ statt ganzer Sätze mit Straßennamen. Vorankündigungen: in 1 km, 500 m und 200 m (auf der Autobahn 2 km, 1 km, 500 m). Lautstärke nach Tempo: in der Stadt etwas leiser, ab 100 km/h volle eingestellte Lautstärke — lauter als die iPhone-Lautstärke geht nicht."), [
+                toggle(L("Kurze Ansagen"), "text.badge.minus", SysColor.green, \.shortAnnouncements).disabled(off),
                 toggle(L("Vorankündigungen"), "megaphone.fill", SysColor.orange, \.preAnnouncements).disabled(off),
                 toggle(L("„Danach …“-Hinweise"), "arrow.turn.down.right", SysColor.teal, \.chainAnnouncements).disabled(off),
                 toggle(L("Musik während Ansagen leiser"), "music.note", SysColor.red, \.duckMusic).disabled(off),

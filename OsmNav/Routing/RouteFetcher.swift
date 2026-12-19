@@ -7,6 +7,8 @@ struct RouteFetchResult {
     var avoidNote: String? = nil
     /** Quellenhinweis unter der Route, wenn der Streckenverlauf von OpenRouteService/Valhalla kommt. */
     var attribution: String? = nil
+    /** Gesetzt, wenn die erste Route die gelernte Strecke ist (so oft wurde sie gefahren). */
+    var habitCount: Int? = nil
 }
 
 /**
@@ -16,11 +18,11 @@ struct RouteFetchResult {
  */
 enum RouteFetcher {
     static func getRoutes(_ points: [LatLon], alternatives: Bool, profile: RoutingProfile,
-                          avoid: RouteAvoidOptions = .none) throws -> RouteFetchResult {
+                          avoid: RouteAvoidOptions = .none, startBearing: Double? = nil) throws -> RouteFetchResult {
         var avoidNote: String?
         if avoid.isActive, profile == .car {
             do {
-                return try getAvoidingRoute(points, avoid: avoid)
+                return try getAvoidingRoute(points, avoid: avoid, startBearing: startBearing)
             } catch {
                 if Job.isCancelled { throw error }
                 // Dienst nicht erreichbar o.ä.: normale Route statt gar keiner — mit Hinweis.
@@ -28,7 +30,7 @@ enum RouteFetcher {
             }
         }
         do {
-            let routes = try OsrmClient.getRoutes(points, alternatives: alternatives, profile: profile)
+            let routes = try OsrmClient.getRoutes(points, alternatives: alternatives, profile: profile, startBearing: startBearing)
             guard !routes.isEmpty else { throw AppError.noResults }
             return RouteFetchResult(routes: routes, usedOfflineRouting: false, avoidNote: avoidNote)
         } catch {
@@ -48,7 +50,7 @@ enum RouteFetcher {
      * (höchstens ≈ 45 je Route, mind. 3 km Abstand), durch die OSRM die Route mit allen Hinweisen
      * rechnet. Die Zwischenpunkte verschwinden danach wieder (keine „Ziel erreicht“-Ansage dort).
      */
-    private static func getAvoidingRoute(_ points: [LatLon], avoid: RouteAvoidOptions) throws -> RouteFetchResult {
+    private static func getAvoidingRoute(_ points: [LatLon], avoid: RouteAvoidOptions, startBearing: Double? = nil) throws -> RouteFetchResult {
         // Mit eigenem OpenRouteService-Schlüssel immer darüber (geht auch unter iOS 12/13), sonst Valhalla.
         let orsKey = OpenRouteServiceClient.key
         let plan = orsKey.isEmpty
@@ -66,7 +68,7 @@ enum RouteFetcher {
             expanded.append(points[index + 1])
             groups.append(via.count + 1)
         }
-        let routes = try OsrmClient.getRoutes(expanded, alternatives: false, profile: .car)
+        let routes = try OsrmClient.getRoutes(expanded, alternatives: false, profile: .car, startBearing: startBearing)
         guard let first = routes.first else { throw AppError.noResults }
         var notes: [String] = []
         if avoid.tolls, plan.hasToll { notes.append(L("Maut ist auf dieser Strecke nicht vermeidbar.")) }

@@ -19,6 +19,14 @@ final class AnnouncementPlanner {
 
     /** „Danach …“ anhängen (Einstellung). */
     var chainEnabled = true
+    /** Kurze Ansagen („Jetzt links abbiegen“) ohne Straßennamen. */
+    var shortMode = false
+
+    /** Ansagetext eines Schritts: kurz oder mit Straßenname; [withDestinations] = „(Richtung …)“ dazu. */
+    private func action(_ step: NavStep, withDestinations: Bool) -> String {
+        if shortMode { return InstructionFormatter.tinyAction(type: step.maneuverType, modifier: step.maneuverModifier, exit: step.exit) }
+        return withDestinations ? step.spokenAction : step.spokenActionShort
+    }
 
     private var stepIndex = -1
     private var spokenStages = Set<Double>()
@@ -33,7 +41,8 @@ final class AnnouncementPlanner {
         let step = tracker.currentStep()
         // Die Ankunft sagt die Navigation selbst an (erst bei < 15 m) — hier nicht doppelt.
         if step.maneuverType == "arrive" { return nil }
-        let main = AppLanguage.isEnglish ? EnglishInstructions.now(step.spokenActionShort) : "Jetzt \(step.spokenActionShort)"
+        let text = action(step, withDestinations: false)
+        let main = AppLanguage.isEnglish ? EnglishInstructions.now(text) : "Jetzt \(text)"
         return sentence(main, tracker: tracker, chainFrom: 1)
     }
 
@@ -66,9 +75,9 @@ final class AnnouncementPlanner {
         let spoken = distanceToNext >= stage * 0.85 ? stage : Self.roundForSpeech(distanceToNext)
         let lead = AppLanguage.isEnglish ? EnglishInstructions.lead(spoken) : "In \(Self.spokenDistance(spoken))"
         if next.maneuverType == "arrive" {
-            return "\(lead) \(next.spokenAction)."
+            return shortMode ? "\(lead) \(action(next, withDestinations: true))." : "\(lead) \(next.spokenAction)."
         }
-        return sentence("\(lead) \(next.spokenAction)", tracker: tracker, chainFrom: stage <= 500 ? 2 : nil)
+        return sentence("\(lead) \(action(next, withDestinations: true))", tracker: tracker, chainFrom: stage <= 500 ? 2 : nil)
     }
 
     /** Hängt "Danach …" an, wenn das Manöver nach [chainFrom] dicht folgt. */
@@ -80,12 +89,12 @@ final class AnnouncementPlanner {
         if AppLanguage.isEnglish {
             return following.maneuverType == "arrive"
                 ? "\(main). \(EnglishInstructions.thenArrive)"
-                : "\(main). \(EnglishInstructions.then(following.spokenActionShort))"
+                : "\(main). \(EnglishInstructions.then(action(following, withDestinations: false)))"
         }
         if following.maneuverType == "arrive" {
-            return "\(main). Danach erreichen Sie Ihr Ziel."
+            return shortMode ? "\(main). Danach Ziel." : "\(main). Danach erreichen Sie Ihr Ziel."
         }
-        return "\(main). Danach \(following.spokenActionShort)."
+        return "\(main). Danach \(action(following, withDestinations: false))."
     }
 
     /** Unter 1 km auf 100 m, darüber auf 0,5 km gerundet. */

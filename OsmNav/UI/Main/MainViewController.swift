@@ -56,7 +56,14 @@ final class MainViewController: UIViewController {
     private let restStopPanel = RestStopPanelView()
     private lazy var bottomRow = HStack([leftColumn, Spacer(), restStopPanel, rightButtons], spacing: 8, alignment: .bottom)
     private let compassButton = CompassButton()
-    private lazy var weatherButton = MapButton(symbol: "cloud.sun.fill", accessibility: L("Wetter")) { [weak self] in self?.show(.weather) }
+    private lazy var weatherButton = MapButton(symbol: "cloud.sun.fill", accessibility: L("Wetter")) { [weak self] in self?.toggleWeatherPill() }
+    private let weatherPill = WeatherPillView()
+    private lazy var weatherPillRow = weatherPill.centeredRow()
+    private var weatherPillShown = false
+    private var weatherLoading = false
+    private var weatherLoadedAt = Date.distantPast
+    private var weatherNow: (now: RouteWeatherPoint, inOneHour: RouteWeatherPoint)?
+    private var weatherFailed = false
     private lazy var threeDButton = MapButton(text: "3D") { [weak self] in self?.model.toggle3D() }
     private lazy var headUpButton = MapButton(text: "HUD", accessibility: L("Head-up-Anzeige")) { [weak self] in self?.showHeadUp() }
     private lazy var musicButton = MapButton(symbol: "music.note", accessibility: L("Musik")) { [weak self] in self?.toggleMiniPlayer() }
@@ -191,12 +198,12 @@ final class MainViewController: UIViewController {
         rightButtons.spacing = 10
         for button in [compassButton, headUpButton, musicButton, weatherButton, threeDButton, locateButton] { rightButtons.addArrangedSubview(button) }
 
-        for view in [hud, miniPlayerRow, hazardRow, sunGlareRow, deadReckoningRow, motorwayRow, searchPanel, offlineRow, pickingRow,
+        for view in [hud, miniPlayerRow, weatherPillRow, hazardRow, sunGlareRow, deadReckoningRow, motorwayRow, searchPanel, offlineRow, pickingRow,
                      topSpacer, bottomRow, etaBanner, roadRow, navBottomBar, routePanel] {
             column.addArrangedSubview(view)
         }
         // Alles, was nur zeitweise erscheint, startet unsichtbar — sonst stehen beim Start leere Balken da.
-        for view in [hud, miniPlayerRow, hazardRow, sunGlareRow, deadReckoningRow, motorwayRow, offlineRow, pickingRow,
+        for view in [hud, miniPlayerRow, weatherPillRow, hazardRow, sunGlareRow, deadReckoningRow, motorwayRow, offlineRow, pickingRow,
                      etaBanner, roadRow, navBottomBar, routePanel, speedIndicator, carButton, compassButton,
                      headUpButton, musicButton, restStopPanel] {
             view.isHidden = true
@@ -432,6 +439,9 @@ final class MainViewController: UIViewController {
                               access: MusicControl.shared.accessStatus)
         }
         if miniPlayerRow.isHidden == miniPlayerShown { miniPlayerRow.setVisible(miniPlayerShown) }
+        if weatherPillShown, !settings.weatherButton { weatherPillShown = false }
+        if weatherPillShown { updateWeatherPill() }
+        if weatherPillRow.isHidden == weatherPillShown { weatherPillRow.setVisible(weatherPillShown) }
         if nav, !model.restStopsAhead.isEmpty {
             restStopPanel.update(model.restStopsAhead, settings: settings)
             restStopPanel.setHidden(false, animated: true)
@@ -492,6 +502,41 @@ final class MainViewController: UIViewController {
     }
 
     // MARK: Blätter
+
+    /** Wetter-Knopf: Wetter-Pille unter der Navigationsleiste ein-/ausblenden (Route bleibt sichtbar). */
+    private func toggleWeatherPill() {
+        weatherPillShown.toggle()
+        if weatherPillShown {
+            weatherPill.onOpen = { [weak self] in self?.show(.weather) }
+            weatherLoadedAt = .distantPast
+        }
+        refresh()
+    }
+
+    /** Pille aktualisieren; das Wetter wird beim Einblenden und danach höchstens alle 10 Minuten neu geholt. */
+    private func updateWeatherPill() {
+        if let weather = weatherNow {
+            weatherPill.update(now: weather.now, inOneHour: weather.inOneHour, route: model.routeWeather, navigating: model.navigationActive)
+        } else if weatherFailed {
+            weatherPill.showError()
+        }
+        guard !weatherLoading, Date().timeIntervalSince(weatherLoadedAt) > (weatherFailed ? 30 : 600),
+              let position = model.currentPosition else { return }
+        weatherLoading = true
+        Job.run { [weak self] in
+            let result = Result { try WeatherClient.here(position) }
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.weatherLoading = false
+                self.weatherLoadedAt = Date()
+                switch result {
+                case .success(let value): self.weatherNow = value; self.weatherFailed = false
+                case .failure: self.weatherFailed = self.weatherNow == nil
+                }
+                self.refresh()
+            }
+        }
+    }
 
     /** Musik-Knopf: Mini-Player unter der Navigationsleiste ein-/ausblenden (Route bleibt sichtbar). */
     private func toggleMiniPlayer() {
