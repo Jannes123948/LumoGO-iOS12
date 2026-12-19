@@ -12,6 +12,7 @@ It is a hobby project: there is no App Store release, no tracking, no ads and no
 
 **Navigation**
 - Turn-by-turn guidance with voice announcements (German and English), optionally as short announcements (“Now turn left”)
+- Own voice: record the announcements yourself (clips stay in the app only; the normal voice fills in whatever is missing)
 - Rerouting without a U-turn (switchable) and learned routes: a route you always drive is suggested first
 - Weather pill below the navigation bar (like the music mini player)
 - Lane arrows, motorway exit hints and a motorway bar with upcoming exits and junctions

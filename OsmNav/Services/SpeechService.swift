@@ -26,7 +26,7 @@ struct VoiceOption: Identifiable, Hashable {
  *
  * Wird nur vom Main-Thread benutzt; die Delegate-Callbacks springen per `DispatchQueue.main` zurück.
  */
-final class SpeechService: NSObject, AVSpeechSynthesizerDelegate {
+final class SpeechService: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
 
     /** Standard-Sprechtempo — etwas zügiger als iOS' Vorgabe (0,5), wirkt beim Fahren natürlicher. */
     static let defaultRate: Float = 0.52
@@ -101,6 +101,11 @@ final class SpeechService: NSObject, AVSpeechSynthesizerDelegate {
         if interrupt && synthesizer.isSpeaking {
             synthesizer.stopSpeaking(at: .immediate)
         }
+        if interrupt {
+            clipQueue.removeAll()
+            clipPlayer?.stop()
+            clipPlayer = nil
+        }
         // [duckOthers] = Musik während der Ansage leiser, sonst nur darüber mischen.
         let options: AVAudioSession.CategoryOptions = duckOthers
             ? [.duckOthers, .interruptSpokenAudioAndMixWithOthers]
@@ -117,6 +122,55 @@ final class SpeechService: NSObject, AVSpeechSynthesizerDelegate {
         utterance.volume = volume
         if #available(iOS 14.0, *) { utterance.prefersAssistiveTechnologySettings = false }
         synthesizer.speak(utterance)
+    }
+
+    // MARK: - Eigene Stimme (aufgenommene Bausteine)
+
+    private var clipQueue: [URL] = []
+    private var clipPlayer: AVAudioPlayer?
+    private var clipVolume: Float = 1
+
+    /** Spielt aufgenommene Bausteine nacheinander ab (statt der Computerstimme); gleiche Audio-Session-Regeln wie [speak]. */
+    func speakClips(_ urls: [URL], volume: Float = 1, duckOthers: Bool = true, interrupt: Bool = false) {
+        releaseGeneration += 1
+        if interrupt {
+            if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
+            clipQueue.removeAll()
+            clipPlayer?.stop()
+            clipPlayer = nil
+        }
+        let options: AVAudioSession.CategoryOptions = duckOthers
+            ? [.duckOthers, .interruptSpokenAudioAndMixWithOthers]
+            : [.mixWithOthers, .interruptSpokenAudioAndMixWithOthers]
+        if !LockScreenNav.shared.playerActive {
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .voicePrompt, options: options)
+        }
+        try? AVAudioSession.sharedInstance().setActive(true)
+        clipVolume = volume
+        clipQueue.append(contentsOf: urls)
+        if clipPlayer == nil { playNextClip() }
+    }
+
+    private func playNextClip() {
+        while !clipQueue.isEmpty {
+            let url = clipQueue.removeFirst()
+            guard let player = try? AVAudioPlayer(contentsOf: url) else { continue }
+            player.delegate = self
+            player.volume = clipVolume
+            if player.play() {
+                clipPlayer = player
+                return
+            }
+        }
+        clipPlayer = nil
+        scheduleRelease()
+    }
+
+    func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        DispatchQueue.main.async {
+            self.clipPlayer = nil
+            self.playNextClip()
+        }
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
@@ -141,7 +195,7 @@ final class SpeechService: NSObject, AVSpeechSynthesizerDelegate {
     private func scheduleRelease(attempt: Int = 0) {
         let generation = releaseGeneration
         DispatchQueue.main.asyncAfter(deadline: .now() + (attempt == 0 ? 0.3 : 0.7)) {
-            guard generation == self.releaseGeneration, !self.synthesizer.isSpeaking,
+            guard generation == self.releaseGeneration, !self.synthesizer.isSpeaking, self.clipPlayer == nil,
                   !LockScreenNav.shared.playerActive else { return }
             do {
                 try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)

@@ -625,6 +625,22 @@
         }
       }
     },
+    "%lld von %lld Bausteinen aufgenommen. Eine Ansage wird nur mit deiner Stimme gesprochen, wenn alle Bausteine dafür vorhanden sind (z. B. „In 500 Metern“ + „links abbiegen“); sonst spricht die normale Stimme. Straßennamen sagt immer die normale Stimme — deshalb nur kurze Ansagen. Die Aufnahmen liegen nur in der App.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld von %lld Bausteinen aufgenommen. Eine Ansage wird nur mit deiner Stimme gesprochen, wenn alle Bausteine dafür vorhanden sind (z. B. „In 500 Metern“ + „links abbiegen“); sonst spricht die normale Stimme. Straßennamen sagt immer die normale Stimme — deshalb nur kurze Ansagen. Die Aufnahmen liegen nur in der App."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld clips recorded. An announcement is only spoken in your voice if all its clips exist (e.g. “In 500 meters” + “turn left”); otherwise the normal voice speaks. Street names are always spoken by the normal voice – so only short announcements. The recordings stay in the app only."
+          }
+        }
+      }
+    },
     "%lld%%": {
       "localizations": {
         "de": {
@@ -913,6 +929,22 @@
         }
       }
     },
+    "Abbiegen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abbiegen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turns"
+          }
+        }
+      }
+    },
     "Abbiegepfeil auf der Karte": {
       "localizations": {
         "de": {
@@ -1185,6 +1217,38 @@
         }
       }
     },
+    "Alle Aufnahmen löschen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Aufnahmen löschen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete all recordings"
+          }
+        }
+      }
+    },
+    "Alle Aufnahmen löschen?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Aufnahmen löschen?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete all recordings?"
+          }
+        }
+      }
+    },
     "Alle Einstellungen auf Standard zurücksetzen?": {
       "localizations": {
         "de": {
@@ -1437,6 +1501,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Arrived"
+          }
+        }
+      }
+    },
+    "Anhören": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anhören"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listen"
           }
         }
       }
@@ -2029,6 +2109,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "On this iOS, avoiding only works with an OpenRouteService key: the Valhalla server only speaks TLS 1.3, which needs iOS 14."
+          }
+        }
+      }
+    },
+    "Aufnahme läuft …": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnahme läuft …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording …"
+          }
+        }
+      }
+    },
+    "Aufnahme nicht möglich": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnahme nicht möglich"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording not possible"
+          }
+        }
+      }
+    },
+    "Aufnehmen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnehmen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record"
           }
         }
       }
@@ -3233,6 +3361,22 @@
         }
       }
     },
+    "Deine eingesprochenen Bausteine werden vom Gerät gelöscht.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine eingesprochenen Bausteine werden vom Gerät gelöscht."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your recorded clips will be deleted from this device."
+          }
+        }
+      }
+    },
     "Deine übliche Strecke (%lld-mal gefahren) – andere Routen darunter.": {
       "localizations": {
         "de": {
@@ -3729,6 +3873,54 @@
         }
       }
     },
+    "Eigene Stimme": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eigene Stimme"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Own voice"
+          }
+        }
+      }
+    },
+    "Eigene Stimme aufnehmen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eigene Stimme aufnehmen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record own voice"
+          }
+        }
+      }
+    },
+    "Eigene Stimme verwenden": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eigene Stimme verwenden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use own voice"
+          }
+        }
+      }
+    },
     "Eigenen Bereich auf der Karte wählen": {
       "localizations": {
         "de": {
@@ -3937,6 +4129,22 @@
         }
       }
     },
+    "Entfernungen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entfernungen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Distances"
+          }
+        }
+      }
+    },
     "Erinnern, wenn sich die geteilte Ankunft verschiebt": {
       "localizations": {
         "de": {
@@ -3981,6 +4189,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reminder set for %@."
+          }
+        }
+      }
+    },
+    "Erlaube LumoGo in den iPhone-Einstellungen den Zugriff auf das Mikrofon.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erlaube LumoGo in den iPhone-Einstellungen den Zugriff auf das Mikrofon."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow LumoGo to use the microphone in iPhone Settings."
           }
         }
       }
@@ -4061,6 +4285,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "No parking spot is saved."
+          }
+        }
+      }
+    },
+    "Es war nichts zu hören. Bitte noch einmal, etwas lauter.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es war nichts zu hören. Bitte noch einmal, etwas lauter."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing could be heard. Please try again, a bit louder."
           }
         }
       }
@@ -6898,6 +7138,22 @@
         }
       }
     },
+    "Kreisverkehr": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kreisverkehr"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Roundabout"
+          }
+        }
+      }
+    },
     "Kreuzungsansicht": {
       "localizations": {
         "de": {
@@ -7666,6 +7922,22 @@
         }
       }
     },
+    "Meldungen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldungen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages"
+          }
+        }
+      }
+    },
     "Metzgerei": {
       "localizations": {
         "de": {
@@ -8355,6 +8627,22 @@
         }
       }
     },
+    "Neu aufnehmen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neu aufnehmen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record again"
+          }
+        }
+      }
+    },
     "Neu berechnen: Weicht man mehr als 50 m von der Route ab, wird automatisch eine neue Route gesucht. Kreuzungsansicht: vor Ausfahrten, Gabelungen, Kreisverkehren und Stellen mit Fahrstreifen-Wahl zoomt die Karte heran, die Fahrstreifen werden groß gezeigt, ein Balken zählt bis zum Abbiegen herunter. Tunnel-Modus: Fällt das GPS aus (Tunnel), läuft der Pfeil mit dem letzten Tempo auf der Route weiter, bis wieder Empfang da ist.": {
       "localizations": {
         "de": {
@@ -8496,6 +8784,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nothing new – everything was already there."
+          }
+        }
+      }
+    },
+    "Nichts aufgenommen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nichts aufgenommen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing recorded"
           }
         }
       }
@@ -11268,6 +11572,38 @@
         }
       }
     },
+    "Sprich die Ansagen selbst ein. Die Aufnahmen bleiben nur in der App gespeichert.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprich die Ansagen selbst ein. Die Aufnahmen bleiben nur in der App gespeichert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record the announcements yourself. The recordings are stored in the app only."
+          }
+        }
+      }
+    },
+    "Sprich jetzt: „%@“": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprich jetzt: „%@“"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speak now: “%@”"
+          }
+        }
+      }
+    },
     "Spritkosten": {
       "localizations": {
         "de": {
@@ -12496,6 +12832,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tip: you can also save an address with the star next to a search result."
+          }
+        }
+      }
+    },
+    "Tippe auf „Aufnehmen“ und sprich den Satz ruhig und deutlich. Stille am Anfang und Ende wird abgeschnitten.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tippe auf „Aufnehmen“ und sprich den Satz ruhig und deutlich. Stille am Anfang und Ende wird abgeschnitten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap “Record” and speak the phrase calmly and clearly. Silence at the start and end is trimmed."
           }
         }
       }
@@ -13968,6 +14320,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "at km %@"
+          }
+        }
+      }
+    },
+    "fehlt": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fehlt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "missing"
           }
         }
       }

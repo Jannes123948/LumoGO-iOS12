@@ -299,6 +299,8 @@ final class AppSettings {
     @Live var chainAnnouncements: Bool { didSet { defaults.set(chainAnnouncements, forKey: "chain_announcements") } }
     @Live var duckMusic: Bool { didSet { defaults.set(duckMusic, forKey: "duck_music") } }
     /** Kurze Ansagen: „Jetzt links abbiegen“ statt ganzer Sätze, ohne Straßennamen. */
+    /** Mit der eigenen, aufgenommenen Stimme ansagen (Bausteine aus dem App-Ordner). */
+    @Live var customVoice: Bool { didSet { defaults.set(customVoice, forKey: "custom_voice") } }
     @Live var shortAnnouncements: Bool { didSet { defaults.set(shortAnnouncements, forKey: "short_announcements") } }
 
     /** Nach dem Teilen der Ankunftszeit erinnern, wenn sie sich um > 5 min verschiebt. */
@@ -437,6 +439,7 @@ final class AppSettings {
         learnRoutes = defaults.object(forKey: "learn_routes") as? Bool ?? true
         preferShorterRoute = defaults.object(forKey: "prefer_shorter_route") as? Bool ?? false
         shortAnnouncements = defaults.object(forKey: "short_announcements") as? Bool ?? false
+        customVoice = defaults.object(forKey: "custom_voice") as? Bool ?? false
         junctionView = defaults.object(forKey: "junction_view") as? Bool ?? true
         maneuverArrow = defaults.object(forKey: "maneuver_arrow") as? Bool ?? true
         motorwayBar = defaults.object(forKey: "motorway_bar") as? Bool ?? true
@@ -585,6 +588,7 @@ final class AppSettings {
         learnRoutes = true
         preferShorterRoute = false
         shortAnnouncements = false
+        customVoice = false
         junctionView = true
         maneuverArrow = true
         motorwayBar = true

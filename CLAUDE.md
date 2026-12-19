@@ -79,6 +79,7 @@ Beenden, Wie geht es weiter, Markieren).
 | 0.8.0: Sperrbildschirm nur Pfeil-Zeichen + Entfernung (10-m-Stufen, Mitteilung höchstens alle 2 s, Player ohne Artist/Album → nichts doppelt im Auto-Display) | `LockScreenNav.compactTitle/glyph` |
 | 0.8.0: Wetter-Knopf blendet Wetter-Pille ein (wie Musik-Mini-Player), Tippen → Wetter-Blatt | `UI/Main/WeatherPillView.swift`, `MainViewController.toggleWeatherPill` |
 | 0.8.0: „Kurze Ansagen“ + bessere Sprache (Ordinalwörter, Kommas statt Klammern, „Str.“, „A7“, km/h); nach Neuberechnung „Neue Route berechnet.“ statt „Los geht's auf …“; „Weitere Stimmen hinzufügen“ = Anleitung (Apps können keine Stimmen installieren) | `AnnouncementPlanner.shortMode`, `InstructionFormatter.tinyAction`, `SpeechService.polished`, `VoiceSettingsPage` |
+| 0.9.0: Eigene Stimme: Bausteine selbst einsprechen, nur im App-Ordner (`Application Support/voice_clips/*.wav`); Ansage nur aus Bausteinen, wenn alle da sind, sonst TTS; `INFOPLIST_KEY_NSMicrophoneUsageDescription` | `Services/CustomVoice.swift` (`CustomVoiceStore`, `ClipRecorder`), `SpeechService.speakClips`, `AnnouncementPlanner.clips`, `AppModel.say(clips:)`, `UI/Settings/CustomVoicePage.swift` |
 | 0.7.0: Pfeilspitze des Abbiegepfeils fehlte auf iOS 12 → Fläche statt gedrehtes Symbol (**gedrehte Symbolebenen mit Bild erscheinen auf iOS 12 nicht**) | `MapController.setManeuverArrow` (Dreieck in Metern, bei Zoomänderung neu) |
 
 ## Davor (SwiftUI-Phase) gebaut

@@ -915,7 +915,7 @@ final class AppModel {
         }
 
         announcer.reset()
-        say(settings.shortAnnouncements ? L("Los geht's.") : newTracker.currentInstruction(), interrupt: true)
+        say(settings.shortAnnouncements ? L("Los geht's.") : newTracker.currentInstruction(), interrupt: true, clips: ["msg.start"])
         loadSpeedLimits(route)
         if let loc = lastLocation {
             var current = LatLon(loc.coordinate)
@@ -1106,7 +1106,7 @@ final class AppModel {
         announcer.chainEnabled = settings.chainAnnouncements
         announcer.shortMode = settings.shortAnnouncements
         if tracker.advanceIfNeeded(display) {
-            if let text = announcer.maneuverReached(tracker) { say(text) }
+            if let text = announcer.maneuverReached(tracker) { say(text, clips: announcer.clips) }
         }
         updateHud(display, tracker)
         updateSpeed(display, loc)
@@ -1119,11 +1119,12 @@ final class AppModel {
         }
         if !reroutingInProgress, settings.preAnnouncements,
            let text = announcer.preAnnouncement(tracker, distanceToNext: tracker.distanceToNextManeuver(display), speedMps: max(loc.speed, 0)) {
-            say(text)
+            say(text, clips: announcer.clips)
         }
 
         if tracker.isFinished && tracker.distanceToNextManeuver(display) < 15 {
-            say(profileBeforeWalk != nil ? L("Sie sind an Ihrem Auto.") : L("Sie haben Ihr Ziel erreicht."))
+            say(profileBeforeWalk != nil ? L("Sie sind an Ihrem Auto.") : L("Sie haben Ihr Ziel erreicht."),
+                clips: profileBeforeWalk != nil ? nil : ["msg.arrived"])
             if profileBeforeWalk == nil { logCompletedTrip() }
             stopNavigation(arrived: true)
             return
@@ -1539,7 +1540,7 @@ final class AppModel {
         let request = routeRequest(from: current)
         guard request.points.count >= 2 else { return }
         reroutingInProgress = true
-        if announce { say(L("Route wird neu berechnet."), interrupt: true) }
+        if announce { say(L("Route wird neu berechnet."), interrupt: true, clips: ["msg.reroute"]) }
         let profile = settings.routingProfile
         let avoid = activeTour == nil ? settings.avoidOptions : .none
         // Ohne erlaubte Kehrtwende: die neue Route beginnt in Fahrtrichtung (nur bei verlässlichem GPS-Kurs
@@ -1569,7 +1570,7 @@ final class AppModel {
                 instructions = RouteProgressTracker.previewInstructions(route)
                 announcer.reset()
                 // Kein „Los geht's auf …“ mitten auf der Fahrt: die nächste Vorankündigung kommt von selbst.
-                say(L("Neue Route berechnet."))
+                say(L("Neue Route berechnet."), clips: ["msg.newroute"])
                 loadSpeedLimits(route)
             } catch {
                 showToast(L("Neuberechnung fehlgeschlagen."))
@@ -1634,8 +1635,14 @@ final class AppModel {
 
     // MARK: - Sprachausgabe
 
-    private func say(_ text: String, interrupt: Bool = false, force: Bool = false) {
+    /** [clips] = dieselbe Ansage aus aufgenommenen Bausteinen (eigene Stimme); fehlt einer, spricht die normale Stimme. */
+    private func say(_ text: String, interrupt: Bool = false, force: Bool = false, clips: [String]? = nil) {
         guard settings.voiceEnabled || force else { return }
+        if settings.customVoice, let clips, let urls = CustomVoiceStore.urls(clips) {
+            speech.speakClips(urls, volume: settings.speechVolume * (force ? 1 : speedVolumeFactor),
+                              duckOthers: settings.duckMusic, interrupt: interrupt)
+            return
+        }
         speech.speak(
             SpeechService.polished(text),
             voiceIdentifier: settings.voiceIdentifier.isEmpty ? nil : settings.voiceIdentifier,

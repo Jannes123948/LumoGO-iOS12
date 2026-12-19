@@ -792,6 +792,9 @@ final class VoiceSettingsPage: SettingsPage {
             FormSection(id: "voice", header: L("Stimme"), footer: hasPremium
                 ? L("Tipp: Premium-Stimmen klingen am natürlichsten.")
                 : L("Viel bessere Stimmen gibt es kostenlos: iPhone-Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Deutsch → z.B. „Anna (Premium)“ oder „Helena (Premium)“ laden. Danach erscheinen sie hier."), voiceRows),
+            FormSection(id: "ownVoice", header: L("Eigene Stimme"), footer: L("Sprich die Ansagen selbst ein. Die Aufnahmen bleiben nur in der App gespeichert."), [
+                link(L("Eigene Stimme aufnehmen"), "mic.fill", SysColor.red, value: s.customVoice ? L("An") : L("Aus")) { CustomVoicePage(model: $0) },
+            ]),
             FormSection(id: "moreVoices", header: L("Weitere Stimmen"), footer: L("Apple erlaubt Apps nicht, Stimmen selbst zu installieren — aber jede Stimme, die du in den iPhone-Einstellungen lädst, erscheint hier in der Liste „Stimme“."), [
                 FormRow.button(L("Weitere Stimmen hinzufügen"), icon: FormIcon("plus.circle.fill", SysColor.green), role: .normal) { [weak self] in
                     self?.showAddVoiceHelp()
