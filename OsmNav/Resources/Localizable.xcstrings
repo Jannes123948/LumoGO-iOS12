@@ -5329,18 +5329,18 @@
         }
       }
     },
-    "Geschätzte Kosten je Route (Profil Auto) und im Fahrtenbuch: Strecke × Verbrauch × Literpreis. Mit Tankerkönig-Schlüssel (Suche & Orte → Spritpreise) wird der aktuelle Durchschnittspreis der Tankstellen in der Nähe genommen, sonst der eigene Literpreis.": {
+    "Geschätzte Kosten je Route (Profil Auto) und im Fahrtenbuch: Strecke × Verbrauch × Literpreis. Mit Tankerkönig-Schlüssel (unten bei „Spritpreise“) wird der aktuelle Durchschnittspreis der Tankstellen in der Nähe genommen, sonst der eigene Literpreis.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Geschätzte Kosten je Route (Profil Auto) und im Fahrtenbuch: Strecke × Verbrauch × Literpreis. Mit Tankerkönig-Schlüssel (Suche & Orte → Spritpreise) wird der aktuelle Durchschnittspreis der Tankstellen in der Nähe genommen, sonst der eigene Literpreis."
+            "value": "Geschätzte Kosten je Route (Profil Auto) und im Fahrtenbuch: Strecke × Verbrauch × Literpreis. Mit Tankerkönig-Schlüssel (unten bei „Spritpreise“) wird der aktuelle Durchschnittspreis der Tankstellen in der Nähe genommen, sonst der eigene Literpreis."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Estimated cost per route (car profile) and in the trip log: distance × consumption × price per liter. With a Tankerkönig key (Search & places → Fuel prices) the current average price of nearby fuel stations is used, otherwise your own price per liter."
+            "value": "Estimated cost per route (car profile) and in the trip log: distance × consumption × price per liter. With a Tankerkönig key (see “Fuel prices” below) the current average price of nearby fuel stations is used, otherwise your own price per liter."
           }
         }
       }

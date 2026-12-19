@@ -426,7 +426,7 @@ final class SettingsViewController: SettingsPage {
                     $0.value = FormatUtils.decimal(s.fuelPriceManual, digits: 2) + " €"
                 })
             }
-            return [FormSection(id: "fuel", header: L("Spritkosten"), footer: L("Geschätzte Kosten je Route (Profil Auto) und im Fahrtenbuch: Strecke × Verbrauch × Literpreis. Mit Tankerkönig-Schlüssel (Suche & Orte → Spritpreise) wird der aktuelle Durchschnittspreis der Tankstellen in der Nähe genommen, sonst der eigene Literpreis."), rows)]
+            return [FormSection(id: "fuel", header: L("Spritkosten"), footer: L("Geschätzte Kosten je Route (Profil Auto) und im Fahrtenbuch: Strecke × Verbrauch × Literpreis. Mit Tankerkönig-Schlüssel (unten bei „Spritpreise“) wird der aktuelle Durchschnittspreis der Tankstellen in der Nähe genommen, sonst der eigene Literpreis."), rows)] + fuelPriceSections(page)
         }
     }
 
@@ -595,8 +595,6 @@ final class SettingsViewController: SettingsPage {
             let s = page.settings
             return [FormSection(id: "search", [
                 page.link(L("Orte & Suche"), "magnifyingglass", SysColor.purple) { placesSearchPage($0) },
-                page.link(L("Spritpreise"), "fuelpump.fill", SysColor.green,
-                          value: s.tankerkoenigKey.trimmingCharacters(in: .whitespaces).isEmpty ? L("Aus") : s.fuelType.label) { fuelPricePage($0) },
                 page.link(L("Aus anderen Apps teilen"), "square.and.arrow.down.fill", SysColor.blue, value: s.sharedPlaces ? L("An") : L("Aus")) { sharedPlacesPage($0) },
             ])]
         }
@@ -665,53 +663,51 @@ final class SettingsViewController: SettingsPage {
         })
     }
 
-    /** Spritpreise über Tankerkönig: eigener Schlüssel, Sorte, Sortierung. */
-    static func fuelPricePage(_ model: AppModel) -> UIViewController {
-        SettingsPage(L("Spritpreise"), model: model) { page in
-            let s = page.settings
-            let hasKey = !s.tankerkoenigKey.trimmingCharacters(in: .whitespaces).isEmpty
-            let keyRow = FormRow.custom(id: "key", make: {
-                let box = UIView()
-                box.backgroundColor = SysColor.orange
-                box.layer.cornerRadius = 7
-                box.size(width: 29, height: 29)
-                let icon = makeIcon("key.fill", size: 14, weight: .semibold, color: .white)
-                box.addSubview(icon)
-                icon.pin(to: box)
-                let field = UITextField()
-                field.placeholder = L("API-Schlüssel (kostenlos)")
-                field.autocapitalizationType = .none
-                field.autocorrectionType = .no
-                field.font = UIFont.monospacedDigitSystemFont(ofSize: UIFont.preferredFont(forTextStyle: .footnote).pointSize, weight: .regular)
-                field.addAction(for: .editingChanged) { s.tankerkoenigKey = field.text ?? "" }
-                let clear = ActionButton(nil)
-                clear.setImage(Icon.image("xmark.circle.fill", size: 17), for: .normal)
-                clear.onTap = { s.tankerkoenigKey = ""; field.text = "" }
-                clear.setContentHuggingPriority(.required, for: .horizontal)
-                return HStack([box, field, clear], spacing: 12)
-            }, update: { view in
-                guard let stack = view as? UIStackView, let field = stack.arrangedSubviews[1] as? UITextField else { return }
-                if !field.isFirstResponder { field.text = s.tankerkoenigKey }
-                field.textColor = Theme.label
-                stack.arrangedSubviews[2].isHidden = !hasKey
-                stack.arrangedSubviews[2].tintColor = Theme.secondaryLabel
-            })
-            var rows = [keyRow]
-            if !hasKey {
-                rows.append(FormRow.button(L("Kostenlosen Schlüssel holen")) { UIApplication.shared.open(TankerkoenigClient.signupURL) }.labelIcon("arrow.up.right.square"))
-                rows.append(FormRow.button(L("Zum Ausprobieren: Demo-Schlüssel")) { s.tankerkoenigKey = TankerkoenigClient.demoKey }.labelIcon("testtube.2"))
-            }
-            rows.append(page.picker(L("Sorte"), "fuelpump.fill", SysColor.green, options: FuelType.allCases.map { ($0.label, $0) }, \.fuelType).disabled(!hasKey))
-            rows.append(page.toggle(L("Günstigste zuerst"), "eurosign.circle.fill", SysColor.blue, \.fuelSortByPrice).disabled(!hasKey))
-            rows.append(page.toggle(L("Preis als Preistafel"), "signpost.right.fill", SysColor.orange, \.fuelPriceSign).disabled(!hasKey))
-            if hasKey {
-                rows.append(FormRow.plain(L("Vorschau"), id: "preview").with {
-                    $0.titleColor = Theme.secondaryLabel
-                    $0.trailingView(key: "\(s.fuelType.rawValue)\(s.fuelPriceSign)") { FuelPriceView(type: s.fuelType, price: 1.739) }
-                })
-            }
-            return [FormSection(id: "fuelPrices", header: L("Spritpreise"), footer: L("„In der Nähe“ → Tankstelle zeigt dann die aktuellen Preise (10 km, nur Deutschland). Ohne Schlüssel: Tankstellen aus OpenStreetMap ohne Preise. Der Demo-Schlüssel liefert echte Tankstellen, aber Fantasiepreise. Daten: Tankerkönig / MTS-K, Lizenz CC BY 4.0."), rows)]
+    /** Spritpreise über Tankerkönig (Schlüssel, Sorte, Sortierung) — Abschnitt der Seite „Spritkosten“. */
+    static func fuelPriceSections(_ page: SettingsPage) -> [FormSection] {
+        let s = page.settings
+        let hasKey = !s.tankerkoenigKey.trimmingCharacters(in: .whitespaces).isEmpty
+        let keyRow = FormRow.custom(id: "key", make: {
+            let box = UIView()
+            box.backgroundColor = SysColor.orange
+            box.layer.cornerRadius = 7
+            box.size(width: 29, height: 29)
+            let icon = makeIcon("key.fill", size: 14, weight: .semibold, color: .white)
+            box.addSubview(icon)
+            icon.pin(to: box)
+            let field = UITextField()
+            field.placeholder = L("API-Schlüssel (kostenlos)")
+            field.autocapitalizationType = .none
+            field.autocorrectionType = .no
+            field.font = UIFont.monospacedDigitSystemFont(ofSize: UIFont.preferredFont(forTextStyle: .footnote).pointSize, weight: .regular)
+            field.addAction(for: .editingChanged) { s.tankerkoenigKey = field.text ?? "" }
+            let clear = ActionButton(nil)
+            clear.setImage(Icon.image("xmark.circle.fill", size: 17), for: .normal)
+            clear.onTap = { s.tankerkoenigKey = ""; field.text = "" }
+            clear.setContentHuggingPriority(.required, for: .horizontal)
+            return HStack([box, field, clear], spacing: 12)
+        }, update: { view in
+            guard let stack = view as? UIStackView, let field = stack.arrangedSubviews[1] as? UITextField else { return }
+            if !field.isFirstResponder { field.text = s.tankerkoenigKey }
+            field.textColor = Theme.label
+            stack.arrangedSubviews[2].isHidden = !hasKey
+            stack.arrangedSubviews[2].tintColor = Theme.secondaryLabel
+        })
+        var rows = [keyRow]
+        if !hasKey {
+            rows.append(FormRow.button(L("Kostenlosen Schlüssel holen")) { UIApplication.shared.open(TankerkoenigClient.signupURL) }.labelIcon("arrow.up.right.square"))
+            rows.append(FormRow.button(L("Zum Ausprobieren: Demo-Schlüssel")) { s.tankerkoenigKey = TankerkoenigClient.demoKey }.labelIcon("testtube.2"))
         }
+        rows.append(page.picker(L("Sorte"), "fuelpump.fill", SysColor.green, options: FuelType.allCases.map { ($0.label, $0) }, \.fuelType).disabled(!hasKey))
+        rows.append(page.toggle(L("Günstigste zuerst"), "eurosign.circle.fill", SysColor.blue, \.fuelSortByPrice).disabled(!hasKey))
+        rows.append(page.toggle(L("Preis als Preistafel"), "signpost.right.fill", SysColor.orange, \.fuelPriceSign).disabled(!hasKey))
+        if hasKey {
+            rows.append(FormRow.plain(L("Vorschau"), id: "preview").with {
+                $0.titleColor = Theme.secondaryLabel
+                $0.trailingView(key: "\(s.fuelType.rawValue)\(s.fuelPriceSign)") { FuelPriceView(type: s.fuelType, price: 1.739) }
+            })
+        }
+        return [FormSection(id: "fuelPrices", header: L("Spritpreise"), footer: L("„In der Nähe“ → Tankstelle zeigt dann die aktuellen Preise (10 km, nur Deutschland). Ohne Schlüssel: Tankstellen aus OpenStreetMap ohne Preise. Der Demo-Schlüssel liefert echte Tankstellen, aber Fantasiepreise. Daten: Tankerkönig / MTS-K, Lizenz CC BY 4.0."), rows)]
     }
 }
 
