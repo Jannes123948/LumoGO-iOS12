@@ -138,17 +138,63 @@ final class SettingsViewController: SettingsPage {
         page.topmost.present(alert, animated: true)
     }
 
+    /**
+     * Alles zu Offline an EINER Stelle (früher: Modus unter Karte, Datenquelle unter Navigation → Mehr,
+     * Pakete nur über den Hauptbildschirm): Modus, Offline-Karten, Quelle für Suche & Routing.
+     */
     static func mapOfflinePage(_ model: AppModel) -> UIViewController {
         SettingsPage(L("Offline"), model: model) { page in
             let s = page.settings
-            let footer = s.mapEngine == .osm && (s.offlineMapsOnly || s.fullyOffline)
+            let manager = OfflineMapsManager.shared
+            let modeFooter = s.mapEngine == .osm && (s.offlineMapsOnly || s.fullyOffline)
                 ? L("Achtung: Offline-Pakete gibt es nur für die Vektorkarte (MapLibre) — die OSM-Karte bleibt offline leer. Oben „MapLibre“ wählen.")
                 : L("Nur Offline-Karten: Die Karte lädt nichts aus dem Internet und zeigt nur heruntergeladene Gebiete (spart Datenvolumen). Komplett offline: auch Routing, Suche und Ort-Infos nur aus den Offline-Daten. Eigene Offline-Downloads funktionieren trotzdem.")
-            return [FormSection(id: "offline", header: L("Offline"), footer: footer, [
-                page.toggle(L("Nur Offline-Karten verwenden"), "map", SysColor.gray, \.offlineMapsOnly).disabled(s.fullyOffline),
-                page.toggle(L("Komplett offline"), "wifi.slash", SysColor.gray, \.fullyOffline),
-            ])]
+            // „Komplett offline“ schließt „Nur Offline-Karten“ ein — der Schalter zeigt dann „an“ (früher
+            // stand er ausgegraut auf „aus“, obwohl die Karte offline war).
+            let mapsOnly = FormRow.toggle(L("Nur Offline-Karten verwenden"), id: "offlineMapsOnly", icon: FormIcon("map", SysColor.gray),
+                                          isOn: Bind(get: { [weak page] in (page?.settings.offlineMapsOnly ?? false) || (page?.settings.fullyOffline ?? false) },
+                                                     set: { [weak page] in page?.settings.offlineMapsOnly = $0 }))
+                .disabled(s.fullyOffline)
+
+            let packCount = manager.packs.count
+            let totalBytes = manager.packs.reduce(Int64(0)) { $0 + Int64($1.bytes) }
+            let packsValue = packCount == 0 ? L("Keine") : L("%lld · %@", packCount, ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file))
+            var mapRows: [FormRow] = [
+                page.link(L("Offline-Karten verwalten"), "arrow.down.circle.fill", SysColor.blue, value: packsValue) { offlineMapsController($0) },
+                page.toggle(L("Neues Design (Beta)"), "sparkles", SysColor.purple, \.offlineNewDesign),
+            ]
+            if manager.activeDownloadFraction != nil {
+                mapRows.insert(FormRow.plain(L("Downloads laufen — es lädt immer nur ein Paket gleichzeitig, weitere warten in der Reihe."), id: "offlineBusy")
+                    .labelIcon("arrow.down.circle").with { $0.titleFont = Theme.font(.footnote); $0.titleColor = Theme.secondaryLabel }, at: 1)
+            }
+
+            var dataRows: [FormRow] = [
+                page.picker(L("Offline-Daten aus"), "point.3.connected.trianglepath.dotted", SysColor.purple, options: OfflineRoadSource.allCases.map { ($0.label, $0) }, \.offlineRoadSource),
+                page.toggle(L("Rad- und Fußwege mitladen"), "figure.walk", SysColor.green, \.offlinePaths),
+            ]
+            if manager.packs.contains(where: { $0.isComplete }) {
+                dataRows.append(FormRow.button(L("Daten aller Pakete neu laden"), icon: FormIcon("arrow.clockwise", SysColor.orange)) { [weak page] in
+                    page?.confirm(L("Suchdaten und Straßennetz aller Pakete mit den aktuellen Einstellungen neu laden? Die Pakete werden nacheinander bearbeitet."),
+                                  action: L("Neu laden"), destructive: false) {
+                        OfflineMapsManager.shared.refreshAllPacks()
+                    }
+                })
+            }
+            return [
+                FormSection(id: "offline", header: L("Modus"), footer: modeFooter, [
+                    mapsOnly,
+                    page.toggle(L("Komplett offline"), "wifi.slash", SysColor.gray, \.fullyOffline),
+                ]),
+                FormSection(id: "offlineMaps", header: L("Offline-Karten"),
+                            footer: L("Neues Design: Speicherübersicht, Paket-Karten mit Restzeit und Tempo, Gebietswahl mit Größenschätzung. Noch in Arbeit — bei Problemen einfach ausschalten."), mapRows),
+                FormSection(id: "offlineRouting", header: L("Suche & Routing offline"), footer: L("Gilt für Offline-Routing UND Offline-Suche. Kartenkacheln: in Sekunden fertig, auch für große Gebiete, Suche mit Adressen und Straßen; Routing ohne Abbiegeverbote und echte Tempolimits (Tempo nach Straßenart, innerorts 50). Overpass: genauere Routing-Daten, Suche nur mit benannten Orten (keine Adressen), aber der Server ist oft überlastet — klappt eine Quelle nicht, wird automatisch die andere versucht. Rad- und Fußwege aus: nur Straßen, kleiner und schneller, reicht fürs Auto; an: auch Feld-, Rad- und Fußwege fürs Fahrrad oder zu Fuß. Gilt für neu geladene Daten — bestehende Pakete mit „Daten aller Pakete neu laden“ aktualisieren."), dataRows),
+            ]
         }
+    }
+
+    /** Offline-Karten im gewählten Design (Einstellungen → Offline → „Neues Design (Beta)“). */
+    static func offlineMapsController(_ model: AppModel) -> UIViewController {
+        model.settings.offlineNewDesign ? OfflineDownloaderViewController(model: model) : OfflineMapsViewController(model: model)
     }
 
     static func mapLocationPage(_ model: AppModel) -> UIViewController {
@@ -513,14 +559,8 @@ final class SettingsViewController: SettingsPage {
         }
     }
 
-    static func offlineRoutingPage(_ model: AppModel) -> UIViewController {
-        SettingsPage(L("Offline-Routing"), model: model) { page in
-            [FormSection(id: "offlineRouting", header: L("Offline-Routing"), footer: L("Gilt für Offline-Routing UND Offline-Suche. Kartenkacheln: in Sekunden fertig, auch für große Gebiete, Suche mit Adressen und Straßen; Routing ohne Abbiegeverbote und echte Tempolimits (Tempo nach Straßenart, innerorts 50). Overpass: genauere Routing-Daten, Suche nur mit benannten Orten (keine Adressen), aber der Server ist oft überlastet — klappt eine Quelle nicht, wird automatisch die andere versucht. Rad- und Fußwege aus: nur Straßen, kleiner und schneller, reicht fürs Auto; an: auch Feld-, Rad- und Fußwege fürs Fahrrad oder zu Fuß. Gilt für neu geladene Routing-Daten (Paket-Menü → „Routing-Daten aktualisieren“)."), [
-                page.picker(L("Offline-Daten aus"), "point.3.connected.trianglepath.dotted", SysColor.purple, options: OfflineRoadSource.allCases.map { ($0.label, $0) }, \.offlineRoadSource),
-                page.toggle(L("Rad- und Fußwege mitladen"), "figure.walk", SysColor.green, \.offlinePaths),
-            ])]
-        }
-    }
+    /** Früher eigene Seite unter Navigation → Mehr; jetzt dieselbe Offline-Seite wie unter Karte. */
+    static func offlineRoutingPage(_ model: AppModel) -> UIViewController { mapOfflinePage(model) }
 
     // MARK: Tempolimit
 

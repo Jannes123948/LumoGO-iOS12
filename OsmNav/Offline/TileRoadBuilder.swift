@@ -53,18 +53,54 @@ enum TileRoadBuilder {
     }
 
     /** Blockgröße in Kacheln: ≈ 600 Kacheln ≈ 35 × 35 km brauchen beim Bauen ≈ 250 MB — ein ganzes
-     *  Gebiet auf einmal (Test 1.073 Kacheln: 440 MB) würde bei Bundesländern das iPhone sprengen. */
-    private static let blockTiles = 24
+     *  Gebiet auf einmal (Test 1.073 Kacheln: 440 MB) würde bei Bundesländern das iPhone sprengen.
+     *  Geräte mit 1 GB (iPhone 6): 16 × 16 Kacheln ≈ 110 MB — mit 24 stürzte die App bei mehreren
+     *  Downloads ab (iOS beendet sie ohne Meldung, wenn der Speicher knapp wird). */
+    private static var blockTiles: Int { VectorTileSource.isLowMemoryDevice ? 16 : 24 }
+
+    /** Fortschritt über Laden (70 %) und Bauen (30 %) — von zwei Threads aus gezählt (Vorausladen). */
+    private final class BlockProgress {
+        private let lock = NSLock()
+        private var loaded = 0
+        private var built = 0
+        let totalTiles: Int
+        let blocks: Int
+        init(totalTiles: Int, blocks: Int) { self.totalTiles = max(totalTiles, 1); self.blocks = max(blocks, 1) }
+
+        func setLoaded(_ value: Int) -> (Int, Double) {
+            lock.lock(); defer { lock.unlock() }
+            loaded = max(loaded, value)
+            return (loaded, fraction)
+        }
+
+        func addBuilt() -> Double {
+            lock.lock(); defer { lock.unlock() }
+            built += 1
+            return fraction
+        }
+
+        func current() -> Double {
+            lock.lock(); defer { lock.unlock() }
+            return fraction
+        }
+
+        private var fraction: Double { 0.7 * Double(loaded) / Double(totalTiles) + 0.3 * Double(built) / Double(blocks) }
+    }
 
     /**
      * Lädt die Kacheln eines Gebiets (zuerst aus MapLibres Datenbank [databasePath]) und baut das
      * Straßennetz blockweise. Nachbarblöcke überlappen um eine Kachelreihe: deren Knoten-IDs (aus
      * dem globalen Raster) sind in beiden Blöcken gleich, [RoadGraph] verbindet die Blöcke darüber.
+     * Während ein Block gebaut wird, lädt schon der nächste (Netz und Rechnen gleichzeitig).
      * [progress]: Text für die Paketliste + Anteil 0…1 (Prozentanzeige neben der Suchleiste).
+     * [tileHandler]: bekommt die Kacheln jedes Blocks (z. B. für die Suchdaten — dann müssen die
+     * Kacheln nicht ein zweites Mal geladen werden).
      */
     static func download(_ bbox: BoundingBox, includePaths: Bool, databasePath: String?, preferNetwork: Bool = false,
-                         progress: @escaping (String, Double) -> Void) throws -> [Part] {
+                         progress: @escaping (String, Double) -> Void,
+                         tileHandler: (([TileData]) -> Void)? = nil) throws -> [Part] {
         let range = VectorTileSource.tileRange(bbox)
+        let blockTiles = self.blockTiles
         func starts(_ r: ClosedRange<Int>) -> [Int] {
             stride(from: r.lowerBound, through: max(r.lowerBound, r.upperBound - 1), by: blockTiles - 1).map { $0 }
         }
@@ -74,22 +110,54 @@ enum TileRoadBuilder {
                 blocks.append((x...min(x + blockTiles - 1, range.xs.upperBound), y...min(y + blockTiles - 1, range.ys.upperBound)))
             }
         }
-        let totalTiles = blocks.reduce(0) { $0 + $1.xs.count * $1.ys.count }
-        var doneTiles = 0
-        var parts: [Part] = []
-        for (i, block) in blocks.enumerated() {
-            try Job.checkCancellation()
-            let offset = doneTiles
-            let tiles = try VectorTileSource.load(block, databasePath: databasePath, preferNetwork: preferNetwork) { done, _ in
-                // Laden ≈ 70 %, Bauen ≈ 30 % der Zeit.
-                progress(L("Kacheln %lld/%lld", Int(offset + done), Int(totalTiles)), 0.7 * Double(offset + done) / Double(max(totalTiles, 1)))
+        var offsets: [Int] = []
+        var sum = 0
+        for block in blocks {
+            offsets.append(sum)
+            sum += block.xs.count * block.ys.count
+        }
+        let counter = BlockProgress(totalTiles: sum, blocks: blocks.count)
+        let parent = Job.current
+
+        func startLoading(_ index: Int) -> Future<Result<[TileData], Error>> {
+            let block = blocks[index], offset = offsets[index], total = sum
+            let future = Future { () -> Result<[TileData], Error> in
+                Result {
+                    try VectorTileSource.load(block, databasePath: databasePath, preferNetwork: preferNetwork) { done, _ in
+                        let (loaded, fraction) = counter.setLoaded(offset + done)
+                        progress(L("Kacheln %lld/%lld", Int(loaded), Int(total)), fraction)
+                    }
+                }
             }
-            doneTiles += block.xs.count * block.ys.count
-            progress(blocks.count > 1 ? L("Block %lld/%lld wird gebaut …", Int(i + 1), Int(blocks.count)) : L("wird gebaut …"),
-                     0.7 + 0.3 * Double(i) / Double(blocks.count))
-            // Leerer Block (Meer, Grenzgebiet ohne Straßen) ist kein Fehler.
-            guard let (data, nodes) = try? build(tiles, includePaths: includePaths) else { continue }
-            parts.append(Part(boundingBox: boundingBox(block), data: data, nodeCount: nodes))
+            if let parent {
+                let id = parent.onCancel { [weak future] in future?.cancel() }
+                _ = id
+            }
+            return future
+        }
+
+        var parts: [Part] = []
+        var next: Future<Result<[TileData], Error>>? = blocks.isEmpty ? nil : startLoading(0)
+        for i in blocks.indices {
+            guard let current = next else { break }
+            let result = current.value
+            if Job.isCancelled { throw CancellationError() }
+            let tiles = try result.get()
+            // Nächsten Block schon laden, während dieser gebaut wird.
+            next = i + 1 < blocks.count ? startLoading(i + 1) : nil
+            progress(blocks.count > 1 ? L("Block %lld/%lld wird gebaut …", Int(i + 1), Int(blocks.count)) : L("wird gebaut …"), counter.current())
+            // Eigener Autorelease-Pool je Block: sonst bleibt der Zwischenspeicher aller Blöcke bis
+            // zum Ende des Downloads liegen.
+            let built: (Data, Int)? = autoreleasepool {
+                tileHandler?(tiles)
+                // Leerer Block (Meer, Grenzgebiet ohne Straßen) ist kein Fehler.
+                return try? build(tiles, includePaths: includePaths)
+            }
+            _ = counter.addBuilt()
+            if let (data, nodes) = built {
+                parts.append(Part(boundingBox: boundingBox(blocks[i]), data: data, nodeCount: nodes))
+            }
+            do { try Job.checkCancellation() } catch { next?.cancel(); throw error }
         }
         guard !parts.isEmpty else { throw AppError.noResults }
         return parts

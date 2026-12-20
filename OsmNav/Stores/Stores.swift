@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 /** Kleiner Helfer: Codable-Listen in UserDefaults (Ersatz für JSON-in-SharedPreferences). */
 private enum DefaultsCodable {
@@ -285,14 +286,30 @@ final class OfflinePlacesStore {
     private var generations: [String: Int] = [:]
 
     private func file(_ regionId: String) -> URL { directory.appendingPathComponent("\(regionId).json") }
+    /** Winzige Nebendatei mit der Anzahl — die Paketliste muss dafür nicht das ganze JSON lesen. */
+    private func countFile(_ regionId: String) -> URL { directory.appendingPathComponent("\(regionId).count") }
+
+    init() {
+        // Wenig Speicher (iPhone 6 mit 1 GB): aufbereitete Suchwörter verwerfen, sie werden bei der
+        // nächsten Suche neu gelesen. Sonst beendet iOS die App bei großen Downloads.
+        NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: nil) { [weak self] _ in
+            self?.dropCache()
+        }
+    }
+
+    func dropCache() {
+        lock.lock(); cache.removeAll(); lock.unlock()
+    }
 
     func replace(regionId: String, places: [OverpassPlace]) {
         try? JSONEncoder().encode(places).write(to: file(regionId), options: .atomic)
+        try? Data("\(places.count)".utf8).write(to: countFile(regionId), options: .atomic)
         lock.lock(); cache[regionId] = nil; counts[regionId] = places.count; generations[regionId, default: 0] += 1; lock.unlock()
     }
 
     func delete(regionId: String) {
         try? FileManager.default.removeItem(at: file(regionId))
+        try? FileManager.default.removeItem(at: countFile(regionId))
         lock.lock(); cache[regionId] = nil; counts[regionId] = nil; generations[regionId, default: 0] += 1; lock.unlock()
     }
 
@@ -304,8 +321,16 @@ final class OfflinePlacesStore {
         let generation = generations[regionId, default: 0]
         lock.unlock()
         if let known { return known }
+        if let data = try? Data(contentsOf: countFile(regionId)), let stored = Int(String(decoding: data, as: UTF8.self)) {
+            lock.lock()
+            if generations[regionId, default: 0] == generation { counts[regionId] = stored }
+            lock.unlock()
+            return stored
+        }
+        // Ältere Daten ohne Nebendatei: einmal zählen und die Nebendatei nachtragen.
         guard let data = try? Data(contentsOf: file(regionId)),
               let places = try? JSONDecoder().decode([OverpassPlace].self, from: data) else { return 0 }
+        try? Data("\(places.count)".utf8).write(to: countFile(regionId), options: .atomic)
         lock.lock()
         if generations[regionId, default: 0] == generation { counts[regionId] = places.count }
         lock.unlock()

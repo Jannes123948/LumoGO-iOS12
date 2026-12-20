@@ -423,31 +423,50 @@ final class AppIconBadgeView: UIView {
     }
 }
 
-/** Kopf der Einstellungen: App-Symbol, Name, Version — in der gewählten Oberflächenfarbe getönt. */
+/** Kopf der Einstellungen: App-Symbol, Name, Version + Codename — in der gewählten Oberflächenfarbe getönt.
+ *  Mittig mit Höchstbreite (über die volle Breite wirkte die Karte lang gezogen und der Inhalt klein). */
 final class SettingsHeaderCard: UIView {
+    private let card = UIView()
     private let gradient = CAGradientLayer()
     private let versionLabel = UILabel()
+    private let codenameLabel = UILabel()
     private let nameLabel = UILabel()
     private let profile = IconLabel("", icon: "car.fill", font: Theme.font(.caption1, .medium), spacing: 4)
     private let offline = IconLabel(L("Offline"), icon: "wifi.slash", font: Theme.font(.caption1, .medium), spacing: 4)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        gradient.cornerRadius = 16
+        gradient.cornerRadius = 20
         gradient.startPoint = CGPoint(x: 0, y: 0)
         gradient.endPoint = CGPoint(x: 1, y: 1)
         gradient.borderWidth = 1
-        layer.addSublayer(gradient)
+        card.layer.addSublayer(gradient)
         nameLabel.text = "LumoGo"
-        nameLabel.font = Theme.font(.title3, .bold)
-        versionLabel.font = Theme.font(.footnote)
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-        versionLabel.text = L("Version %@", version)
-        let badges = HStack([profile, offline, Spacer()], spacing: 6)
-        let texts = VStack([nameLabel, versionLabel, badges], spacing: 2)
-        let row = HStack([AppIconBadgeView(size: 50), texts], spacing: 12)
-        addSubview(row)
-        row.pin(to: self, insets: UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12))
+        nameLabel.font = Theme.font(.title2, .bold)
+        versionLabel.font = Theme.font(.subheadline)
+        versionLabel.text = L("Version %@", AppInfo.version)
+        codenameLabel.font = Theme.font(.subheadline, .semibold)
+        codenameLabel.text = "„\(AppInfo.codename)“"
+        codenameLabel.adjustsFontSizeToFitWidth = true
+        codenameLabel.minimumScaleFactor = 0.7
+        let badges = HStack([profile, offline, Spacer()], spacing: 8)
+        let texts = VStack([nameLabel, versionLabel, codenameLabel, badges], spacing: 2)
+        let row = HStack([AppIconBadgeView(size: 64), texts], spacing: 14)
+        card.addSubview(row)
+        row.pin(to: card, insets: UIEdgeInsets(top: 16, left: 16, bottom: 16, right: 16))
+
+        addSubview(card)
+        card.translatesAutoresizingMaskIntoConstraints = false
+        let fill = card.widthAnchor.constraint(equalTo: widthAnchor)
+        fill.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            card.centerXAnchor.constraint(equalTo: centerXAnchor),
+            card.widthAnchor.constraint(lessThanOrEqualToConstant: 320),
+            card.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor),
+            fill,
+            card.topAnchor.constraint(equalTo: topAnchor),
+            card.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -458,6 +477,7 @@ final class SettingsHeaderCard: UIView {
         gradient.borderColor = accent.withAlphaComponent(0.25).cgColor
         nameLabel.textColor = Theme.label
         versionLabel.textColor = Theme.secondaryLabel
+        codenameLabel.textColor = Theme.tint
         profile.set(settings.routingProfile.label, icon: settings.routingProfile.symbol)
         profile.setColor(Theme.tint)
         offline.setColor(Theme.tint)
@@ -466,6 +486,6 @@ final class SettingsHeaderCard: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        gradient.frame = bounds
+        gradient.frame = card.bounds
     }
 }

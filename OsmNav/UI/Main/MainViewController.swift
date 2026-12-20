@@ -659,7 +659,7 @@ final class MainViewController: UIViewController {
         case .favorites: controller = FavoritesViewController(model: model)
         case .nearby: controller = NearbyViewController(model: model); detents = [.medium, .large]
         case .trips: controller = TripHistoryViewController(model: model)
-        case .offline: controller = OfflineMapsViewController(model: model)
+        case .offline: controller = SettingsViewController.offlineMapsController(model)
         case .alongRoute: controller = AlongRouteViewController(model: model); detents = [.medium, .large]
         case .weather: controller = WeatherViewController(model: model); detents = [.medium, .large]
         case .parking: controller = ParkingViewController(model: model); detents = [.medium, .large]

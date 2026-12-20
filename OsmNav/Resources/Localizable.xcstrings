@@ -97,6 +97,22 @@
         }
       }
     },
+    "%@ / %@ Kacheln": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / %@ Kacheln"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / %@ tiles"
+          }
+        }
+      }
+    },
     "%@ / %@ · %@": {
       "localizations": {
         "de": {
@@ -125,6 +141,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ as the crow flies · approx. %lld min on foot"
+          }
+        }
+      }
+    },
+    "%@ Orte & Adressen offline suchbar": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Orte & Adressen offline suchbar"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ places & addresses searchable offline"
+          }
+        }
+      }
+    },
+    "%@ frei auf dem iPhone": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ frei auf dem iPhone"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ free on the iPhone"
           }
         }
       }
@@ -237,6 +285,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · %lld %%"
+          }
+        }
+      }
+    },
+    "%@ · Zoom %lld–%lld · %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Zoom %lld–%lld · %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · zoom %lld–%lld · %@"
           }
         }
       }
@@ -413,6 +477,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld min"
+          }
+        }
+      }
+    },
+    "%lld Pakete": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Pakete"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld packs"
           }
         }
       }
@@ -641,6 +721,38 @@
         }
       }
     },
+    "%lld warten": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld warten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld waiting"
+          }
+        }
+      }
+    },
+    "%lld · %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld · %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld · %@"
+          }
+        }
+      }
+    },
     "%lld%%": {
       "localizations": {
         "de": {
@@ -685,6 +797,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "+%lld min"
+          }
+        }
+      }
+    },
+    "1 Paket": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 Paket"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 pack"
           }
         }
       }
@@ -1169,6 +1297,22 @@
         }
       }
     },
+    "Aktueller Ausschnitt": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktueller Ausschnitt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current view"
+          }
+        }
+      }
+    },
     "Alben": {
       "localizations": {
         "de": {
@@ -1341,6 +1485,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Export as CSV (Excel, Numbers)"
+          }
+        }
+      }
+    },
+    "Als Nächstes laden": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als Nächstes laden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load next"
           }
         }
       }
@@ -2177,6 +2337,22 @@
         }
       }
     },
+    "Aus Warteschlange nehmen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus Warteschlange nehmen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from queue"
+          }
+        }
+      }
+    },
     "Aus anderen Apps teilen": {
       "localizations": {
         "de": {
@@ -2269,6 +2445,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Viewpoint"
+          }
+        }
+      }
+    },
+    "Auswahl": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auswahl"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selection"
           }
         }
       }
@@ -2721,6 +2913,22 @@
         }
       }
     },
+    "Bereich anpassen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bereich anpassen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjust area"
+          }
+        }
+      }
+    },
     "Bereich auf der Karte anpassen": {
       "localizations": {
         "de": {
@@ -3105,6 +3313,22 @@
         }
       }
     },
+    "Danach werden Suchdaten und Straßennetz automatisch geladen. Mehrere Pakete laden nacheinander. Die App muss offen bleiben — sonst pausiert iOS den Download.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Danach werden Suchdaten und Straßennetz automatisch geladen. Mehrere Pakete laden nacheinander. Die App muss offen bleiben — sonst pausiert iOS den Download."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search data and road network are loaded automatically afterwards. Several packs load one after another. Keep the app open — otherwise iOS pauses the download."
+          }
+        }
+      }
+    },
     "Danach werden Suchdaten und das Straßennetz fürs Offline-Routing geladen. Die App muss währenddessen geöffnet bleiben — sonst pausiert iOS den Download.": {
       "localizations": {
         "de": {
@@ -3213,6 +3437,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Data"
+          }
+        }
+      }
+    },
+    "Daten aller Pakete neu laden": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daten aller Pakete neu laden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload data of all packs"
           }
         }
       }
@@ -3361,6 +3601,22 @@
         }
       }
     },
+    "Deine Pakete": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Pakete"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your packs"
+          }
+        }
+      }
+    },
     "Deine eingesprochenen Bausteine werden vom Gerät gelöscht.": {
       "localizations": {
         "de": {
@@ -3485,6 +3741,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Design & colors"
+          }
+        }
+      }
+    },
+    "Detail": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detail"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detail"
+          }
+        }
+      }
+    },
+    "Detail-Stufe": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detail-Stufe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detail level"
           }
         }
       }
@@ -3725,6 +4013,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Download error: %@"
+          }
+        }
+      }
+    },
+    "Downloads laufen — es lädt immer nur ein Paket gleichzeitig, weitere warten in der Reihe.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloads laufen — es lädt immer nur ein Paket gleichzeitig, weitere warten in der Reihe."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloads running — only one pack loads at a time, others wait in line."
           }
         }
       }
@@ -5057,6 +5361,22 @@
         }
       }
     },
+    "Gebiet ca. %@ × %@ km": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebiet ca. %@ × %@ km"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Area approx. %@ × %@ km"
+          }
+        }
+      }
+    },
     "Gebiet wählen": {
       "localizations": {
         "de": {
@@ -5473,18 +5793,18 @@
         }
       }
     },
-    "Gilt für Offline-Routing UND Offline-Suche. Kartenkacheln: in Sekunden fertig, auch für große Gebiete, Suche mit Adressen und Straßen; Routing ohne Abbiegeverbote und echte Tempolimits (Tempo nach Straßenart, innerorts 50). Overpass: genauere Routing-Daten, Suche nur mit benannten Orten (keine Adressen), aber der Server ist oft überlastet — klappt eine Quelle nicht, wird automatisch die andere versucht. Rad- und Fußwege aus: nur Straßen, kleiner und schneller, reicht fürs Auto; an: auch Feld-, Rad- und Fußwege fürs Fahrrad oder zu Fuß. Gilt für neu geladene Routing-Daten (Paket-Menü → „Routing-Daten aktualisieren“).": {
+    "Gilt für Offline-Routing UND Offline-Suche. Kartenkacheln: in Sekunden fertig, auch für große Gebiete, Suche mit Adressen und Straßen; Routing ohne Abbiegeverbote und echte Tempolimits (Tempo nach Straßenart, innerorts 50). Overpass: genauere Routing-Daten, Suche nur mit benannten Orten (keine Adressen), aber der Server ist oft überlastet — klappt eine Quelle nicht, wird automatisch die andere versucht. Rad- und Fußwege aus: nur Straßen, kleiner und schneller, reicht fürs Auto; an: auch Feld-, Rad- und Fußwege fürs Fahrrad oder zu Fuß. Gilt für neu geladene Daten — bestehende Pakete mit „Daten aller Pakete neu laden“ aktualisieren.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gilt für Offline-Routing UND Offline-Suche. Kartenkacheln: in Sekunden fertig, auch für große Gebiete, Suche mit Adressen und Straßen; Routing ohne Abbiegeverbote und echte Tempolimits (Tempo nach Straßenart, innerorts 50). Overpass: genauere Routing-Daten, Suche nur mit benannten Orten (keine Adressen), aber der Server ist oft überlastet — klappt eine Quelle nicht, wird automatisch die andere versucht. Rad- und Fußwege aus: nur Straßen, kleiner und schneller, reicht fürs Auto; an: auch Feld-, Rad- und Fußwege fürs Fahrrad oder zu Fuß. Gilt für neu geladene Routing-Daten (Paket-Menü → „Routing-Daten aktualisieren“)."
+            "value": "Gilt für Offline-Routing UND Offline-Suche. Kartenkacheln: in Sekunden fertig, auch für große Gebiete, Suche mit Adressen und Straßen; Routing ohne Abbiegeverbote und echte Tempolimits (Tempo nach Straßenart, innerorts 50). Overpass: genauere Routing-Daten, Suche nur mit benannten Orten (keine Adressen), aber der Server ist oft überlastet — klappt eine Quelle nicht, wird automatisch die andere versucht. Rad- und Fußwege aus: nur Straßen, kleiner und schneller, reicht fürs Auto; an: auch Feld-, Rad- und Fußwege fürs Fahrrad oder zu Fuß. Gilt für neu geladene Daten — bestehende Pakete mit „Daten aller Pakete neu laden“ aktualisieren."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Applies to offline routing AND offline search. Map tiles: done in seconds, even for large areas, search with addresses and streets; routing without turn restrictions and real speed limits (speed by road type, 50 in towns). Overpass: more accurate routing data, search only with named places (no addresses), but the server is often overloaded — if one source fails, the other is tried automatically. Bike and foot paths off: roads only, smaller and faster, enough for driving; on: also tracks, cycle and foot paths for cycling or walking. Applies to newly loaded routing data (pack menu → “Update routing data”)."
+            "value": "Applies to offline routing AND offline search. Map tiles: done in seconds, even for large areas, search with addresses and streets; routing without turn restrictions and real speed limits (speed by road type, 50 in towns). Overpass: more accurate routing data, search only with named places (no addresses), but the server is often overloaded — if one source fails, the other is tried automatically. Bike and foot paths off: roads only, smaller and faster, enough for driving; on: also field, bike and foot paths for cycling or walking. Applies to newly loaded data — update existing packs with “Reload data of all packs”."
           }
         }
       }
@@ -5602,6 +5922,22 @@
         }
       }
     },
+    "Grobe Übersicht, sehr klein — beim Hineinzoomen wird die Karte unscharf.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grobe Übersicht, sehr klein — beim Hineinzoomen wird die Karte unscharf."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rough overview, very small — the map gets blurry when zooming in."
+          }
+        }
+      }
+    },
     "Große Schrift": {
       "localizations": {
         "de": {
@@ -5666,6 +6002,22 @@
         }
       }
     },
+    "Größte Detailtiefe zum Navigieren; deutlich größer.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Größte Detailtiefe zum Navigieren; deutlich größer."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximum detail for navigating; much larger."
+          }
+        }
+      }
+    },
     "Grün": {
       "localizations": {
         "de": {
@@ -5678,6 +6030,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Green"
+          }
+        }
+      }
+    },
+    "Gut für Orte und Straßen — die meisten Pakete.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gut für Orte und Straßen — die meisten Pakete."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Good for places and streets — most packs."
           }
         }
       }
@@ -6418,6 +6786,38 @@
         }
       }
     },
+    "Karte, Suchdaten und Straßennetz dieses Pakets werden entfernt.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karte, Suchdaten und Straßennetz dieses Pakets werden entfernt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Map, search data and road network of this pack will be removed."
+          }
+        }
+      }
+    },
+    "Kartenausschnitt %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kartenausschnitt %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Map view %@"
+          }
+        }
+      }
+    },
     "Kartenkacheln (schnell)": {
       "localizations": {
         "de": {
@@ -6606,6 +7006,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "No matching region found."
+          }
+        }
+      }
+    },
+    "Keine": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
           }
         }
       }
@@ -7554,6 +7970,22 @@
         }
       }
     },
+    "Lädt „%@“ · %lld %%": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lädt „%@“ · %lld %%"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading “%@” · %lld %%"
+          }
+        }
+      }
+    },
     "Längste Fahrt": {
       "localizations": {
         "de": {
@@ -8018,6 +8450,22 @@
         }
       }
     },
+    "Mit Hausnummern und kleinen Wegen; Suche und Routing müssen danach kaum noch etwas laden.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit Hausnummern und kleinen Wegen; Suche und Routing müssen danach kaum noch etwas laden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With house numbers and small paths; search and routing barely need to download anything afterwards."
+          }
+        }
+      }
+    },
     "Mit LumoGo nach Hause": {
       "localizations": {
         "de": {
@@ -8175,6 +8623,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mon"
+          }
+        }
+      }
+    },
+    "Modus": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modus"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mode"
           }
         }
       }
@@ -8435,6 +8899,22 @@
         }
       }
     },
+    "Navi": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navi"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navigation"
+          }
+        }
+      }
+    },
     "Navi hat Vorrang": {
       "localizations": {
         "de": {
@@ -8659,6 +9139,22 @@
         }
       }
     },
+    "Neu laden": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neu laden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload"
+          }
+        }
+      }
+    },
     "Neu teilen": {
       "localizations": {
         "de": {
@@ -8751,6 +9247,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Newer"
+          }
+        }
+      }
+    },
+    "Neues Design (Beta)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neues Design (Beta)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New design (beta)"
+          }
+        }
+      }
+    },
+    "Neues Design: Speicherübersicht, Paket-Karten mit Restzeit und Tempo, Gebietswahl mit Größenschätzung. Noch in Arbeit — bei Problemen einfach ausschalten.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neues Design: Speicherübersicht, Paket-Karten mit Restzeit und Tempo, Gebietswahl mit Größenschätzung. Noch in Arbeit — bei Problemen einfach ausschalten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New design: storage overview, pack cards with remaining time and speed, area selection with size estimate. Still in progress — just turn it off if anything goes wrong."
+          }
+        }
+      }
+    },
+    "Neues Gebiet": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neues Gebiet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New area"
           }
         }
       }
@@ -8928,6 +9472,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "No offline maps yet."
+          }
+        }
+      }
+    },
+    "Noch keine Offline-Karten. Oben ein Gebiet suchen oder auf der Karte wählen — danach gehen Karte, Suche und Routing auch ohne Internet.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine Offline-Karten. Oben ein Gebiet suchen oder auf der Karte wählen — danach gehen Karte, Suche und Routing auch ohne Internet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No offline maps yet. Search for an area above or pick one on the map — afterwards map, search and routing work without internet."
           }
         }
       }
@@ -9236,6 +9796,22 @@
         }
       }
     },
+    "Offline-Daten für „%@“ sind bereit: %@ Orte und Adressen, Straßennetz %@.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline-Daten für „%@“ sind bereit: %@ Orte und Adressen, Straßennetz %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline data for “%@” is ready: %@ places and addresses, road network %@."
+          }
+        }
+      }
+    },
     "Offline-Karten": {
       "localizations": {
         "de": {
@@ -9248,6 +9824,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Offline maps"
+          }
+        }
+      }
+    },
+    "Offline-Karten verwalten": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline-Karten verwalten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage offline maps"
           }
         }
       }
@@ -11108,6 +11700,22 @@
         }
       }
     },
+    "Sehr großes Paket — der kostenlose Kachelserver kann dabei hängen bleiben. Bereich verkleinern oder eine kleinere Detail-Stufe wählen.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sehr großes Paket — der kostenlose Kachelserver kann dabei hängen bleiben. Bereich verkleinern oder eine kleinere Detail-Stufe wählen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Very large pack — the free tile server may get stuck. Make the area smaller or choose a lower detail level."
+          }
+        }
+      }
+    },
     "Sehr großes Paket — der kostenlose Kachelserver kann dabei hängen bleiben. Für Bundesländer besser max. Zoom 14 wählen.": {
       "localizations": {
         "de": {
@@ -11344,6 +11952,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fuel type"
+          }
+        }
+      }
+    },
+    "Speicher": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speicher"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storage"
           }
         }
       }
@@ -12212,6 +12836,22 @@
         }
       }
     },
+    "Suchdaten und Straßennetz aller Pakete mit den aktuellen Einstellungen neu laden? Die Pakete werden nacheinander bearbeitet.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suchdaten und Straßennetz aller Pakete mit den aktuellen Einstellungen neu laden? Die Pakete werden nacheinander bearbeitet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload search data and road network of all packs with the current settings? The packs are processed one after another."
+          }
+        }
+      }
+    },
     "Suche": {
       "localizations": {
         "de": {
@@ -12240,6 +12880,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search & places"
+          }
+        }
+      }
+    },
+    "Suche & Routing aktualisieren": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suche & Routing aktualisieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update search & routing"
+          }
+        }
+      }
+    },
+    "Suche & Routing für „%@“ werden gebaut …": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suche & Routing für „%@“ werden gebaut …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Building search & routing for “%@” …"
+          }
+        }
+      }
+    },
+    "Suche & Routing offline": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suche & Routing offline"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline search & routing"
+          }
+        }
+      }
+    },
+    "Suche & Routing: wartet, bis das vorige Paket fertig ist": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suche & Routing: wartet, bis das vorige Paket fertig ist"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search & routing: waiting for the previous pack to finish"
           }
         }
       }
@@ -14324,6 +15028,22 @@
         }
       }
     },
+    "ca. %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ca. %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "approx. %@"
+          }
+        }
+      }
+    },
     "fehlt": {
       "localizations": {
         "de": {
@@ -14581,6 +15301,54 @@
         }
       }
     },
+    "noch < 1 min": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "noch < 1 min"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "< 1 min left"
+          }
+        }
+      }
+    },
+    "noch ca. %lld h %lld min": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "noch ca. %lld h %lld min"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "about %lld h %lld min left"
+          }
+        }
+      }
+    },
+    "noch ca. %lld min": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "noch ca. %lld min"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "about %lld min left"
+          }
+        }
+      }
+    },
     "pausiert": {
       "localizations": {
         "de": {
@@ -14741,6 +15509,38 @@
         }
       }
     },
+    "wartet in der Reihe": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "wartet in der Reihe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "waiting in line"
+          }
+        }
+      }
+    },
+    "wartet …": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "wartet …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "waiting …"
+          }
+        }
+      }
+    },
     "wird gebaut …": {
       "localizations": {
         "de": {
@@ -14885,6 +15685,22 @@
         }
       }
     },
+    "Übersicht": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Übersicht"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overview"
+          }
+        }
+      }
+    },
     "Übersicht (6–10)": {
       "localizations": {
         "de": {
@@ -14929,6 +15745,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@” added as a stop."
+          }
+        }
+      }
+    },
+    "„%@“ löschen?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ löschen?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete “%@”?"
           }
         }
       }
@@ -15185,6 +16017,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "≈ %@ tiles"
+          }
+        }
+      }
+    },
+    "≈ %@ Kacheln · Zoom %lld–%lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≈ %@ Kacheln · Zoom %lld–%lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≈ %@ tiles · zoom %lld–%lld"
           }
         }
       }

@@ -42,6 +42,8 @@ It is a hobby project: there is no App Store release, no tracking, no ads and no
 - Offline map packages for the vector map
 - Offline routing with a built-in router on a downloaded road network
 - “Save route offline” downloads the map along a route with one tap; a fully offline mode is available
+- Download queue: packs load one after another (search data and road network share the same tiles), so older iPhones with 1 GB RAM stay stable
+- New downloader design (beta): storage overview, pack cards with remaining time and speed, area selection with size estimate
 
 **Places and trips**
 - Favourites, custom map markers with warnings, search history

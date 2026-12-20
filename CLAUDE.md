@@ -34,7 +34,7 @@ Routing: OSRM (+ OpenRouteService/Valhalla für „Meiden“), Suche: Photon →
 - Runner bekommen manchmal 15 min keinen Mac → „The job was not acquired by Runner“ = kein Codefehler → `gh run rerun <id>`.
 - Ablauf je Version (vom Nutzer gewollt): Änderung → fragen „als Version X committen, pushen, Release?“ → nach „ja“
   `MARKETING_VERSION` und `CURRENT_PROJECT_VERSION` (+1) im pbxproj → Commit (Attribution) → Push → CI abwarten →
-  IPA laden, `CFBundleShortVersionString` prüfen → `gh release create vX LumoGo.ipa --target <VOLLE SHA>` (kurze SHA abgelehnt).
+  IPA laden, `CFBundleShortVersionString` prüfen → `gh release create vX LumoGo.ipa --target <VOLLE SHA> --title "LumoGO vX – <Codename>"` (kurze SHA abgelehnt). Vorher neuen lustigen Codenamen in `App/AppInfo.swift`.
 - Neue Dateien in `OsmNav/`, `Shared/`, `LumoGoShare/` werden automatisch mitgebaut (synchronisierte Ordner).
 - Windows: Python mit `newline=''` schreiben (sonst CRLF); `grep -c $'\r'` liefert bei 0 Treffern Exit 1 → nicht in `&&` vor `git commit`.
 
@@ -80,6 +80,8 @@ Beenden, Wie geht es weiter, Markieren).
 | 0.8.0: Wetter-Knopf blendet Wetter-Pille ein (wie Musik-Mini-Player), Tippen → Wetter-Blatt | `UI/Main/WeatherPillView.swift`, `MainViewController.toggleWeatherPill` |
 | 0.8.0: „Kurze Ansagen“ + bessere Sprache (Ordinalwörter, Kommas statt Klammern, „Str.“, „A7“, km/h); nach Neuberechnung „Neue Route berechnet.“ statt „Los geht's auf …“; „Weitere Stimmen hinzufügen“ = Anleitung (Apps können keine Stimmen installieren) | `AnnouncementPlanner.shortMode`, `InstructionFormatter.tinyAction`, `SpeechService.polished`, `VoiceSettingsPage` |
 | 0.9.0: Eigene Stimme: Bausteine selbst einsprechen, nur im App-Ordner (`Application Support/voice_clips/*.wav`); Ansage nur aus Bausteinen, wenn alle da sind, sonst TTS; `INFOPLIST_KEY_NSMicrophoneUsageDescription` | `Services/CustomVoice.swift` (`CustomVoiceStore`, `ClipRecorder`), `SpeechService.speakClips`, `AnnouncementPlanner.clips`, `AppModel.say(clips:)`, `UI/Settings/CustomVoicePage.swift` |
+| 0.11.0 „Turbo-Schnecke“: Offline-Warteschlange (immer nur 1 Kartenpaket + 1 Daten-Job; Absturz iPhone 6 bei vielen Downloads = Speicher), Suche+Straßennetz aus denselben Kacheln, Bau-Blöcke 16 statt 24 Kacheln bei 1 GB RAM, Autorelease-Pools, gedrosselte Paketliste, Router nutzt geladenen Graph weiter; Offline-Einstellungen an einer Stelle (Karte → Offline), „Neues Design (Beta)“ | `OfflineMapsManager` (`wanted`/`pendingData` in UserDefaults, `dataQueue`), `TileRoadBuilder.download(tileHandler:)`, `UI/Sheets/OfflineDownloaderViewController.swift`, `SettingsViewController.mapOfflinePage`, `AppSettings.offlineNewDesign` |
+| Codename je Version (Einstellungen-Kopf, Release-Titel „LumoGO v x.x.x – Codename“) | `App/AppInfo.swift` (`codename` bei jedem Release neu, lustig) |
 | 0.7.0: Pfeilspitze des Abbiegepfeils fehlte auf iOS 12 → Fläche statt gedrehtes Symbol (**gedrehte Symbolebenen mit Bild erscheinen auf iOS 12 nicht**) | `MapController.setManeuverArrow` (Dreieck in Metern, bei Zoomänderung neu) |
 
 ## Davor (SwiftUI-Phase) gebaut

@@ -23,6 +23,9 @@ enum VectorTileSource {
     private static let session = HTTP.session(requestTimeout: 30)
     private static let parallelDownloads = 8
 
+    /** iPhone 6 / 5s / iPad mini 2–3 (1 GB): kleinere Bau-Blöcke, sonst beendet iOS die App bei großen Downloads. */
+    static let isLowMemoryDevice = ProcessInfo.processInfo.physicalMemory < 1_600_000_000
+
     /** Kachel-Bereich (x, y) bei z14 für eine Bounding Box. */
     static func tileRange(_ bbox: BoundingBox) -> (xs: ClosedRange<Int>, ys: ClosedRange<Int>) {
         let n = Double(1 << zoom)

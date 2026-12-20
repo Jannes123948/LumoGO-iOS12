@@ -2,6 +2,8 @@
 // o = Outlined-Schrift.
 enum IconMap {
     static let table: [String: (outlined: Bool, code: UInt32)] = [
+        "sparkles": (false, 0xe8d0),
+        "viewfinder": (false, 0xe3c2),
         "alarm.fill": (false, 0xe855),
         "alarm": (false, 0xe855),
         "arrow.clockwise": (false, 0xe5d5),
@@ -26,6 +28,7 @@ enum IconMap {
         "arrow.up.right.circle.fill": (false, 0xeb96),
         "arrow.up.right.square": (false, 0xe89e),
         "arrow.uturn.down": (false, 0xeba1),
+        "arrow.up.to.line": (false, 0xe25a),
         "bed.double.fill": (false, 0xefdf),
         "bell.badge.fill": (false, 0xe7f7),
         "bell.fill": (false, 0xe7f4),

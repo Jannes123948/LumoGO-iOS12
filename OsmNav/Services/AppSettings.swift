@@ -291,6 +291,8 @@ final class AppSettings {
     @Live var offlineMapsOnly: Bool { didSet { defaults.set(offlineMapsOnly, forKey: NetworkPolicy.offlineMapsKey) } }
     /** Gar keine Internetanfragen (Routing/Suche nur offline). */
     @Live var fullyOffline: Bool { didSet { defaults.set(fullyOffline, forKey: NetworkPolicy.fullyOfflineKey) } }
+    /** Neues Design der Offline-Karten (Beta). */
+    @Live var offlineNewDesign: Bool { didSet { defaults.set(offlineNewDesign, forKey: "offline_new_design") } }
 
     // Sprachausgabe
     @Live var voiceEnabled: Bool { didSet { defaults.set(voiceEnabled, forKey: "voice_enabled") } }
@@ -460,6 +462,7 @@ final class AppSettings {
         offlineRoadSource = OfflineRoadSource.current
         offlineMapsOnly = defaults.bool(forKey: NetworkPolicy.offlineMapsKey)
         fullyOffline = defaults.bool(forKey: NetworkPolicy.fullyOfflineKey)
+        offlineNewDesign = defaults.bool(forKey: "offline_new_design")
         voiceEnabled = defaults.object(forKey: "voice_enabled") as? Bool ?? true
         speechVolume = defaults.object(forKey: "speech_volume") as? Float ?? 1
         preAnnouncements = defaults.object(forKey: "pre_announcements") as? Bool ?? true
@@ -609,6 +612,7 @@ final class AppSettings {
         offlineRoadSource = .tiles
         offlineMapsOnly = false
         fullyOffline = false
+        offlineNewDesign = false
         voiceEnabled = true
         speechVolume = 1
         preAnnouncements = true

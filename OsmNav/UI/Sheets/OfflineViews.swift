@@ -173,17 +173,22 @@ final class OfflineMapsViewController: FormViewController {
         let summary = L("Zoom %lld–%lld · %@ · %@ Orte & Adressen offline suchbar", pack.context.minZoom, pack.context.maxZoom,
                         ByteCountFormatter.string(fromByteCount: Int64(pack.bytes), countStyle: .file), Fmt.number(pack.placesCount))
         var lines: [(text: String, fraction: Double?, color: UIColor, icon: String?)] = [(summary, nil, Theme.secondaryLabel, nil)]
-        if let fraction = manager.searchFraction[pack.id] {
+        if manager.waitingData.contains(pack.id) {
+            lines.append((L("Suche & Routing: wartet, bis das vorige Paket fertig ist"), nil, Theme.secondaryLabel, "clock"))
+        } else if let fraction = manager.searchFraction[pack.id] {
             lines.append((L("%@ · %lld %%", L("Adressen & Orte werden geladen"), Int((fraction * 100).rounded(.down))), fraction, Theme.secondaryLabel, nil))
         }
-        if let progress = manager.routingProgress[pack.id] {
+        if manager.waitingData.contains(pack.id) {
+            // oben schon „wartet“
+        } else if let progress = manager.routingProgress[pack.id] {
             let fraction = manager.routingFraction[pack.id] ?? 0
             lines.append((L("%@ · %lld %%", L("Straßennetz fürs Offline-Routing: %@", progress), Int((fraction * 100).rounded(.down))), fraction, Theme.secondaryLabel, nil))
         } else if pack.isComplete {
             lines.append((pack.hasRouting ? L("Offline-Routing verfügbar") : L("Kein Offline-Routing (Menü → Routing-Daten laden)"), nil,
                           pack.hasRouting ? Theme.green : Theme.secondaryLabel, pack.hasRouting ? "checkmark.circle.fill" : "exclamationmark.circle"))
         }
-        let progressText = pack.isComplete ? nil : L("%@ / %@ · %@", Fmt.number(Int(pack.completed)), Fmt.number(Int(pack.expected)), pack.isActive ? L("lädt …") : L("pausiert"))
+        let state = pack.isActive ? L("lädt …") : (manager.isQueued(pack.id) ? L("wartet …") : L("pausiert"))
+        let progressText = pack.isComplete ? nil : L("%@ / %@ · %@", Fmt.number(Int(pack.completed)), Fmt.number(Int(pack.expected)), state)
         let row = FormRow.custom(id: "pack:" + pack.id, make: { [weak self] in
             let title = makeLabel(pack.context.name, font: Theme.font(.headline))
             let menu = ActionButton(nil)
@@ -225,8 +230,14 @@ final class OfflineMapsViewController: FormViewController {
     private func showPackMenu(_ pack: OfflinePackInfo, from source: UIView?) {
         var actions: [UIAlertAction?] = []
         if !pack.isComplete {
-            actions.append(pack.isActive ? menuAction(L("Pausieren")) { [weak self] in self?.manager.pause(pack) }
-                                         : menuAction(L("Fortsetzen")) { [weak self] in self?.manager.resume(pack) })
+            if pack.isActive {
+                actions.append(menuAction(L("Pausieren")) { [weak self] in self?.manager.pause(pack) })
+            } else if manager.isQueued(pack.id) {
+                actions.append(menuAction(L("Als Nächstes laden")) { [weak self] in self?.manager.prioritize(pack) })
+                actions.append(menuAction(L("Aus Warteschlange nehmen")) { [weak self] in self?.manager.pause(pack) })
+            } else {
+                actions.append(menuAction(L("Fortsetzen")) { [weak self] in self?.manager.resume(pack) })
+            }
         }
         actions.append(menuAction(L("Suchdaten aktualisieren")) { [weak self] in self?.manager.refreshSearchData(pack.context, fresh: true) })
         actions.append(menuAction(pack.hasRouting ? L("Routing-Daten aktualisieren") : L("Routing-Daten laden")) { [weak self] in
@@ -294,6 +305,16 @@ final class MiniProgressRing: UIView {
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    /** Anteil und Farbe ändern (ohne Animation — wird mehrmals pro Sekunde aufgerufen). */
+    func set(fraction: Double, color: UIColor) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        ring.strokeEnd = CGFloat(min(max(fraction, 0.02), 1))
+        ring.strokeColor = color.cgColor
+        track.strokeColor = color.withAlphaComponent(0.25).cgColor
+        CATransaction.commit()
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()
