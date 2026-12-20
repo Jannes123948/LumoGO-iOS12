@@ -171,8 +171,8 @@ enum TileRoadBuilder {
                            west: lon(block.xs.lowerBound), east: lon(block.xs.upperBound + 1))
     }
 
-    /** [includePaths] = auch Feld-, Rad- und Fußwege (wie beim Overpass-Download, Einstellung `offline_paths`). */
-    static func build(_ tiles: [TileData], includePaths: Bool = true) throws -> (Data, Int) {
+    /** Ergebnis einer einzelnen Kachel (Indizes von Features/Namen lokal, werden beim Zusammenführen verschoben). */
+    private struct TilePart {
         var features: [Feature] = []
         var runs: [Run] = []
         var borderNodes = Set<Int64>()
@@ -180,47 +180,79 @@ enum TileRoadBuilder {
         var nameSegments: [NameSegment] = []
         var urbanCells = Set<Int64>()
         var buildingCells: [Int64: Double] = [:]
+    }
 
-        for tile in tiles {
-            guard let vt = try? VectorTile(data: tile.data, onlyLayers: ["transportation", "transportation_name", "landuse", "building"]) else { continue }
-            let x0 = Int64(tile.x) * tileExtent, y0 = Int64(tile.y) * tileExtent
-            if let layer = vt.layers["landuse"] {
-                rasterizeUrban(layer, x0: x0, y0: y0, into: &urbanCells)
+    /** Eine Kachel zerlegen — unabhängig von den anderen, deshalb parallel möglich. */
+    private static func processTile(_ tile: TileData, includePaths: Bool) -> TilePart {
+        var part = TilePart()
+        guard let vt = try? VectorTile(data: tile.data, onlyLayers: ["transportation", "transportation_name", "landuse", "building"],
+                                       geometryOnly: ["building"]) else { return part }
+        let x0 = Int64(tile.x) * tileExtent, y0 = Int64(tile.y) * tileExtent
+        if let layer = vt.layers["landuse"] {
+            rasterizeUrban(layer, x0: x0, y0: y0, into: &part.urbanCells)
+        }
+        if let layer = vt.layers["building"] {
+            countBuildings(layer, x0: x0, y0: y0, into: &part.buildingCells)
+        }
+        if let layer = vt.layers["transportation"] {
+            let scale = Double(tileExtent) / Double(layer.extent)
+            for f in layer.features where f.type == .line {
+                guard let tags = synthesizeTags(f.properties),
+                      includePaths || !pathHighways.contains(tags["highway"] ?? "") else { continue }
+                let featureIndex = Int32(part.features.count)
+                part.features.append(Feature(tags: tags, layerKey: layerKey(f.properties), className: f.properties["class"]?.string ?? ""))
+                for line in f.geometry where line.count >= 2 {
+                    let pts = line.map { (Double(x0) + Double($0.x) * scale, Double(y0) + Double($0.y) * scale) }
+                    clipPart(pts, x0: Double(x0), y0: Double(y0), feature: featureIndex, runs: &part.runs, borderNodes: &part.borderNodes)
+                }
             }
-            if let layer = vt.layers["building"] {
-                countBuildings(layer, x0: x0, y0: y0, into: &buildingCells)
-            }
-            if let layer = vt.layers["transportation"] {
-                let scale = Double(tileExtent) / Double(layer.extent)
-                for f in layer.features where f.type == .line {
-                    guard let tags = synthesizeTags(f.properties),
-                          includePaths || !pathHighways.contains(tags["highway"] ?? "") else { continue }
-                    let featureIndex = Int32(features.count)
-                    features.append(Feature(tags: tags, layerKey: layerKey(f.properties), className: f.properties["class"]?.string ?? ""))
-                    for part in f.geometry where part.count >= 2 {
-                        let pts = part.map { (Double(x0) + Double($0.x) * scale, Double(y0) + Double($0.y) * scale) }
-                        clipPart(pts, x0: Double(x0), y0: Double(y0), feature: featureIndex, runs: &runs, borderNodes: &borderNodes)
+        }
+        if let layer = vt.layers["transportation_name"] {
+            let scale = Double(tileExtent) / Double(layer.extent)
+            for f in layer.features where f.type == .line {
+                // Autobahnen haben oft nur `ref` („A 4“), keinen Namen.
+                let name = f.properties["name"]?.string ?? "", ref = f.properties["ref"]?.string ?? ""
+                guard !name.isEmpty || !ref.isEmpty else { continue }
+                let nameIndex = Int32(part.names.count)
+                part.names.append((name, ref))
+                for line in f.geometry where line.count >= 2 {
+                    for i in 0..<(line.count - 1) {
+                        part.nameSegments.append(NameSegment(
+                            ax: Double(x0) + Double(line[i].x) * scale, ay: Double(y0) + Double(line[i].y) * scale,
+                            bx: Double(x0) + Double(line[i + 1].x) * scale, by: Double(y0) + Double(line[i + 1].y) * scale,
+                            name: nameIndex))
                     }
                 }
             }
-            if let layer = vt.layers["transportation_name"] {
-                let scale = Double(tileExtent) / Double(layer.extent)
-                for f in layer.features where f.type == .line {
-                    // Autobahnen haben oft nur `ref` („A 4“), keinen Namen.
-                    let name = f.properties["name"]?.string ?? "", ref = f.properties["ref"]?.string ?? ""
-                    guard !name.isEmpty || !ref.isEmpty else { continue }
-                    let nameIndex = Int32(names.count)
-                    names.append((name, ref))
-                    for part in f.geometry where part.count >= 2 {
-                        for i in 0..<(part.count - 1) {
-                            nameSegments.append(NameSegment(
-                                ax: Double(x0) + Double(part[i].x) * scale, ay: Double(y0) + Double(part[i].y) * scale,
-                                bx: Double(x0) + Double(part[i + 1].x) * scale, by: Double(y0) + Double(part[i + 1].y) * scale,
-                                name: nameIndex))
-                        }
-                    }
-                }
-            }
+        }
+        return part
+    }
+
+    /** [includePaths] = auch Feld-, Rad- und Fußwege (wie beim Overpass-Download, Einstellung `offline_paths`). */
+    static func build(_ tiles: [TileData], includePaths: Bool = true) throws -> (Data, Int) {
+        // Kacheln parallel zerlegen (alle Kerne — das iPhone 6 hat zwei), danach zusammenführen.
+        let workers = max(1, min(ProcessInfo.processInfo.activeProcessorCount, 4))
+        let tileParts = Job.concurrentMap(tiles, maxParallel: workers) { tile in
+            autoreleasepool { processTile(tile, includePaths: includePaths) }
+        }
+        try Job.checkCancellation()
+
+        var features: [Feature] = []
+        var runs: [Run] = []
+        var borderNodes = Set<Int64>()
+        var names: [(name: String, ref: String)] = []
+        var nameSegments: [NameSegment] = []
+        var urbanCells = Set<Int64>()
+        var buildingCells: [Int64: Double] = [:]
+        for part in tileParts {
+            let featureOffset = Int32(features.count), nameOffset = Int32(names.count)
+            features += part.features
+            runs += part.runs.map { Run(feature: $0.feature + featureOffset, nodes: $0.nodes) }
+            borderNodes.formUnion(part.borderNodes)
+            names += part.names
+            nameSegments += part.nameSegments.map { NameSegment(ax: $0.ax, ay: $0.ay, bx: $0.bx, by: $0.by, name: $0.name + nameOffset) }
+            urbanCells.formUnion(part.urbanCells)
+            for (k, area) in part.buildingCells { buildingCells[k, default: 0] += area }
         }
         guard !runs.isEmpty else { throw AppError.noResults }
 
@@ -549,39 +581,49 @@ enum TileRoadBuilder {
     // MARK: - Fehlende Kreuzungen ergänzen
 
     private static func addMissingJunctions(_ runs: inout [Run], features: [Feature]) {
-        // Segmente indizieren (Raster ~24 m).
+        // Segmente indizieren (Raster ~24 m). Endpunkte und Ebene je Segment in flachen Arrays — früher
+        // wurden dafür in den inneren Schleifen Weg- und Feature-Strukturen (samt Tag-Wörterbuch) kopiert.
         var segRun: [Int32] = [], segPos: [Int32] = []
+        var segA: [Int64] = [], segB: [Int64] = [], segLayer: [Int] = []
         var grid: [Int64: [Int32]] = [:]
         for (r, run) in runs.enumerated() where run.nodes.count >= 2 {
+            let lk = features[Int(run.feature)].layerKey
             for i in 0..<(run.nodes.count - 1) {
                 let s = Int32(segRun.count)
                 segRun.append(Int32(r)); segPos.append(Int32(i))
+                segA.append(run.nodes[i]); segB.append(run.nodes[i + 1]); segLayer.append(lk)
                 let (ax, ay) = coords(run.nodes[i]), (bx, by) = coords(run.nodes[i + 1])
                 let cx0 = (min(ax, bx) - 3) / cellSize, cx1 = (max(ax, bx) + 3) / cellSize
                 let cy0 = (min(ay, by) - 3) / cellSize, cy1 = (max(ay, by) + 3) / cellSize
                 for cx in cx0...cx1 { for cy in cy0...cy1 { grid[key(cx, cy), default: []].append(s) } }
             }
         }
-        // Ebenen je Knoten (ein Knoten kann zu mehreren Wegen gehören).
-        var nodeLayers: [Int64: Set<Int>] = [:]
+        // Ebenen je Knoten (ein Knoten kann zu mehreren Wegen gehören) — meist nur eine: ohne eigenes
+        // Set je Knoten (das waren hunderttausende kleine Speicherblöcke).
+        var nodeLayer: [Int64: Int] = [:]
+        nodeLayer.reserveCapacity(segA.count + runs.count)
+        var extraLayers: [Int64: [Int]] = [:]
         for run in runs {
             let lk = features[Int(run.feature)].layerKey
-            for k in run.nodes { nodeLayers[k, default: []].insert(lk) }
+            for k in run.nodes {
+                if let first = nodeLayer[k] {
+                    if first != lk, !(extraLayers[k]?.contains(lk) ?? false) { extraLayers[k, default: []].append(lk) }
+                } else {
+                    nodeLayer[k] = lk
+                }
+            }
         }
+        func hasLayer(_ k: Int64, _ lk: Int) -> Bool { nodeLayer[k] == lk || (extraLayers[k]?.contains(lk) ?? false) }
 
         var splits: [Int32: [(t: Double, k: Int64)]] = [:]
-        func segEnds(_ s: Int32) -> (Int64, Int64) {
-            let run = runs[Int(segRun[Int(s)])], i = Int(segPos[Int(s)])
-            return (run.nodes[i], run.nodes[i + 1])
-        }
+        func segEnds(_ s: Int32) -> (Int64, Int64) { (segA[Int(s)], segB[Int(s)]) }
 
         // (a) Knoten, die auf dem Inneren eines fremden Segments liegen (vereinfachte Einmündung).
-        for (k, layers) in nodeLayers {
+        for k in nodeLayer.keys {
             let (px, py) = coords(k)
             guard let candidates = grid[key(px / cellSize, py / cellSize)] else { continue }
             for s in candidates {
-                let lk = features[Int(runs[Int(segRun[Int(s)])].feature)].layerKey
-                guard layers.contains(lk) else { continue }
+                guard hasLayer(k, segLayer[Int(s)]) else { continue }
                 let (a, b) = segEnds(s)
                 if a == k || b == k { continue }
                 let (ax, ay) = coords(a), (bx, by) = coords(b)
@@ -600,9 +642,7 @@ enum TileRoadBuilder {
             for i in 0..<segs.count {
                 for j in (i + 1)..<segs.count {
                     let s1 = segs[i], s2 = segs[j]
-                    guard segRun[Int(s1)] != segRun[Int(s2)] else { continue }
-                    let f1 = features[Int(runs[Int(segRun[Int(s1)])].feature)], f2 = features[Int(runs[Int(segRun[Int(s2)])].feature)]
-                    guard f1.layerKey == f2.layerKey else { continue }
+                    guard segRun[Int(s1)] != segRun[Int(s2)], segLayer[Int(s1)] == segLayer[Int(s2)] else { continue }
                     let (a, b) = segEnds(s1), (c, d) = segEnds(s2)
                     if a == c || a == d || b == c || b == d { continue }
                     let (ax, ay) = coords(a), (bx, by) = coords(b), (cx, cy) = coords(c), (dx2, dy2) = coords(d)

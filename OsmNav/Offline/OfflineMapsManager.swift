@@ -513,7 +513,9 @@ final class OfflineMapsManager {
         let databasePath = MLNOfflineStorage.shared.databasePath
         NetworkPolicy.beginDataDownload()
         dataJobId = id
-        dataJob = Job.run(qos: .utility) { [self] in
+        // Normale Priorität: der Schutz für den App-Start ist die Wartezeit oben (mit niedriger Priorität
+        // dauerte das Straßennetz auf dem iPhone 6 spürbar länger).
+        dataJob = Job.run { [self] in
             let messages = performData(task, source: source, includePaths: includePaths, databasePath: databasePath)
             NetworkPolicy.endDataDownload()
             onMain {
@@ -581,17 +583,24 @@ final class OfflineMapsManager {
             try Job.checkCancellation()
             let prefix = areas.count > 1 ? "\(ctx.id)_\(i)" : ctx.id
             var extracted = Set<Int64>()
+            // Suchdaten eines Blocks parallel zum Bau des Straßennetzes auswerten (zweiter Kern).
+            var pendingExtract: Future<[OverpassPlace]>?
+            func collectPlaces() {
+                guard let future = pendingExtract else { return }
+                pendingExtract = nil
+                for place in future.value where seen.insert(place).inserted { places.append(place) }
+            }
             let built = try TileRoadBuilder.download(area, includePaths: includePaths, databasePath: databasePath, preferNetwork: fresh, progress: { text, fraction in
                 let label = areas.count > 1 ? L("Abschnitt %lld/%lld · %@", Int(i + 1), Int(areas.count), "\(text)") : text
                 progress(label, (Double(i) + fraction) / Double(areas.count))
             }, tileHandler: { tiles in
                 // Nachbarblöcke überlappen um eine Kachelreihe: Orte nur aus noch nicht ausgewerteten Kacheln.
+                collectPlaces() // höchstens ein Block gleichzeitig (Speicher)
                 let own = Set(tiles.map(TilePlacesBuilder.tileKey)).subtracting(extracted)
                 extracted.formUnion(own)
-                for place in TilePlacesBuilder.extract(tiles, only: own) where seen.insert(place).inserted {
-                    places.append(place)
-                }
+                pendingExtract = Future { autoreleasepool { TilePlacesBuilder.extract(tiles, only: own) } }
             })
+            collectPlaces()
             parts += built.enumerated().map { j, part in
                 (RoadDataInfo(id: "\(prefix)_\(j)", boundingBox: part.boundingBox, nodeCount: part.nodeCount, createdAt: Date(), packId: ctx.id), part.data)
             }
