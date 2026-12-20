@@ -433,6 +433,22 @@
         }
       }
     },
+    "%lld Kacheln vom iPhone, %lld aus dem Internet": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Kacheln vom iPhone, %lld aus dem Internet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld tiles from the iPhone, %lld from the internet"
+          }
+        }
+      }
+    },
     "%lld Lieder": {
       "localizations": {
         "de": {
@@ -765,6 +781,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld%%"
+          }
+        }
+      }
+    },
+    "%lld:%@ min": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld:%@ min"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld:%@ min"
           }
         }
       }
@@ -2769,6 +2801,22 @@
         }
       }
     },
+    "Bau-Details anzeigen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bau-Details anzeigen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show build details"
+          }
+        }
+      }
+    },
     "Baumarkt": {
       "localizations": {
         "de": {
@@ -3233,6 +3281,38 @@
         }
       }
     },
+    "Bremst gerade: Bauen (iPhone rechnet)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bremst gerade: Bauen (iPhone rechnet)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Currently slowed by: building (iPhone computing)"
+          }
+        }
+      }
+    },
+    "Bremst gerade: Kacheln laden (Internet/Speicher)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bremst gerade: Kacheln laden (Internet/Speicher)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Currently slowed by: loading tiles (internet/storage)"
+          }
+        }
+      }
+    },
     "Buchhandlung": {
       "localizations": {
         "de": {
@@ -3517,6 +3597,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Duration"
+          }
+        }
+      }
+    },
+    "Dauer %@ — Laden %@, Bauen %@ (%lld Kacheln vom iPhone, %lld aus dem Internet).": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dauer %@ — Laden %@, Bauen %@ (%lld Kacheln vom iPhone, %lld aus dem Internet)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Took %@ — loading %@, building %@ (%lld tiles from the iPhone, %lld from the internet)."
           }
         }
       }
@@ -5793,18 +5889,18 @@
         }
       }
     },
-    "Gilt für Offline-Routing UND Offline-Suche. Kartenkacheln: in Sekunden fertig, auch für große Gebiete, Suche mit Adressen und Straßen; Routing ohne Abbiegeverbote und echte Tempolimits (Tempo nach Straßenart, innerorts 50). Overpass: genauere Routing-Daten, Suche nur mit benannten Orten (keine Adressen), aber der Server ist oft überlastet — klappt eine Quelle nicht, wird automatisch die andere versucht. Rad- und Fußwege aus: nur Straßen, kleiner und schneller, reicht fürs Auto; an: auch Feld-, Rad- und Fußwege fürs Fahrrad oder zu Fuß. Gilt für neu geladene Daten — bestehende Pakete mit „Daten aller Pakete neu laden“ aktualisieren.": {
+    "Gilt für Offline-Routing UND Offline-Suche. Kartenkacheln: in Sekunden fertig, auch für große Gebiete, Suche mit Adressen und Straßen; Routing ohne Abbiegeverbote und echte Tempolimits (Tempo nach Straßenart, innerorts 50). Overpass: genauere Routing-Daten, Suche nur mit benannten Orten (keine Adressen), aber der Server ist oft überlastet — klappt eine Quelle nicht, wird automatisch die andere versucht. Rad- und Fußwege aus: nur Straßen, kleiner und schneller, reicht fürs Auto; an: auch Feld-, Rad- und Fußwege fürs Fahrrad oder zu Fuß. Gilt für neu geladene Daten — bestehende Pakete mit „Daten aller Pakete neu laden“ aktualisieren. Bau-Details: beim Paket stehen die Zeit fürs Laden der Kacheln (Internet bzw. Speicher) und fürs Bauen (iPhone) und was gerade bremst.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gilt für Offline-Routing UND Offline-Suche. Kartenkacheln: in Sekunden fertig, auch für große Gebiete, Suche mit Adressen und Straßen; Routing ohne Abbiegeverbote und echte Tempolimits (Tempo nach Straßenart, innerorts 50). Overpass: genauere Routing-Daten, Suche nur mit benannten Orten (keine Adressen), aber der Server ist oft überlastet — klappt eine Quelle nicht, wird automatisch die andere versucht. Rad- und Fußwege aus: nur Straßen, kleiner und schneller, reicht fürs Auto; an: auch Feld-, Rad- und Fußwege fürs Fahrrad oder zu Fuß. Gilt für neu geladene Daten — bestehende Pakete mit „Daten aller Pakete neu laden“ aktualisieren."
+            "value": "Gilt für Offline-Routing UND Offline-Suche. Kartenkacheln: in Sekunden fertig, auch für große Gebiete, Suche mit Adressen und Straßen; Routing ohne Abbiegeverbote und echte Tempolimits (Tempo nach Straßenart, innerorts 50). Overpass: genauere Routing-Daten, Suche nur mit benannten Orten (keine Adressen), aber der Server ist oft überlastet — klappt eine Quelle nicht, wird automatisch die andere versucht. Rad- und Fußwege aus: nur Straßen, kleiner und schneller, reicht fürs Auto; an: auch Feld-, Rad- und Fußwege fürs Fahrrad oder zu Fuß. Gilt für neu geladene Daten — bestehende Pakete mit „Daten aller Pakete neu laden“ aktualisieren. Bau-Details: beim Paket stehen die Zeit fürs Laden der Kacheln (Internet bzw. Speicher) und fürs Bauen (iPhone) und was gerade bremst."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Applies to offline routing AND offline search. Map tiles: done in seconds, even for large areas, search with addresses and streets; routing without turn restrictions and real speed limits (speed by road type, 50 in towns). Overpass: more accurate routing data, search only with named places (no addresses), but the server is often overloaded — if one source fails, the other is tried automatically. Bike and foot paths off: roads only, smaller and faster, enough for driving; on: also field, bike and foot paths for cycling or walking. Applies to newly loaded data — update existing packs with “Reload data of all packs”."
+            "value": "Applies to offline routing AND offline search. Map tiles: done in seconds, even for large areas, search with addresses and streets; routing without turn restrictions and real speed limits (speed by road type, 50 in towns). Overpass: more accurate routing data, search only with named places (no addresses), but the server is often overloaded — if one source fails, the other is tried automatically. Bike and foot paths off: roads only, smaller and faster, enough for driving; on: also field, bike and foot paths for cycling or walking. Applies to newly loaded data — update existing packs with “Reload data of all packs”. Build details: each pack shows the time spent loading tiles (internet or storage) and building (iPhone), and what is currently slowing it down."
           }
         }
       }
@@ -7646,6 +7742,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Charging"
+          }
+        }
+      }
+    },
+    "Laden %@ · Bauen %@ · gesamt %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laden %@ · Bauen %@ · gesamt %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading %@ · building %@ · total %@"
           }
         }
       }
@@ -12736,6 +12848,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Road network for offline routing: %@"
+          }
+        }
+      }
+    },
+    "Straßennetz zuletzt in %@ gebaut (Laden %@, Bauen %@; %lld Kacheln vom iPhone, %lld aus dem Internet)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Straßennetz zuletzt in %@ gebaut (Laden %@, Bauen %@; %lld Kacheln vom iPhone, %lld aus dem Internet)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Road network last built in %@ (loading %@, building %@; %lld tiles from the iPhone, %lld from the internet)"
           }
         }
       }

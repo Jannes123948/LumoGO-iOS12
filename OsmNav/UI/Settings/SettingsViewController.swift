@@ -171,6 +171,7 @@ final class SettingsViewController: SettingsPage {
             var dataRows: [FormRow] = [
                 page.picker(L("Offline-Daten aus"), "point.3.connected.trianglepath.dotted", SysColor.purple, options: OfflineRoadSource.allCases.map { ($0.label, $0) }, \.offlineRoadSource),
                 page.toggle(L("Rad- und Fußwege mitladen"), "figure.walk", SysColor.green, \.offlinePaths),
+                page.toggle(L("Bau-Details anzeigen"), "stopwatch", SysColor.indigo, \.offlineBuildDetails),
             ]
             if manager.packs.contains(where: { $0.isComplete }) {
                 dataRows.append(FormRow.button(L("Daten aller Pakete neu laden"), icon: FormIcon("arrow.clockwise", SysColor.orange)) { [weak page] in
@@ -187,7 +188,7 @@ final class SettingsViewController: SettingsPage {
                 ]),
                 FormSection(id: "offlineMaps", header: L("Offline-Karten"),
                             footer: L("Neues Design: Speicherübersicht, Paket-Karten mit Restzeit und Tempo, Gebietswahl mit Größenschätzung. Noch in Arbeit — bei Problemen einfach ausschalten."), mapRows),
-                FormSection(id: "offlineRouting", header: L("Suche & Routing offline"), footer: L("Gilt für Offline-Routing UND Offline-Suche. Kartenkacheln: in Sekunden fertig, auch für große Gebiete, Suche mit Adressen und Straßen; Routing ohne Abbiegeverbote und echte Tempolimits (Tempo nach Straßenart, innerorts 50). Overpass: genauere Routing-Daten, Suche nur mit benannten Orten (keine Adressen), aber der Server ist oft überlastet — klappt eine Quelle nicht, wird automatisch die andere versucht. Rad- und Fußwege aus: nur Straßen, kleiner und schneller, reicht fürs Auto; an: auch Feld-, Rad- und Fußwege fürs Fahrrad oder zu Fuß. Gilt für neu geladene Daten — bestehende Pakete mit „Daten aller Pakete neu laden“ aktualisieren."), dataRows),
+                FormSection(id: "offlineRouting", header: L("Suche & Routing offline"), footer: L("Gilt für Offline-Routing UND Offline-Suche. Kartenkacheln: in Sekunden fertig, auch für große Gebiete, Suche mit Adressen und Straßen; Routing ohne Abbiegeverbote und echte Tempolimits (Tempo nach Straßenart, innerorts 50). Overpass: genauere Routing-Daten, Suche nur mit benannten Orten (keine Adressen), aber der Server ist oft überlastet — klappt eine Quelle nicht, wird automatisch die andere versucht. Rad- und Fußwege aus: nur Straßen, kleiner und schneller, reicht fürs Auto; an: auch Feld-, Rad- und Fußwege fürs Fahrrad oder zu Fuß. Gilt für neu geladene Daten — bestehende Pakete mit „Daten aller Pakete neu laden“ aktualisieren. Bau-Details: beim Paket stehen die Zeit fürs Laden der Kacheln (Internet bzw. Speicher) und fürs Bauen (iPhone) und was gerade bremst."), dataRows),
             ]
         }
     }

@@ -3,6 +3,7 @@
 enum IconMap {
     static let table: [String: (outlined: Bool, code: UInt32)] = [
         "sparkles": (false, 0xe8d0),
+        "stopwatch": (false, 0xe425),
         "viewfinder": (false, 0xe3c2),
         "alarm.fill": (false, 0xe855),
         "alarm": (false, 0xe855),

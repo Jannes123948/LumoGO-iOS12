@@ -187,6 +187,9 @@ final class OfflineMapsViewController: FormViewController {
             lines.append((pack.hasRouting ? L("Offline-Routing verfügbar") : L("Kein Offline-Routing (Menü → Routing-Daten laden)"), nil,
                           pack.hasRouting ? Theme.green : Theme.secondaryLabel, pack.hasRouting ? "checkmark.circle.fill" : "exclamationmark.circle"))
         }
+        for detail in manager.buildDetailLines(pack.id) {
+            lines.append((detail, nil, Theme.secondaryLabel, "stopwatch"))
+        }
         let state = pack.isActive ? L("lädt …") : (manager.isQueued(pack.id) ? L("wartet …") : L("pausiert"))
         let progressText = pack.isComplete ? nil : L("%@ / %@ · %@", Fmt.number(Int(pack.completed)), Fmt.number(Int(pack.expected)), state)
         let row = FormRow.custom(id: "pack:" + pack.id, make: { [weak self] in

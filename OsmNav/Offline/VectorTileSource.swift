@@ -43,14 +43,14 @@ enum VectorTileSource {
      * Stand vom Paket-Download; neu eingetragene Adressen fehlen dort) — die Datenbank dient dann
      * nur als Ersatz, wenn eine Kachel nicht aus dem Netz kommt. [progress]: (fertig, gesamt).
      */
-    static func load(_ bbox: BoundingBox, databasePath: String?, preferNetwork: Bool = false,
+    static func load(_ bbox: BoundingBox, databasePath: String?, preferNetwork: Bool = false, stats: BuildStats? = nil,
                      progress: @escaping (Int, Int) -> Void) throws -> [TileData] {
-        try load(tileRange(bbox), databasePath: databasePath, preferNetwork: preferNetwork, progress: progress)
+        try load(tileRange(bbox), databasePath: databasePath, preferNetwork: preferNetwork, stats: stats, progress: progress)
     }
 
     /** Wie oben, für einen Kachelbereich (z14). */
     static func load(_ range: (xs: ClosedRange<Int>, ys: ClosedRange<Int>), databasePath: String?, preferNetwork: Bool = false,
-                     progress: @escaping (Int, Int) -> Void) throws -> [TileData] {
+                     stats: BuildStats? = nil, progress: @escaping (Int, Int) -> Void) throws -> [TileData] {
         var wanted = Set<Int64>()
         for x in range.xs { for y in range.ys { wanted.insert(key(x, y)) } }
         let total = wanted.count
@@ -63,6 +63,7 @@ enum VectorTileSource {
         if !preferNetwork {
             tiles = Array(cached.values)
             for k in cached.keys { wanted.remove(k) }
+            stats?.addTiles(disk: tiles.count)
         }
         progress(tiles.count, total)
         guard !wanted.isEmpty else { return tiles }
@@ -74,6 +75,7 @@ enum VectorTileSource {
             // Kein Netz: mit dem vorhandenen Stand weitermachen, statt ganz zu scheitern.
             if error is CancellationError || cached.isEmpty || !preferNetwork { throw error }
             progress(total, total)
+            stats?.addTiles(disk: cached.count)
             return Array(cached.values)
         }
         var missing = Array(wanted)
@@ -98,6 +100,7 @@ enum VectorTileSource {
             while let result = try group.next() {
                 inFlight -= 1
                 if let result { tiles.append(result) }
+                stats?.addTiles(network: 1)
                 done += 1
                 progress(done, total)
                 if let k = next() {

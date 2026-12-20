@@ -293,6 +293,8 @@ final class AppSettings {
     @Live var fullyOffline: Bool { didSet { defaults.set(fullyOffline, forKey: NetworkPolicy.fullyOfflineKey) } }
     /** Neues Design der Offline-Karten (Beta). */
     @Live var offlineNewDesign: Bool { didSet { defaults.set(offlineNewDesign, forKey: "offline_new_design") } }
+    /** Beim Bau von Straßennetz/Suchdaten Laden- und Bauen-Zeiten zeigen. */
+    @Live var offlineBuildDetails: Bool { didSet { defaults.set(offlineBuildDetails, forKey: "offline_build_details") } }
 
     // Sprachausgabe
     @Live var voiceEnabled: Bool { didSet { defaults.set(voiceEnabled, forKey: "voice_enabled") } }
@@ -463,6 +465,7 @@ final class AppSettings {
         offlineMapsOnly = defaults.bool(forKey: NetworkPolicy.offlineMapsKey)
         fullyOffline = defaults.bool(forKey: NetworkPolicy.fullyOfflineKey)
         offlineNewDesign = defaults.bool(forKey: "offline_new_design")
+        offlineBuildDetails = defaults.object(forKey: "offline_build_details") as? Bool ?? true
         voiceEnabled = defaults.object(forKey: "voice_enabled") as? Bool ?? true
         speechVolume = defaults.object(forKey: "speech_volume") as? Float ?? 1
         preAnnouncements = defaults.object(forKey: "pre_announcements") as? Bool ?? true
@@ -613,6 +616,7 @@ final class AppSettings {
         offlineMapsOnly = false
         fullyOffline = false
         offlineNewDesign = false
+        offlineBuildDetails = true
         voiceEnabled = true
         speechVolume = 1
         preAnnouncements = true

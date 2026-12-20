@@ -1,6 +1,72 @@
 import Foundation
 
 /**
+ * Zeitmessung beim Bau von Straßennetz/Suchdaten aus Kacheln: wie lange auf Kacheln gewartet wurde
+ * (Laden — Internet oder Datenbank) und wie lange gerechnet (Bauen), dazu woher die Kacheln kamen.
+ * Zeigt, was bremst. Thread-sicher (Laden läuft parallel zum Bauen).
+ */
+final class BuildStats {
+    struct Snapshot {
+        let total: Double
+        let wait: Double
+        let build: Double
+        let fromDisk: Int
+        let fromNetwork: Int
+        /** Gerade beim Warten auf Kacheln (sonst beim Bauen). */
+        var waiting = false
+
+        var asArray: [Double] { [total, wait, build, Double(fromDisk), Double(fromNetwork)] }
+
+        init(total: Double, wait: Double, build: Double, fromDisk: Int, fromNetwork: Int, waiting: Bool = false) {
+            self.total = total; self.wait = wait; self.build = build
+            self.fromDisk = fromDisk; self.fromNetwork = fromNetwork; self.waiting = waiting
+        }
+
+        init?(_ array: [Double]) {
+            guard array.count >= 5 else { return nil }
+            self.init(total: array[0], wait: array[1], build: array[2], fromDisk: Int(array[3]), fromNetwork: Int(array[4]))
+        }
+    }
+
+    private let lock = NSLock()
+    private let started = Date()
+    private var wait = 0.0, build = 0.0
+    private var disk = 0, network = 0
+    private var phaseStart: Date?
+    private var phaseIsWait = false
+
+    func addTiles(disk: Int = 0, network: Int = 0) {
+        lock.lock(); self.disk += disk; self.network += network; lock.unlock()
+    }
+
+    /** Beginn einer Phase (Warten auf Kacheln bzw. Bauen); die laufende Phase zählt in [snapshot] mit. */
+    func begin(waiting: Bool) {
+        lock.lock(); phaseStart = Date(); phaseIsWait = waiting; lock.unlock()
+    }
+
+    func end() {
+        lock.lock()
+        if let start = phaseStart {
+            let d = Date().timeIntervalSince(start)
+            if phaseIsWait { wait += d } else { build += d }
+        }
+        phaseStart = nil
+        lock.unlock()
+    }
+
+    func snapshot() -> Snapshot {
+        lock.lock(); defer { lock.unlock() }
+        var w = wait, b = build
+        if let start = phaseStart {
+            let d = Date().timeIntervalSince(start)
+            if phaseIsWait { w += d } else { b += d }
+        }
+        return Snapshot(total: Date().timeIntervalSince(started), wait: w, build: b, fromDisk: disk, fromNetwork: network,
+                        waiting: phaseStart != nil && phaseIsWait)
+    }
+}
+
+/**
  * Baut das Offline-Straßennetz aus z14-Vektorkacheln (OpenMapTiles-Schema: Layer `transportation`,
  * Namen aus `transportation_name`) — im selben Binärformat wie früher der Overpass-Download, damit
  * [RoadGraph] und [OfflineRouter] unverändert bleiben.
@@ -97,6 +163,7 @@ enum TileRoadBuilder {
      * Kacheln nicht ein zweites Mal geladen werden).
      */
     static func download(_ bbox: BoundingBox, includePaths: Bool, databasePath: String?, preferNetwork: Bool = false,
+                         stats: BuildStats? = nil,
                          progress: @escaping (String, Double) -> Void,
                          tileHandler: (([TileData]) -> Void)? = nil) throws -> [Part] {
         let range = VectorTileSource.tileRange(bbox)
@@ -123,7 +190,7 @@ enum TileRoadBuilder {
             let block = blocks[index], offset = offsets[index], total = sum
             let future = Future { () -> Result<[TileData], Error> in
                 Result {
-                    try VectorTileSource.load(block, databasePath: databasePath, preferNetwork: preferNetwork) { done, _ in
+                    try VectorTileSource.load(block, databasePath: databasePath, preferNetwork: preferNetwork, stats: stats) { done, _ in
                         let (loaded, fraction) = counter.setLoaded(offset + done)
                         progress(L("Kacheln %lld/%lld", Int(loaded), Int(total)), fraction)
                     }
@@ -140,7 +207,10 @@ enum TileRoadBuilder {
         var next: Future<Result<[TileData], Error>>? = blocks.isEmpty ? nil : startLoading(0)
         for i in blocks.indices {
             guard let current = next else { break }
+            // Wartezeit auf Kacheln (der Block lädt schon, während der vorige gebaut wurde).
+            stats?.begin(waiting: true)
             let result = current.value
+            stats?.end()
             if Job.isCancelled { throw CancellationError() }
             let tiles = try result.get()
             // Nächsten Block schon laden, während dieser gebaut wird.
@@ -148,11 +218,13 @@ enum TileRoadBuilder {
             progress(blocks.count > 1 ? L("Block %lld/%lld wird gebaut …", Int(i + 1), Int(blocks.count)) : L("wird gebaut …"), counter.current())
             // Eigener Autorelease-Pool je Block: sonst bleibt der Zwischenspeicher aller Blöcke bis
             // zum Ende des Downloads liegen.
+            stats?.begin(waiting: false)
             let built: (Data, Int)? = autoreleasepool {
                 tileHandler?(tiles)
                 // Leerer Block (Meer, Grenzgebiet ohne Straßen) ist kein Fehler.
                 return try? build(tiles, includePaths: includePaths)
             }
+            stats?.end()
             _ = counter.addBuilt()
             if let (data, nodes) = built {
                 parts.append(Part(boundingBox: boundingBox(blocks[i]), data: data, nodeCount: nodes))
@@ -371,7 +443,14 @@ enum TileRoadBuilder {
         let perTile = tileExtent / urbanCell
         for f in layer.features where f.type == .polygon && urbanLanduse.contains(f.properties["class"]?.string ?? "") {
             let rings = f.geometry.map { $0.map { (Double($0.x) * scale, Double($0.y) * scale) } }
-            for row in 0..<perTile {
+            // Nur die Zeilen, die die Fläche überhaupt berührt (früher alle Zeilen der Kachel je Fläche).
+            var minY = Double.greatestFiniteMagnitude, maxY = -Double.greatestFiniteMagnitude
+            for ring in rings { for p in ring { minY = min(minY, p.1); maxY = max(maxY, p.1) } }
+            guard minY <= maxY else { continue } // keine Punkte (sonst Absturz bei Int64(∞))
+            let firstRow = max(0, Int64((minY / Double(urbanCell) - 0.5).rounded(.down)))
+            let lastRow = min(perTile - 1, Int64((maxY / Double(urbanCell) - 0.5).rounded(.up)))
+            guard firstRow <= lastRow else { continue }
+            for row in firstRow...lastRow {
                 let y = (Double(row) + 0.5) * Double(urbanCell)
                 var xs: [Double] = []
                 for ring in rings where ring.count >= 3 {

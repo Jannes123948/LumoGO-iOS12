@@ -165,6 +165,53 @@ final class OfflineMapsManager {
     private var progressScheduled = false
     private var dataJob: Job?
     private var dataJobId: String?
+    /** Zeitmessung des laufenden Straßennetz-Baus (nur aus Kacheln). */
+    private var runningStats: (id: String, stats: BuildStats)?
+    private static let statsKey = "offline_build_stats"
+
+    /** Laden/Bauen-Zeiten des laufenden Baus für [id], nil = läuft nicht. */
+    func buildStats(_ id: String) -> BuildStats.Snapshot? {
+        guard let running = runningStats, running.id == id else { return nil }
+        return running.stats.snapshot()
+    }
+
+    /** Laden/Bauen-Zeiten des letzten fertigen Baus (übersteht Neustarts). */
+    func lastBuildStats(_ id: String) -> BuildStats.Snapshot? {
+        let all = UserDefaults.standard.dictionary(forKey: Self.statsKey) as? [String: [Double]]
+        return all?[id].flatMap { BuildStats.Snapshot($0) }
+    }
+
+    private func saveBuildStats(_ id: String, _ snapshot: BuildStats.Snapshot?) {
+        var all = UserDefaults.standard.dictionary(forKey: Self.statsKey) as? [String: [Double]] ?? [:]
+        all[id] = snapshot?.asArray
+        UserDefaults.standard.set(all, forKey: Self.statsKey)
+    }
+
+    /** Zeilen für die Bau-Details eines Pakets (leer, wenn ausgeschaltet oder nichts gemessen). */
+    func buildDetailLines(_ id: String) -> [String] {
+        guard UserDefaults.standard.object(forKey: "offline_build_details") as? Bool ?? true else { return [] }
+        if let s = buildStats(id) {
+            var lines = [L("Laden %@ · Bauen %@ · gesamt %@", Self.clock(s.wait), Self.clock(s.build), Self.clock(s.total))]
+            if s.fromDisk + s.fromNetwork > 0 {
+                lines.append(L("%lld Kacheln vom iPhone, %lld aus dem Internet", s.fromDisk, s.fromNetwork))
+            }
+            if s.total > 3 {
+                lines.append(s.waiting ? L("Bremst gerade: Kacheln laden (Internet/Speicher)") : L("Bremst gerade: Bauen (iPhone rechnet)"))
+            }
+            return lines
+        }
+        if let s = lastBuildStats(id) {
+            return [L("Straßennetz zuletzt in %@ gebaut (Laden %@, Bauen %@; %lld Kacheln vom iPhone, %lld aus dem Internet)",
+                      Self.clock(s.total), Self.clock(s.wait), Self.clock(s.build), s.fromDisk, s.fromNetwork)]
+        }
+        return []
+    }
+
+    /** „42 s“ bzw. „1:23 min“. */
+    static func clock(_ seconds: Double) -> String {
+        let s = Int(seconds.rounded())
+        return s < 60 ? L("%lld s", s) : L("%lld:%@ min", s / 60, String(format: "%02d", s % 60))
+    }
 
     private init() {
         let defaults = UserDefaults.standard
@@ -363,6 +410,7 @@ final class OfflineMapsManager {
         waitingData.remove(info.id)
         if dataJobId == info.id { dataJob?.cancel() }
         clearDataState(info.id)
+        saveBuildStats(info.id, nil)
         OfflinePlacesStore.shared.delete(regionId: info.id)
         RoadDataStore.delete(info.id)
         Job.run { OfflineRouter.shared.invalidate() }
@@ -513,12 +561,23 @@ final class OfflineMapsManager {
         let databasePath = MLNOfflineStorage.shared.databasePath
         NetworkPolicy.beginDataDownload()
         dataJobId = id
+        let stats = task.routing ? BuildStats() : nil
+        runningStats = stats.map { (id: id, stats: $0) }
         // Normale Priorität: der Schutz für den App-Start ist die Wartezeit oben (mit niedriger Priorität
         // dauerte das Straßennetz auf dem iPhone 6 spürbar länger).
         dataJob = Job.run { [self] in
-            let messages = performData(task, source: source, includePaths: includePaths, databasePath: databasePath)
+            var messages = performData(task, source: source, includePaths: includePaths, databasePath: databasePath, stats: stats)
             NetworkPolicy.endDataDownload()
+            let snapshot = stats?.snapshot()
+            let measured = snapshot.map { $0.fromDisk + $0.fromNetwork > 0 } ?? false
+            if let snapshot, measured, !messages.isEmpty, UserDefaults.standard.object(forKey: "offline_build_details") as? Bool ?? true {
+                messages.append(L("Dauer %@ — Laden %@, Bauen %@ (%lld Kacheln vom iPhone, %lld aus dem Internet).",
+                                  Self.clock(snapshot.total), Self.clock(snapshot.wait), Self.clock(snapshot.build),
+                                  snapshot.fromDisk, snapshot.fromNetwork))
+            }
             onMain {
+                if measured, !deletedIds.contains(id) { saveBuildStats(id, snapshot) }
+                runningStats = nil
                 if !messages.isEmpty, !deletedIds.contains(id) { lastMessage = messages.joined(separator: "\n\n") }
                 if task.search { fetchingPlaces.remove(id); searchFraction[id] = nil }
                 if task.routing { fetchingRouting.remove(id); routingProgress[id] = nil; routingFraction[id] = nil }
@@ -532,7 +591,7 @@ final class OfflineMapsManager {
     }
 
     /** Läuft im Hintergrund; liefert die Meldungen für den Nutzer (leer bei Abbruch). Wirft nie. */
-    private func performData(_ task: DataTask, source: OfflineRoadSource, includePaths: Bool, databasePath: String?) -> [String] {
+    private func performData(_ task: DataTask, source: OfflineRoadSource, includePaths: Bool, databasePath: String?, stats: BuildStats?) -> [String] {
         let ctx = task.ctx
         let deleted: () -> Bool = { onMain { self.deletedIds.contains(ctx.id) } }
         var messages: [String] = []
@@ -542,7 +601,7 @@ final class OfflineMapsManager {
         // dieselben Kacheln gleichzeitig je für sich — doppelte Downloads und doppelter Speicher).
         if task.search && task.routing && source == .tiles {
             do {
-                let (places, parts) = try Self.buildCombined(ctx, includePaths: includePaths, databasePath: databasePath, fresh: task.fresh) { text, fraction in
+                let (places, parts) = try Self.buildCombined(ctx, includePaths: includePaths, databasePath: databasePath, fresh: task.fresh, stats: stats) { text, fraction in
                     DispatchQueue.main.async {
                         self.updateRouting(ctx.id, text, fraction)
                         self.updateSearch(ctx.id, fraction)
@@ -566,14 +625,14 @@ final class OfflineMapsManager {
             messages.append(message)
         }
         if !routingDone {
-            guard let message = runRouting(ctx, source: source, includePaths: includePaths, databasePath: databasePath, fresh: task.fresh, deleted: deleted) else { return messages }
+            guard let message = runRouting(ctx, source: source, includePaths: includePaths, databasePath: databasePath, fresh: task.fresh, stats: stats, deleted: deleted) else { return messages }
             messages.append(message)
         }
         return messages
     }
 
     /** Suchdaten + Straßennetz aus denselben Kacheln (je Gebiet bzw. Korridor-Abschnitt). */
-    private static func buildCombined(_ ctx: OfflinePackContext, includePaths: Bool, databasePath: String?, fresh: Bool,
+    private static func buildCombined(_ ctx: OfflinePackContext, includePaths: Bool, databasePath: String?, fresh: Bool, stats: BuildStats?,
                                       progress: @escaping (String, Double) -> Void) throws -> ([OverpassPlace], [(info: RoadDataInfo, data: Data)]) {
         let areas = ctx.dataAreas
         var seen = Set<OverpassPlace>()
@@ -590,7 +649,7 @@ final class OfflineMapsManager {
                 pendingExtract = nil
                 for place in future.value where seen.insert(place).inserted { places.append(place) }
             }
-            let built = try TileRoadBuilder.download(area, includePaths: includePaths, databasePath: databasePath, preferNetwork: fresh, progress: { text, fraction in
+            let built = try TileRoadBuilder.download(area, includePaths: includePaths, databasePath: databasePath, preferNetwork: fresh, stats: stats, progress: { text, fraction in
                 let label = areas.count > 1 ? L("Abschnitt %lld/%lld · %@", Int(i + 1), Int(areas.count), "\(text)") : text
                 progress(label, (Double(i) + fraction) / Double(areas.count))
             }, tileHandler: { tiles in
@@ -633,14 +692,14 @@ final class OfflineMapsManager {
 
     /** Straßennetz allein; nil = abgebrochen. */
     private func runRouting(_ ctx: OfflinePackContext, source: OfflineRoadSource, includePaths: Bool, databasePath: String?, fresh: Bool,
-                            deleted: () -> Bool) -> String? {
+                            stats: BuildStats?, deleted: () -> Bool) -> String? {
         do {
             let areas = ctx.dataAreas
             var parts: [(info: RoadDataInfo, data: Data)] = []
             var used = source
             for (i, area) in areas.enumerated() {
                 let built = try Self.buildRoadData(ctx, area: area, index: areas.count > 1 ? i : nil, source: source,
-                                                   includePaths: includePaths, databasePath: databasePath, fresh: fresh) { text, fraction in
+                                                   includePaths: includePaths, databasePath: databasePath, fresh: fresh, stats: stats) { text, fraction in
                     let label = areas.count > 1 ? L("Abschnitt %lld/%lld · %@", Int(i + 1), Int(areas.count), "\(text)") : text
                     let total = (Double(i) + fraction) / Double(areas.count)
                     DispatchQueue.main.async { self.updateRouting(ctx.id, label, total) }
@@ -684,7 +743,7 @@ final class OfflineMapsManager {
     /** Baut das Straßennetz aus [source], bei Fehler aus der anderen Quelle. Läuft nicht auf dem Main-Thread. */
     private static func buildRoadData(
         _ ctx: OfflinePackContext, area: BoundingBox, index: Int?, source: OfflineRoadSource, includePaths: Bool, databasePath: String?, fresh: Bool,
-        progress: @escaping (String, Double) -> Void
+        stats: BuildStats? = nil, progress: @escaping (String, Double) -> Void
     ) throws -> (parts: [(info: RoadDataInfo, data: Data)], used: OfflineRoadSource) {
         // Bei Korridor-Abschnitten bekommt jede Datei eine eigene ID (Paket-ID_Abschnitt_Block).
         let prefix = index.map { "\(ctx.id)_\($0)" } ?? ctx.id
@@ -696,7 +755,7 @@ final class OfflineMapsManager {
                 switch candidate {
                 case .tiles:
                     let parts = try TileRoadBuilder.download(area, includePaths: includePaths, databasePath: databasePath,
-                                                             preferNetwork: fresh, progress: progress)
+                                                             preferNetwork: fresh, stats: stats, progress: progress)
                     return (parts.enumerated().map { i, part in
                         (RoadDataInfo(id: "\(prefix)_\(i)", boundingBox: part.boundingBox, nodeCount: part.nodeCount, createdAt: Date(), packId: ctx.id), part.data)
                     }, .tiles)

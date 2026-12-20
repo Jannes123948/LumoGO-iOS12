@@ -522,7 +522,18 @@ final class OfflineDownloaderViewController: UIViewController {
 
     // MARK: Texte
 
+    /** Freier Speicher, höchstens alle 15 s neu gefragt: die Abfrage „für wichtige Nutzung" rechnet
+     *  löschbare Caches mit ein und kann auf alten Geräten spürbar dauern — die Ansicht aktualisiert
+     *  sich während Downloads aber mehrmals pro Sekunde. */
+    private static var freeSpaceCache: (value: Int64?, at: Date)?
     private static func freeSpace() -> Int64? {
+        if let cache = freeSpaceCache, Date().timeIntervalSince(cache.at) < 15 { return cache.value }
+        let value = measureFreeSpace()
+        freeSpaceCache = (value: value, at: Date())
+        return value
+    }
+
+    private static func measureFreeSpace() -> Int64? {
         let url = URL(fileURLWithPath: NSHomeDirectory())
         if let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
            let capacity = values.volumeAvailableCapacityForImportantUsage, capacity > 0 {
@@ -788,6 +799,9 @@ final class PackCardView: UIView {
     let menuButton = ActionButton(nil)
     private let bar = UIProgressView(progressViewStyle: .default)
     private let progressLabel = WrapLabel()
+    private let detailBox = UIView()
+    private let detailsLabel = WrapLabel()
+    private let detailsIcon = makeIcon("stopwatch", size: 13, weight: .semibold)
     private let mapChip = StatusChip()
     private let searchChip = StatusChip()
     private let routingChip = StatusChip()
@@ -819,6 +833,13 @@ final class PackCardView: UIView {
         card.content.addArrangedSubview(bar)
         card.content.addArrangedSubview(progressLabel)
         card.content.addArrangedSubview(chips)
+        detailsLabel.font = Theme.font(.caption1)
+        detailsLabel.preferredMaxLayoutWidth = UIScreen.main.bounds.width - 32 - 32 - 24 - 20
+        let detailRow = HStack([detailsIcon, detailsLabel], spacing: 6, alignment: .top)
+        detailBox.addSubview(detailRow)
+        detailRow.pin(to: detailBox, insets: UIEdgeInsets(top: 8, left: 10, bottom: 8, right: 10))
+        detailBox.layer.cornerRadius = 10
+        card.content.addArrangedSubview(detailBox)
         card.content.addArrangedSubview(primaryButton)
         card.content.setCustomSpacing(12, after: header)
         card.content.setCustomSpacing(6, after: bar)
@@ -886,6 +907,16 @@ final class PackCardView: UIView {
         routingChip.set(L("Routing"), state: dataState(done: pack.hasRouting, fraction: manager.routingFraction[pack.id], waiting: waiting, complete: pack.isComplete))
         searchChip.onTap = onLoadSearch
         routingChip.onTap = onLoadRouting
+
+        // Bau-Details (Einstellungen → Offline → „Bau-Details anzeigen“)
+        let details = manager.buildDetailLines(pack.id)
+        detailBox.isHidden = details.isEmpty
+        if !details.isEmpty {
+            detailsLabel.text = details.joined(separator: "\n")
+            detailsLabel.textColor = Theme.secondaryLabel
+            detailsIcon.tintColor = Theme.secondaryLabel
+            detailBox.backgroundColor = Theme.fill
+        }
     }
 
     private func dataState(done: Bool, fraction: Double?, waiting: Bool, complete: Bool) -> StatusChip.State {
