@@ -219,7 +219,7 @@ final class HeadUpViewController: UIViewController {
         distanceLabel.text = hud.distanceText
         instructionLabel.text = hud.instruction
         if let hazard = model.hazardAhead {
-            warningLabel.text = "\(hazard.kind.label) \(hazard.distanceText)"
+            warningLabel.text = [hazard.kind.label, hazard.detail, hazard.distanceText].compactMap { $0 }.joined(separator: " ")
             warningLabel.isHidden = false
         } else if model.sunGlare {
             warningLabel.text = L("Tief stehende Sonne")

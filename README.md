@@ -18,6 +18,10 @@ It is a hobby project: there is no App Store release, no tracking, no ads and no
 - Lane arrows, motorway exit hints and a motorway bar with upcoming exits and junctions
 - Rest areas ahead in the bottom right corner, with symbols for fuel, charging, food, café, toilets and parking
 - Warnings for sharp curves, speed limits (with a tolerance per road type), hazards and a break reminder
+- Traffic on German motorways (Autobahn GmbH): jams, closures and roadworks on your route with warnings and
+  announcements, the reported delay added to the arrival time, coloured lines on the map, chargers and truck parking
+- Jam detour while driving: if a reported jam ahead costs enough time, LumoGo offers a route around it
+  (“Detour saves ≈ 12 min” – accept or decline, or take it automatically). Needs an openrouteservice key on iOS 12/13
 - Sun glare warning when the sun is low in the direction of travel (calculated on the device)
 - Tunnel mode: the position keeps moving along the route when GPS drops out
 - Head-up display: a simplified, mirrored view for reflecting the screen in the windscreen at night
@@ -30,6 +34,10 @@ It is a hobby project: there is no App Store release, no tracking, no ads and no
 
 **Planning**
 - Routing with OSRM, including alternatives and waypoints
+- Optimize the order of any number of stops with one tap (OSRM trip service, offline by straight-line distance);
+  reordering stops recalculates the route
+- “Back to start”: after a trip, one tap takes you back to where you started (up to 24 hours later)
+- “Avoid closure”: recalculates the route around a full closure on the motorway
 - Avoid tolls, motorways or ferries, powered by [openrouteservice](https://openrouteservice.org) by
   [HeiGIT](https://heigit.org) (Heidelberg Institute for Geoinformation Technology). With your own free API key this also
   works on iOS 12; without a key LumoGo falls back to Valhalla (iOS 14+). The route shows the credit
@@ -95,6 +103,7 @@ LumoGo would not exist without these open projects and services. Thank you!
 | Search | [Photon](https://photon.komoot.io), [Nominatim](https://nominatim.org) |
 | Points of interest, speed limits, rest areas | [Overpass API](https://overpass-api.de) |
 | Weather | [Open-Meteo](https://open-meteo.com) |
+| Traffic (German motorways) | [Autobahn GmbH des Bundes](https://verkehr.autobahn.de) |
 | Fuel prices (Germany) | [Tankerkönig](https://creativecommons.tankerkoenig.de) |
 | Icons on iOS 12 | [Material Icons](https://fonts.google.com/icons) (Apache 2.0); SF Symbols on iOS 13+ |
 

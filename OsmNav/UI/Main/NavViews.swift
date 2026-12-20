@@ -453,6 +453,7 @@ final class HazardPillView: UIView {
     private let icon = UIImageView()
     private let titleLabel = UILabel()
     private let distanceLabel = UILabel()
+    private let detailLabel = UILabel()
     private var symbol = ""
 
     override init(frame: CGRect) {
@@ -473,7 +474,8 @@ final class HazardPillView: UIView {
         icon.pin(to: iconBox)
         titleLabel.textColor = .black
         distanceLabel.textColor = .black
-        let row = HStack([iconBox, titleLabel, distanceLabel], spacing: 8)
+        detailLabel.textColor = UIColor(red: 0.6, green: 0.05, blue: 0.05, alpha: 1)
+        let row = HStack([iconBox, titleLabel, detailLabel, distanceLabel], spacing: 8)
         addSubview(row)
         row.pin(to: self, insets: UIEdgeInsets(top: 5, left: 6, bottom: 5, right: 14))
         isAccessibilityElement = true
@@ -491,7 +493,10 @@ final class HazardPillView: UIView {
         titleLabel.font = Theme.system(large ? 18 : 16, .bold)
         distanceLabel.text = hazard.distanceText
         distanceLabel.font = Theme.system(large ? 18 : 16, .semibold, monospaced: true)
-        accessibilityLabel = "\(hazard.kind.label) \(hazard.distanceText)"
+        detailLabel.text = hazard.detail
+        detailLabel.isHidden = hazard.detail == nil
+        detailLabel.font = Theme.system(large ? 16 : 14, .bold)
+        accessibilityLabel = [hazard.kind.label, hazard.detail, hazard.distanceText].compactMap { $0 }.joined(separator: " ")
     }
 
     override func layoutSubviews() {

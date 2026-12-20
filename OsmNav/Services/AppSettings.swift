@@ -347,6 +347,48 @@ final class AppSettings {
     /** Blitzer (OSM `highway=speed_camera`) auf der Route anzeigen + ansagen. Standard aus: in
      *  Deutschland (§ 23 StVO) und einigen Ländern ist die Warnung vor Messstellen für Fahrer verboten. */
     @Live var speedCameraWarnings: Bool { didSet { defaults.set(speedCameraWarnings, forKey: "speed_camera_warnings") } }
+    // Verkehrslage (Autobahn GmbH, nur deutsche Autobahnen)
+    /** Stau, stockender Verkehr, Unfall auf der Route: Hinweis in der Navi-Leiste. */
+    @Live var trafficJams: Bool { didSet { defaults.set(trafficJams, forKey: "traffic_jams") } }
+    /** Vollsperrungen und gesperrte Ausfahrten auf der Route. */
+    @Live var trafficClosures: Bool { didSet { defaults.set(trafficClosures, forKey: "traffic_closures") } }
+    /** Baustellen auf der Route (aktuell gültige). */
+    @Live var trafficRoadworks: Bool { didSet { defaults.set(trafficRoadworks, forKey: "traffic_roadworks") } }
+    /** Verkehrsmeldungen auch ansagen (sonst nur anzeigen). */
+    @Live var trafficVoice: Bool { didSet { defaults.set(trafficVoice, forKey: "traffic_voice") } }
+    /** Gemeldeten Reisezeitverlust in die Ankunftszeit einrechnen. */
+    @Live var trafficDelayEta: Bool { didSet { defaults.set(trafficDelayEta, forKey: "traffic_delay_eta") } }
+    /** Meldungen als farbige Linien auf der Karte. */
+    @Live var trafficOnMap: Bool { didSet { defaults.set(trafficOnMap, forKey: "traffic_on_map") } }
+    /** Verkehrslage im Routen-Panel vor dem Start (mit Liste). */
+    @Live var trafficRoutePanel: Bool { didSet { defaults.set(trafficRoutePanel, forKey: "traffic_route_panel") } }
+    /** „Sperrung umfahren“ anbieten, wenn eine Vollsperrung auf der Route liegt. */
+    @Live var trafficDetour: Bool { didSet { defaults.set(trafficDetour, forKey: "traffic_detour") } }
+    /** Ladesäulen an der Autobahn auf der Karte. */
+    @Live var trafficChargers: Bool { didSet { defaults.set(trafficChargers, forKey: "traffic_chargers") } }
+    /** Rast- und Lkw-Parkplätze an der Autobahn auf der Karte. */
+    @Live var trafficParking: Bool { didSet { defaults.set(trafficParking, forKey: "traffic_parking") } }
+
+    /** Während der Fahrt eine Umfahrung vorschlagen, wenn ein Stau voraus Zeit kostet. */
+    @Live var trafficJamDetour: Bool { didSet { defaults.set(trafficJamDetour, forKey: "traffic_jam_detour") } }
+    /** Umfahrung ohne Nachfrage übernehmen. */
+    @Live var trafficJamDetourAuto: Bool { didSet { defaults.set(trafficJamDetourAuto, forKey: "traffic_jam_detour_auto") } }
+    /** So viele Minuten muss die Umfahrung mindestens sparen. */
+    @Live var trafficJamDetourMinutes: Int { didSet { defaults.set(trafficJamDetourMinutes, forKey: "traffic_jam_detour_minutes") } }
+
+    /** Irgendeine Funktion der Verkehrslage braucht Daten. */
+    var trafficAnyEnabled: Bool {
+        trafficJams || trafficClosures || trafficRoadworks || trafficDelayEta || trafficOnMap || trafficRoutePanel
+            || trafficDetour || trafficChargers || trafficParking || trafficJamDetour
+    }
+
+    // Ziele
+    /** „Zurück zum Start“ unter der Suchleiste anbieten (nach einer Fahrt, bis 24 h danach). */
+    @Live var returnTripChip: Bool { didSet { defaults.set(returnTripChip, forKey: "return_trip_chip") } }
+    /** „Reihenfolge optimieren“ in der Zielliste (ab zwei Zwischenstopps). */
+    @Live var optimizeStopsButton: Bool { didSet { defaults.set(optimizeStopsButton, forKey: "optimize_stops") } }
+    /** Nach dem Umsortieren der Ziele die Route gleich neu berechnen. */
+    @Live var recalcAfterReorder: Bool { didSet { defaults.set(recalcAfterReorder, forKey: "recalc_after_reorder") } }
     /** Auf der Autobahn vor der eigenen Ausfahrt ansagen, auf welche Spur man sich einordnen soll. */
     @Live var exitLaneHint: Bool { didSet { defaults.set(exitLaneHint, forKey: "exit_lane_hint") } }
     /** Pausen-Erinnerung nach so vielen Minuten reiner Fahrzeit; 0 = aus. */
@@ -495,6 +537,22 @@ final class AppSettings {
         routeOffline = defaults.object(forKey: "route_offline") as? Bool ?? true
         hazardWarnings = defaults.object(forKey: "hazard_warnings") as? Bool ?? true
         speedCameraWarnings = defaults.bool(forKey: "speed_camera_warnings")
+        trafficJams = defaults.object(forKey: "traffic_jams") as? Bool ?? true
+        trafficClosures = defaults.object(forKey: "traffic_closures") as? Bool ?? true
+        trafficRoadworks = defaults.object(forKey: "traffic_roadworks") as? Bool ?? true
+        trafficVoice = defaults.object(forKey: "traffic_voice") as? Bool ?? true
+        trafficDelayEta = defaults.object(forKey: "traffic_delay_eta") as? Bool ?? true
+        trafficOnMap = defaults.object(forKey: "traffic_on_map") as? Bool ?? true
+        trafficRoutePanel = defaults.object(forKey: "traffic_route_panel") as? Bool ?? true
+        trafficDetour = defaults.object(forKey: "traffic_detour") as? Bool ?? true
+        trafficChargers = defaults.bool(forKey: "traffic_chargers")
+        trafficParking = defaults.bool(forKey: "traffic_parking")
+        trafficJamDetour = defaults.object(forKey: "traffic_jam_detour") as? Bool ?? true
+        trafficJamDetourAuto = defaults.bool(forKey: "traffic_jam_detour_auto")
+        trafficJamDetourMinutes = defaults.object(forKey: "traffic_jam_detour_minutes") as? Int ?? 5
+        returnTripChip = defaults.object(forKey: "return_trip_chip") as? Bool ?? true
+        optimizeStopsButton = defaults.object(forKey: "optimize_stops") as? Bool ?? true
+        recalcAfterReorder = defaults.object(forKey: "recalc_after_reorder") as? Bool ?? true
         exitLaneHint = defaults.object(forKey: "exit_lane_hint") as? Bool ?? true
         breakReminderMinutes = defaults.object(forKey: "break_reminder_minutes") as? Int ?? 120
         speedToleranceByRoad = defaults.bool(forKey: "speed_tol_by_road")
@@ -639,6 +697,22 @@ final class AppSettings {
         routeOffline = true
         hazardWarnings = true
         speedCameraWarnings = false
+        trafficJams = true
+        trafficClosures = true
+        trafficRoadworks = true
+        trafficVoice = true
+        trafficDelayEta = true
+        trafficOnMap = true
+        trafficRoutePanel = true
+        trafficDetour = true
+        trafficChargers = false
+        trafficParking = false
+        trafficJamDetour = true
+        trafficJamDetourAuto = false
+        trafficJamDetourMinutes = 5
+        returnTripChip = true
+        optimizeStopsButton = true
+        recalcAfterReorder = true
         exitLaneHint = true
         breakReminderMinutes = 120
         speedToleranceByRoad = false

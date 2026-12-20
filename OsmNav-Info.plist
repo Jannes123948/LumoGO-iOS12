@@ -58,6 +58,11 @@
 		<string>com.jannehorst.osmnav.shortcut.walkToCar</string>
 		<string>com.jannehorst.osmnav.shortcut.toggleVoice</string>
 		<string>com.jannehorst.osmnav.shortcut.alongRoute</string>
+		<string>com.jannehorst.osmnav.shortcut.traffic</string>
+		<string>com.jannehorst.osmnav.shortcut.avoidJam</string>
+		<string>com.jannehorst.osmnav.shortcut.returnToStart</string>
+		<string>com.jannehorst.osmnav.shortcut.optimizeStops</string>
+		<string>com.jannehorst.osmnav.shortcut.openTraffic</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>

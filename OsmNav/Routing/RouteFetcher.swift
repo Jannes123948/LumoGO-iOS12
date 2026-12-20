@@ -63,7 +63,7 @@ enum RouteFetcher {
         var expanded: [LatLon] = [points[0]]
         var groups: [Int] = []
         for (index, leg) in plan.legs.enumerated() {
-            let via = ValhallaClient.viaPoints(leg, spacing: spacing)
+            let via = ValhallaClient.viaPoints(leg, spacing: spacing, denseNear: avoid.excludePolygons.compactMap(\.first))
             expanded.append(contentsOf: via)
             expanded.append(points[index + 1])
             groups.append(via.count + 1)

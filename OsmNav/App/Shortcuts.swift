@@ -11,6 +11,7 @@ import IntentsUI
  */
 enum SiriShortcut: String, CaseIterable {
     case home, favorite, fuel, search, status, car, stop, next, marker, walkToCar, toggleVoice, alongRoute
+    case traffic, avoidJam, returnToStart, optimizeStops, openTraffic
 
     static let typePrefix = "com.jannehorst.osmnav.shortcut."
 
@@ -30,6 +31,11 @@ enum SiriShortcut: String, CaseIterable {
         case .walkToCar: return L("Zum Auto navigieren")
         case .toggleVoice: return L("Ansagen ein-/ausschalten")
         case .alongRoute: return L("Auf der Route suchen")
+        case .traffic: return L("Wie ist der Verkehr?")
+        case .avoidJam: return L("Stau umfahren")
+        case .returnToStart: return L("Zurück zum Start")
+        case .optimizeStops: return L("Reihenfolge optimieren")
+        case .openTraffic: return L("Verkehrslage zeigen")
         }
     }
 
@@ -48,6 +54,11 @@ enum SiriShortcut: String, CaseIterable {
         case .walkToCar: return L("Mit LumoGo zum Auto")
         case .toggleVoice: return L("LumoGo Ansagen umschalten")
         case .alongRoute: return L("Auf der Route suchen mit LumoGo")
+        case .traffic: return L("Wie ist der Verkehr mit LumoGo")
+        case .avoidJam: return L("LumoGo Stau umfahren")
+        case .returnToStart: return L("LumoGo zurück zum Start")
+        case .optimizeStops: return L("LumoGo Reihenfolge optimieren")
+        case .openTraffic: return L("Verkehrslage mit LumoGo")
         }
     }
 
@@ -65,6 +76,10 @@ enum SiriShortcut: String, CaseIterable {
         case .walkToCar: return "figure.walk"
         case .toggleVoice: return "speaker.wave.2.fill"
         case .alongRoute: return "magnifyingglass.circle.fill"
+        case .traffic, .openTraffic: return "car.2.fill"
+        case .avoidJam: return "arrow.triangle.turn.up.right.diamond.fill"
+        case .returnToStart: return "arrow.uturn.backward.circle.fill"
+        case .optimizeStops: return "wand.and.stars"
         }
     }
 
@@ -123,6 +138,15 @@ enum SiriShortcut: String, CaseIterable {
             model.settings.voiceEnabled.toggle()
             model.showToast(model.settings.voiceEnabled ? L("Ansagen sind wieder an.") : L("Ansagen sind aus."))
         case .alongRoute: model.openAlongRoute()
+        case .traffic: model.speakAnswer(model.trafficSummarySentence())
+        case .avoidJam:
+            // Übernehmen/Suchen sagt die App selbst an — dann nur anzeigen, sonst doppelt gesprochen.
+            let speaksItself = model.navigationActive && model.routeTraffic != nil
+            let text = model.avoidJamBySiri()
+            if speaksItself { model.showToast(text) } else { model.speakAnswer(text) }
+        case .returnToStart: _ = model.startReturnTrip()
+        case .optimizeStops: model.optimizeWaypointOrder()
+        case .openTraffic: model.openTraffic()
         }
         return true
     }

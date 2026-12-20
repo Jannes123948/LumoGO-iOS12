@@ -15,6 +15,7 @@ final class SearchPanelView: PassThroughView, UITextFieldDelegate {
     private let resultsScroll = UIScrollView()
     private let resultsStack = UIStackView()
     private let waypoints: WaypointsCard
+    private let returnChip = ReturnTripChipView()
     private var shownResults: [SearchResult] = []
     private var lastFocused = false
 
@@ -63,7 +64,8 @@ final class SearchPanelView: PassThroughView, UITextFieldDelegate {
         resultsCard.content.addSubview(resultsScroll)
         resultsScroll.pin(to: resultsCard.content)
 
-        let stack = VStack([top, resultsCard, waypoints], spacing: 8)
+        returnChip.onTap = { [weak model] in model?.startReturnTrip() }
+        let stack = VStack([top, resultsCard, waypoints, returnChip], spacing: 8)
         addSubview(stack)
         stack.pin(to: self)
         refresh()
@@ -113,6 +115,12 @@ final class SearchPanelView: PassThroughView, UITextFieldDelegate {
         for case let row as SearchResultRow in resultsStack.arrangedSubviews { row.applyTheme() }
         waypoints.isHidden = model.showSearchResults || model.waypoints.isEmpty
         if !waypoints.isHidden { waypoints.refresh() }
+        if !model.showSearchResults, model.waypoints.isEmpty, !model.searchFocused, let start = model.returnTripOffer {
+            returnChip.update(start)
+            returnChip.isHidden = false
+        } else {
+            returnChip.isHidden = true
+        }
     }
 
     private func rebuildResults() {
@@ -231,6 +239,23 @@ final class WaypointsCard: CardView, UITableViewDataSource, UITableViewDelegate 
     private let table = UITableView(frame: .zero, style: .plain)
     private var heightConstraint: NSLayoutConstraint!
     private var shown: [Waypoint] = []
+    private let optimizeDivider = UIView()
+    private let optimizeButton = UIControl()
+    private let optimizeIcon = UIImageView(image: Icon.image("wand.and.stars", size: 15))
+    private let optimizeSpinner = UIActivityIndicatorView(style: .gray)
+    private let optimizeLabel = makeLabel(L("Reihenfolge optimieren"), font: Theme.font(.subheadline, .semibold))
+    private let optimizeHint = makeLabel(L("Ziel bleibt zuletzt"), font: Theme.font(.caption1))
+    private lazy var optimizeRow: UIView = {
+        let row = HStack([optimizeIcon, optimizeSpinner, optimizeLabel, Spacer(), optimizeHint], spacing: 8)
+        row.isUserInteractionEnabled = false
+        let box = UIView()
+        box.addSubview(optimizeButton)
+        optimizeButton.pin(to: box)
+        box.addSubview(row)
+        row.pin(to: box, insets: UIEdgeInsets(top: 10, left: 14, bottom: 10, right: 14))
+        optimizeDivider.size(height: 1 / UIScreen.main.scale)
+        return VStack([optimizeDivider, box], spacing: 0)
+    }()
 
     init(model: AppModel) {
         self.model = model
@@ -248,7 +273,13 @@ final class WaypointsCard: CardView, UITableViewDataSource, UITableViewDelegate 
         table.tableFooterView = UIView()
         heightConstraint = table.heightAnchor.constraint(equalToConstant: 44)
         heightConstraint.isActive = true
-        let stack = VStack([header.padded(UIEdgeInsets(top: 8, left: 14, bottom: 8, right: 14)), table], spacing: 0)
+        optimizeIcon.contentMode = .center
+        optimizeSpinner.hidesWhenStopped = true
+        optimizeButton.addTarget(self, action: #selector(optimizeTapped), for: .touchUpInside)
+        optimizeButton.isAccessibilityElement = true
+        optimizeButton.accessibilityTraits = .button
+        optimizeButton.accessibilityLabel = L("Reihenfolge optimieren")
+        let stack = VStack([header.padded(UIEdgeInsets(top: 8, left: 14, bottom: 8, right: 14)), table, optimizeRow], spacing: 0)
         content.addSubview(stack)
         stack.pin(to: content)
     }
@@ -266,9 +297,25 @@ final class WaypointsCard: CardView, UITableViewDataSource, UITableViewDelegate 
             shown = model.waypoints
             table.reloadData()
         }
+        optimizeRow.isHidden = !(model.settings.optimizeStopsButton && count >= 3 && model.activeTour == nil)
+        optimizeDivider.backgroundColor = Theme.separator
+        optimizeLabel.textColor = Theme.tint
+        optimizeIcon.tintColor = Theme.tint
+        optimizeHint.textColor = Theme.secondaryLabel
+        optimizeSpinner.color = Theme.secondaryLabel
+        if model.optimizingStops {
+            optimizeIcon.isHidden = true
+            optimizeSpinner.startAnimating()
+        } else {
+            optimizeSpinner.stopAnimating()
+            optimizeIcon.isHidden = false
+        }
+        optimizeButton.isEnabled = !model.optimizingStops
     }
 
     @objc private func clearTapped() { model.clearDestinations() }
+
+    @objc private func optimizeTapped() { model.optimizeWaypointOrder() }
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { shown.count }
 

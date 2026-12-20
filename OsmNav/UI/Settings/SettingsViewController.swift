@@ -382,6 +382,7 @@ final class SettingsViewController: SettingsPage {
                     page.link(L("Anzeige"), "rectangle.on.rectangle", SysColor.indigo) { navDisplayPage($0) },
                     page.link(L("Führung"), "arrow.turn.up.right", SysColor.orange) { navGuidancePage($0) },
                     page.link(L("Warnungen"), "exclamationmark.triangle.fill", SysColor.yellow) { navWarningsPage($0) },
+                    page.link(L("Verkehrslage"), "car.2.fill", SysColor.red, value: s.trafficAnyEnabled ? L("An") : L("Aus")) { trafficPage($0) },
                     page.link(L("Siri & Teilen"), "mic.fill", SysColor.purple) { SiriSettingsPage(model: $0) },
                 ]),
                 FormSection(id: "more", header: L("Mehr"), [
@@ -407,6 +408,11 @@ final class SettingsViewController: SettingsPage {
                     page.toggle(L("Termine aus dem Kalender"), "calendar", SysColor.red, \.calendarTrips),
                     page.toggle(L("GPX-Spur auf der Karte"), "point.topleft.down.curvedto.point.bottomright.up", SysColor.orange, \.showTourTrack),
                 ]),
+                FormSection(id: "goals", header: L("Ziele & Zwischenstopps"), footer: L("Zurück zum Start: Nach einer Fahrt steht bis zu 24 Stunden lang unter der Suchleiste ein Knopf, der dich mit einem Tipp zum Startpunkt zurückbringt (auch per Siri: „LumoGo zurück zum Start“). Reihenfolge optimieren: Ab zwei Zwischenstopps bringt ein Tipp die Stopps in die kürzeste Reihenfolge, das Ziel bleibt zuletzt; geht auch mit sehr vielen Stopps und ohne Internet (dann grob nach Luftlinie). Umsortieren: Ziele mit dem Griff rechts verschieben, die Route wird danach gleich neu berechnet."), [
+                    page.toggle(L("„Zurück zum Start“ anbieten"), "arrow.uturn.backward.circle.fill", SysColor.blue, \.returnTripChip),
+                    page.toggle(L("„Reihenfolge optimieren“"), "wand.and.stars", SysColor.purple, \.optimizeStopsButton),
+                    page.toggle(L("Nach Umsortieren neu berechnen"), "arrow.up.arrow.down", SysColor.orange, \.recalcAfterReorder),
+                ]),
                 FormSection(id: "along", header: L("Auf der Route suchen"), footer: L("Lupe in der Navi-Leiste bzw. „Auf der Route“ vor dem Start: Tankstellen, Rastplätze, Supermärkte, Toiletten, Essen, Parken, Ladesäulen entlang der Strecke — mit Umweg in Minuten; Antippen fügt einen Zwischenstopp ein. Größere Bereiche dauern länger."), [
                     page.picker(L("Voraus suchen"), "magnifyingglass", SysColor.blue, options: [25, 50, 100, 200].map { ("\($0) km", $0) }, \.alongRouteKm),
                     page.picker(L("Neben der Route"), "arrow.left.and.right", SysColor.teal,
@@ -420,6 +426,45 @@ final class SettingsViewController: SettingsPage {
                         RouteHabitStore.clear()
                         page?.reload()
                     },
+                ]),
+            ]
+        }
+    }
+
+    /** Verkehrslage (Autobahn GmbH): jede Funktion einzeln schaltbar; Änderungen laden die Meldungen neu. */
+    static func trafficPage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Verkehrslage"), model: model) { page in
+            let s = page.settings
+            func toggle(_ title: String, _ symbol: String, _ color: UIColor, _ keyPath: ReferenceWritableKeyPath<AppSettings, Bool>) -> FormRow {
+                FormRow.toggle(title, id: "toggle:\(keyPath.hashValue)", icon: FormIcon(symbol, color),
+                               isOn: Bind(get: { s[keyPath: keyPath] }, set: { [weak model] in
+                                   s[keyPath: keyPath] = $0
+                                   model?.trafficSettingsChanged()
+                               }))
+            }
+            var jamRows: [FormRow] = [toggle(L("Stau-Umfahrung vorschlagen"), "arrow.triangle.turn.up.right.diamond.fill", SysColor.red, \.trafficJamDetour)]
+            if s.trafficJamDetour {
+                jamRows.append(page.picker(L("Mindestens sparen"), "timer", SysColor.orange,
+                                           options: [3, 5, 10, 15, 20].map { (L("%lld min", $0), $0) }, \.trafficJamDetourMinutes))
+                jamRows.append(page.toggle(L("Ohne Nachfrage übernehmen"), "bolt.fill", SysColor.yellow, \.trafficJamDetourAuto))
+            }
+            return [
+                FormSection(id: "onRoute", header: L("Auf der Route"), footer: L("Liegt eine Meldung auf deiner Route, erscheint etwa 3 km vorher ein Hinweis in der Navi-Leiste, bei Staus mit dem gemeldeten Zeitverlust. Die Ansage kommt etwa eine Minute vorher. Gilt nur in der Fahrtrichtung, in der du unterwegs bist."), [
+                    toggle(L("Stau & Unfälle"), "car.2.fill", SysColor.red, \.trafficJams),
+                    toggle(L("Sperrungen"), "nosign", UIColor(red: 0.45, green: 0.05, blue: 0.05, alpha: 1), \.trafficClosures),
+                    toggle(L("Baustellen"), "hammer.fill", SysColor.orange, \.trafficRoadworks),
+                    toggle(L("Meldungen ansagen"), "speaker.wave.2.fill", SysColor.blue, \.trafficVoice),
+                ]),
+                FormSection(id: "planning", header: L("Planung"), footer: L("Verzögerung: Der gemeldete Reisezeitverlust der Staus vor dir wird auf die Ankunftszeit aufgeschlagen. Verkehrslage vor dem Start: Im Routen-Panel steht, wie viele Staus, Sperrungen und Baustellen auf der Route liegen; antippen zeigt die Liste. Sperrung umfahren: Liegt eine Vollsperrung auf der Route, kann die Route darum herum neu berechnet werden."), [
+                    toggle(L("Verzögerung in Ankunftszeit"), "clock.badge.exclamationmark", SysColor.orange, \.trafficDelayEta),
+                    toggle(L("Verkehrslage vor dem Start"), "list.bullet.rectangle.fill", SysColor.indigo, \.trafficRoutePanel),
+                    toggle(L("„Sperrung umfahren“ anbieten"), "arrow.triangle.turn.up.right.diamond.fill", SysColor.teal, \.trafficDetour),
+                ]),
+                FormSection(id: "jamDetour", header: L("Stau-Umfahrung"), footer: L("Liegt während der Fahrt ein Stau mit gemeldetem Zeitverlust vor dir, rechnet LumoGo eine Route an ihm vorbei. Spart sie mindestens die eingestellte Zeit, erscheint „Umfahrung spart … min“ mit Übernehmen/Nein und eine Ansage; der Vorschlag verschwindet nach 90 Sekunden. Ohne Nachfrage: Die Umfahrung wird gleich übernommen. Per Siri: „LumoGo Stau umfahren“.") + "\n\n" + L("Auf diesem iOS braucht die Umfahrung einen OpenRouteService-Schlüssel (Navigation → Route meiden)."), jamRows),
+                FormSection(id: "trafficMap", header: L("Karte"), footer: L("Zeigt Staus (rot), stockenden Verkehr (orange), Sperrungen (dunkelrot) und Baustellen (gestrichelt) auf den Autobahnen deiner Route, in beiden Richtungen. Antippen zeigt die Meldung.\n\nDaten: Autobahn GmbH des Bundes (verkehr.autobahn.de), kostenlos und ohne Anmeldung. Nur deutsche Autobahnen, nur mit Profil Auto und Internet. Es gibt keine Live-Geschwindigkeit auf allen Straßen; die Route selbst wird weiterhin ohne Verkehr berechnet. Während der Fahrt wird alle 5 Minuten aktualisiert."), [
+                    toggle(L("Meldungen auf der Karte"), "map.fill", SysColor.green, \.trafficOnMap),
+                    toggle(L("Ladesäulen an der Autobahn"), "bolt.car.fill", SysColor.green, \.trafficChargers),
+                    toggle(L("Rast- und Lkw-Parkplätze"), "parkingsign", SysColor.blue, \.trafficParking),
                 ]),
             ]
         }

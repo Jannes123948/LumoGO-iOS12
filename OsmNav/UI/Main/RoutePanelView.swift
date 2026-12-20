@@ -16,6 +16,7 @@ final class RoutePanelView: CardView {
     private let attributionLabel = makeLabel(font: Theme.font(.caption2))
     private let tourLabel = IconLabel("", icon: "point.topleft.down.curvedto.point.bottomright.up", font: Theme.font(.caption1, .semibold))
     private let weatherRow = RouteWeatherRow()
+    private let trafficRow = RouteTrafficRow()
     private let alongButton = FilledButton(L("Auf der Route"), icon: "magnifyingglass", style: .bordered, font: Theme.font(.subheadline))
     private let moreButton = FilledButton(L("Mehr"), icon: "ellipsis.circle", style: .bordered, font: Theme.font(.subheadline))
     private let actionsRow: UIStackView
@@ -63,6 +64,7 @@ final class RoutePanelView: CardView {
         attributionLabel.adjustsFontSizeToFitWidth = true
         attributionLabel.minimumScaleFactor = 0.7
 
+        trafficRow.onTap = { [weak model] in model?.openTraffic() }
         alongButton.onTap = { [weak model] in model?.openAlongRoute() }
         moreButton.onTap = { [weak self] in self?.showMoreMenu() }
         actionsRow.distribution = .fillEqually
@@ -78,7 +80,7 @@ final class RoutePanelView: CardView {
         bottom.distribution = .fillEqually
 
         let stack = VStack([profilePicker, avoidButton.wrapLeading(), optionsScroll, summaryRow, attributionLabel, tourLabel, weatherRow,
-                            actionsRow, elevation, instructionsButton.wrapLeading(), bottom], spacing: 10)
+                            trafficRow, actionsRow, elevation, instructionsButton.wrapLeading(), bottom], spacing: 10)
         content.addSubview(stack)
         stack.pin(to: content, insets: UIEdgeInsets(top: 14, left: 14, bottom: 14, right: 14))
     }
@@ -137,6 +139,13 @@ final class RoutePanelView: CardView {
             weatherRow.set(weather)
         } else {
             weatherRow.isHidden = true
+        }
+
+        if settings.trafficRoutePanel, let traffic = model.routeTraffic, traffic.routeId == model.lastRoute?.id {
+            trafficRow.isHidden = false
+            trafficRow.set(traffic)
+        } else {
+            trafficRow.isHidden = true
         }
 
         actionsRow.isHidden = model.lastRoute == nil

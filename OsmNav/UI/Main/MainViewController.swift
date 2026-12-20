@@ -24,6 +24,7 @@ final class MainViewController: UIViewController {
     private let hud = NavHudPanel()
     private let hazardPill = HazardPillView()
     private lazy var hazardRow = hazardPill.centeredRow()
+    private let jamBanner = JamDetourBannerView()
     private let deadReckoningPill = PillView(blur: false)
     private lazy var deadReckoningRow = deadReckoningPill.centeredRow()
     private let sunGlarePill = PillView(blur: false)
@@ -198,12 +199,14 @@ final class MainViewController: UIViewController {
         rightButtons.spacing = 10
         for button in [compassButton, headUpButton, musicButton, weatherButton, threeDButton, locateButton] { rightButtons.addArrangedSubview(button) }
 
-        for view in [hud, miniPlayerRow, weatherPillRow, hazardRow, sunGlareRow, deadReckoningRow, motorwayRow, searchPanel, offlineRow, pickingRow,
+        jamBanner.onAccept = { [weak self] in self?.model.acceptJamDetour() }
+        jamBanner.onDecline = { [weak self] in self?.model.declineJamDetour() }
+        for view in [hud, miniPlayerRow, weatherPillRow, hazardRow, jamBanner, sunGlareRow, deadReckoningRow, motorwayRow, searchPanel, offlineRow, pickingRow,
                      topSpacer, bottomRow, etaBanner, roadRow, navBottomBar, routePanel] {
             column.addArrangedSubview(view)
         }
         // Alles, was nur zeitweise erscheint, startet unsichtbar — sonst stehen beim Start leere Balken da.
-        for view in [hud, miniPlayerRow, weatherPillRow, hazardRow, sunGlareRow, deadReckoningRow, motorwayRow, offlineRow, pickingRow,
+        for view in [hud, miniPlayerRow, weatherPillRow, hazardRow, jamBanner, sunGlareRow, deadReckoningRow, motorwayRow, offlineRow, pickingRow,
                      etaBanner, roadRow, navBottomBar, routePanel, speedIndicator, carButton, compassButton,
                      headUpButton, musicButton, restStopPanel] {
             view.isHidden = true
@@ -376,6 +379,12 @@ final class MainViewController: UIViewController {
             hazardRow.setVisible(true)
         } else {
             hazardRow.setVisible(false)
+        }
+        if nav, let offer = model.jamDetourOffer {
+            jamBanner.update(offer, settings: settings)
+            jamBanner.setVisible(true)
+        } else {
+            jamBanner.setVisible(false)
         }
         if nav, model.sunGlare {
             sunGlarePill.set(L("Tief stehende Sonne – Blendgefahr"), icon: "sun.max.fill",
@@ -666,6 +675,7 @@ final class MainViewController: UIViewController {
         case .arrivalPlanner: controller = ArrivalPlannerViewController(model: model); detents = [.medium, .large]
         case .markers: controller = MarkersViewController(model: model); detents = [.medium, .large]
         case .music: controller = MusicViewController(model: model); detents = [.medium, .large]
+        case .traffic: controller = TrafficViewController(model: model); detents = [.medium, .large]
         }
         activeSheet = sheet
         let nav = presentSheet(controller, detents: detents) { [weak self] in
