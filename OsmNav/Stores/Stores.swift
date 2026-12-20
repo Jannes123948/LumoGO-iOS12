@@ -337,6 +337,33 @@ final class OfflinePlacesStore {
         return places.count
     }
 
+    /**
+     * Für die Paketliste (Haupt-Thread): nie das große JSON lesen. Fehlt die Nebendatei (Daten von vor
+     * 0.11.0), wird im Hintergrund gezählt und die Liste danach aktualisiert; bis dahin 0.
+     */
+    func countWithoutWaiting(regionId: String) -> Int {
+        lock.lock()
+        let known = counts[regionId] ?? cache[regionId]?.count
+        lock.unlock()
+        if let known { return known }
+        if let data = try? Data(contentsOf: countFile(regionId)), let stored = Int(String(decoding: data, as: UTF8.self)) {
+            lock.lock(); counts[regionId] = stored; lock.unlock()
+            return stored
+        }
+        lock.lock()
+        let started = counting.insert(regionId).inserted
+        lock.unlock()
+        if started {
+            DispatchQueue.global(qos: .utility).async {
+                _ = self.count(regionId: regionId)
+                self.lock.lock(); self.counting.remove(regionId); self.lock.unlock()
+                DispatchQueue.main.async { OfflineMapsManager.shared.setNeedsRefresh() }
+            }
+        }
+        return 0
+    }
+    private var counting: Set<String> = []
+
     /** Lädt alle Pakete im Hintergrund in den Speicher, damit schon die erste Offline-Suche flott ist
      *  (≈ 40.000 Einträge aufbereiten dauert sonst beim ersten Tastendruck über eine Sekunde). */
     func warmUp() {

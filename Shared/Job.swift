@@ -95,6 +95,16 @@ final class Job {
         return job
     }
 
+    /** Wie [run], aber mit niedrigerer Priorität (lange Rechenarbeit, die Bedienung und Karte nicht bremsen soll). */
+    @discardableResult
+    static func run(qos: DispatchQoS.QoSClass, _ work: @escaping () throws -> Void) -> Job {
+        let job = Job()
+        DispatchQueue.global(qos: qos).async {
+            job.execute { try? work() }
+        }
+        return job
+    }
+
     /** Kind-Job: wird mit der aktuellen Job abgebrochen (wie `async let`/TaskGroup). */
     static func child() -> Job {
         let job = Job()

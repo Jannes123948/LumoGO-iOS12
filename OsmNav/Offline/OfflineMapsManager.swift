@@ -62,7 +62,8 @@ private extension Int {
  *
  * Warteschlangen: Es lädt immer nur EIN Kartenpaket, und Suchdaten/Straßennetz werden nacheinander
  * gebaut (je Bau-Block bis ≈ 250 MB) — mehrere gleichzeitig ließen iOS die App auf dem iPhone 6
- * (1 GB) beenden. Weitere Pakete warten und starten automatisch, auch nach einem Neustart der App.
+ * (1 GB) beenden. Weitere Pakete warten und starten automatisch (nach einem Neustart der App stehen
+ * unterbrochene Pakete als „pausiert“ da — automatisches Fortsetzen beim Start fror die App ein).
  *
  * Hinweis iOS: MapLibre lädt nur weiter, solange die App aktiv ist (kein Foreground-Service wie
  * auf Android) — wird die App verlassen, pausiert der Download und läuft beim Zurückkehren weiter.
@@ -80,7 +81,7 @@ final class OfflineMapsManager {
     /** Pakete, deren Such-/Routing-Daten in der Warteschlange stehen (noch nicht begonnen). */
     @Live private(set) var waitingData: Set<String> = []
 
-    /** Kartenpakete, die laden sollen (Reihenfolge = Warteschlange; das erste unfertige lädt). */
+    /** Kartenpakete, die laden sollen (Reihenfolge = Warteschlange; das erste unfertige lädt). Nur für diese Sitzung. */
     private var wanted: [String] {
         didSet { UserDefaults.standard.set(wanted, forKey: Self.wantedKey) }
     }
@@ -156,17 +157,31 @@ final class OfflineMapsManager {
         var fresh: Bool
     }
     private var dataQueue: [DataTask] = []
+    /** Such-/Routing-Daten erst eine Weile nach dem Start bauen (Karte und Bedienung zuerst). */
+    private let launchedAt = Date()
+    private static let dataStartDelay: TimeInterval = 20
+    private var dataStartScheduled = false
+    private var dirtyPacks: [ObjectIdentifier: MLNOfflinePack] = [:]
+    private var progressScheduled = false
     private var dataJob: Job?
     private var dataJobId: String?
 
     private init() {
         let defaults = UserDefaults.standard
-        wanted = defaults.stringArray(forKey: Self.wantedKey) ?? []
+        // Unterbrochene Kartenpakete NICHT beim Start fortsetzen: MapLibre prüft dann zuerst das ganze
+        // Paket auf demselben Thread, der die Karte lädt — die Karte blieb ~25 s schwarz. Sie stehen
+        // als „pausiert“ in der Liste und werden per Tipp fortgesetzt.
+        wanted = []
+        defaults.removeObject(forKey: Self.wantedKey)
         pendingData = Set(defaults.stringArray(forKey: Self.pendingKey) ?? [])
         let storage = MLNOfflineStorage.shared
         let center = NotificationCenter.default
-        observers.append(center.addObserver(forName: .MLNOfflinePackProgressChanged, object: nil, queue: .main) { [weak self] note in
-            self?.handleProgress(note.object as? MLNOfflinePack)
+        // MapLibre meldet Fortschritt für JEDE Kachel — beim Prüfen eines großen Pakets tausende Male pro
+        // Sekunde. Nur merken und gebündelt auswerten, sonst ist der Haupt-Thread dicht (App reagierte
+        // nach dem Start ~20 s nicht). `queue: nil`: MapLibre meldet ohnehin auf dem Haupt-Thread.
+        observers.append(center.addObserver(forName: .MLNOfflinePackProgressChanged, object: nil, queue: nil) { [weak self] note in
+            guard let pack = note.object as? MLNOfflinePack else { return }
+            if Thread.isMainThread { self?.markDirty(pack) } else { DispatchQueue.main.async { self?.markDirty(pack) } }
         })
         observers.append(center.addObserver(forName: .MLNOfflinePackError, object: nil, queue: .main) { [weak self] note in
             guard let self else { return }
@@ -180,8 +195,6 @@ final class OfflineMapsManager {
             DispatchQueue.main.async {
                 MLNOfflineStorage.shared.packs?.forEach { $0.requestProgress() }
                 self?.refresh()
-                // Nach dem Start: unterbrochene Downloads der Warteschlange fortsetzen.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self?.startNextPack() }
             }
         }
         watchdog = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
@@ -229,7 +242,7 @@ final class OfflineMapsManager {
                 bytes: p.countOfBytesCompleted,
                 isComplete: pack.state == .complete,
                 isActive: pack.state == .active,
-                placesCount: OfflinePlacesStore.shared.count(regionId: ctx.id),
+                placesCount: OfflinePlacesStore.shared.countWithoutWaiting(regionId: ctx.id),
                 hasRouting: RoadDataStore.has(ctx.id)
             )
         }.sorted { $0.context.createdAt > $1.context.createdAt }
@@ -481,6 +494,16 @@ final class OfflineMapsManager {
 
     private func runNextData() {
         guard dataJob == nil, !dataQueue.isEmpty else { return }
+        let wait = Self.dataStartDelay - Date().timeIntervalSince(launchedAt)
+        if wait > 0 {
+            guard !dataStartScheduled else { return }
+            dataStartScheduled = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+                self?.dataStartScheduled = false
+                self?.runNextData()
+            }
+            return
+        }
         let task = dataQueue.removeFirst()
         let id = task.ctx.id
         waitingData.remove(id)
@@ -490,7 +513,7 @@ final class OfflineMapsManager {
         let databasePath = MLNOfflineStorage.shared.databasePath
         NetworkPolicy.beginDataDownload()
         dataJobId = id
-        dataJob = Job.run { [self] in
+        dataJob = Job.run(qos: .utility) { [self] in
             let messages = performData(task, source: source, includePaths: includePaths, databasePath: databasePath)
             NetworkPolicy.endDataDownload()
             onMain {
@@ -717,6 +740,19 @@ final class OfflineMapsManager {
 
     private func findPack(_ id: String) -> MLNOfflinePack? {
         MLNOfflineStorage.shared.packs?.first { context(of: $0)?.id == id }
+    }
+
+    private func markDirty(_ pack: MLNOfflinePack) {
+        dirtyPacks[ObjectIdentifier(pack)] = pack
+        guard !progressScheduled else { return }
+        progressScheduled = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            guard let self else { return }
+            let packs = Array(self.dirtyPacks.values)
+            self.dirtyPacks.removeAll()
+            self.progressScheduled = false
+            packs.forEach { self.handleProgress($0) }
+        }
     }
 
     private func handleProgress(_ pack: MLNOfflinePack?) {

@@ -80,7 +80,7 @@ Beenden, Wie geht es weiter, Markieren).
 | 0.8.0: Wetter-Knopf blendet Wetter-Pille ein (wie Musik-Mini-Player), Tippen → Wetter-Blatt | `UI/Main/WeatherPillView.swift`, `MainViewController.toggleWeatherPill` |
 | 0.8.0: „Kurze Ansagen“ + bessere Sprache (Ordinalwörter, Kommas statt Klammern, „Str.“, „A7“, km/h); nach Neuberechnung „Neue Route berechnet.“ statt „Los geht's auf …“; „Weitere Stimmen hinzufügen“ = Anleitung (Apps können keine Stimmen installieren) | `AnnouncementPlanner.shortMode`, `InstructionFormatter.tinyAction`, `SpeechService.polished`, `VoiceSettingsPage` |
 | 0.9.0: Eigene Stimme: Bausteine selbst einsprechen, nur im App-Ordner (`Application Support/voice_clips/*.wav`); Ansage nur aus Bausteinen, wenn alle da sind, sonst TTS; `INFOPLIST_KEY_NSMicrophoneUsageDescription` | `Services/CustomVoice.swift` (`CustomVoiceStore`, `ClipRecorder`), `SpeechService.speakClips`, `AnnouncementPlanner.clips`, `AppModel.say(clips:)`, `UI/Settings/CustomVoicePage.swift` |
-| 0.11.0 „Turbo-Schnecke“: Offline-Warteschlange (immer nur 1 Kartenpaket + 1 Daten-Job; Absturz iPhone 6 bei vielen Downloads = Speicher), Suche+Straßennetz aus denselben Kacheln, Bau-Blöcke 16 statt 24 Kacheln bei 1 GB RAM, Autorelease-Pools, gedrosselte Paketliste, Router nutzt geladenen Graph weiter; Offline-Einstellungen an einer Stelle (Karte → Offline), „Neues Design (Beta)“ | `OfflineMapsManager` (`wanted`/`pendingData` in UserDefaults, `dataQueue`), `TileRoadBuilder.download(tileHandler:)`, `UI/Sheets/OfflineDownloaderViewController.swift`, `SettingsViewController.mapOfflinePage`, `AppSettings.offlineNewDesign` |
+| 0.11.0 „Turbo-Schnecke“: Offline-Warteschlange (immer nur 1 Kartenpaket + 1 Daten-Job; Absturz iPhone 6 bei vielen Downloads = Speicher), Suche+Straßennetz aus denselben Kacheln, Bau-Blöcke 16 statt 24 Kacheln bei 1 GB RAM, Autorelease-Pools, gedrosselte Paketliste, Router nutzt geladenen Graph weiter; Offline-Einstellungen an einer Stelle (Karte → Offline), „Neues Design (Beta)“ | `OfflineMapsManager` (`wanted` nur je Sitzung, `pendingData` in UserDefaults, `dataQueue` startet erst 20 s nach App-Start, Fortschritt gebündelt über `markDirty`), `TileRoadBuilder.download(tileHandler:)`, `UI/Sheets/OfflineDownloaderViewController.swift`, `SettingsViewController.mapOfflinePage`, `AppSettings.offlineNewDesign` |
 | Codename je Version (Einstellungen-Kopf, Release-Titel „LumoGO v x.x.x – Codename“) | `App/AppInfo.swift` (`codename` bei jedem Release neu, lustig) |
 | 0.7.0: Pfeilspitze des Abbiegepfeils fehlte auf iOS 12 → Fläche statt gedrehtes Symbol (**gedrehte Symbolebenen mit Bild erscheinen auf iOS 12 nicht**) | `MapController.setManeuverArrow` (Dreieck in Metern, bei Zoomänderung neu) |
 
@@ -99,6 +99,9 @@ Beenden, Wie geht es weiter, Markieren).
 | Einstellungen als Menüs | `Views/SettingsView.swift`: Navigation, Karte, Design & Farben, Suche & Orte sind Hubs mit Unterseiten. **Nur „Sprachausgabe“ und „Tempolimit“ sind noch einseitig.** |
 
 ## Bekannte Eigenheiten / Fallstricke
+- **Offline-Pakete nie beim App-Start automatisch fortsetzen** (0.11.0 eingebaut, in 0.11.1 entfernt): MapLibre prüft
+  dann das ganze Paket auf dem Thread, der die Karte lädt, und schickt tausende Fortschrittsmeldungen → App ~20 s
+  eingefroren, Karte ~25 s schwarz (iPhone 6). Schwere Hintergrundarbeit beim Start verzögern, Fortschritt bündeln.
 - **OSRM-Server unterstützen kein `exclude=`** („Exclude flag combination is not supported“, auch per http getestet).
   „Meiden“ holt den Streckenverlauf von OpenRouteService (mit Schlüssel) bzw. Valhalla (ohne) → Zwischenpunkte
   (≤ ~45, ≥ 3 km Abstand) → OSRM; danach werden die Zwischen-Etappen zusammengeführt. Offline-Routing/GPX ignorieren „Meiden“.
