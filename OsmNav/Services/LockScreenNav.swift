@@ -19,7 +19,8 @@ enum LockScreenMode: String, CaseIterable {
 /**
  * Navigation auf dem Sperrbildschirm, zwei Wege:
  *  - **Mitteilung:** eine Mitteilung, die bei jedem neuen Abbiegehinweis ersetzt wird (gleiche Kennung,
- *    keine Liste). Geht auch neben Musik; der Bildschirm geht dabei kurz an. Nur wenn die App nicht vorne ist.
+ *    keine Liste). Nur, wenn eine Abbiegung bevorsteht (≤ 1 km), nicht auf langen Geraden. Geht auch neben
+ *    Musik; der Bildschirm geht dabei kurz an. Nur wenn die App nicht vorne ist.
  *  - **Wie Musik-Player:** die App wird zur „aktuellen Wiedergabe“ (stilles Audio in Schleife) und zeigt
  *    Pfeil, Hinweis und Ankunft im Player-Feld — weckt den Bildschirm nicht. Läuft beim Start schon
  *    Musik, würde das die Musik anhalten → dann für diese Fahrt stattdessen die Mitteilung.
@@ -69,7 +70,14 @@ final class LockScreenNav: NSObject {
         case .off:
             break
         case .notification:
-            notify(title: title, body: "", key: title, urgent: Self.glyph(hud.icon) != lastGlyph)
+            // Nur, wenn eine Abbiegung bevorsteht — auf langen Geraden keine Mitteilungen (jede schaltet
+            // den Bildschirm ein). Ist die Abbiegung vorbei und die nächste noch weit, verschwindet sie.
+            if Self.turnAhead(hud) {
+                notify(title: title, body: "", key: title, urgent: Self.glyph(hud.icon) != lastGlyph)
+            } else if !lastNotified.isEmpty {
+                removeNotification()
+                lastNotified = ""
+            }
             lastGlyph = Self.glyph(hud.icon)
         case .player:
             showInPlayer(hud, title: title)
@@ -78,6 +86,15 @@ final class LockScreenNav: NSObject {
 
     private var lastGlyph = ""
     private var lastNotifiedAt = Date.distantPast
+
+    /** Ab dieser Entfernung zur nächsten Abbiegung kommt die Mitteilung. */
+    private static let turnNoticeMeters = 1000.0
+
+    /** Steht eine echte Abbiegung (nicht nur „geradeaus weiter“) in höchstens [turnNoticeMeters] bevor? */
+    private static func turnAhead(_ hud: NavHudState) -> Bool {
+        guard hud.distanceMeters.isFinite, hud.distanceMeters <= turnNoticeMeters else { return false }
+        return glyph(hud.icon) != "↑"
+    }
 
     /** „↱ 300 m“ — Pfeil als Zeichen, damit auch Auto-Displays (Titelzeile) ihn zeigen. */
     private static func compactTitle(_ hud: NavHudState) -> String {

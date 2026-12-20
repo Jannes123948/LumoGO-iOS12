@@ -8691,18 +8691,18 @@
         }
       }
     },
-    "Mitteilung: wird bei jedem neuen Abbiegehinweis ersetzt, geht auch neben Musik; der Bildschirm geht dabei kurz an. Wie Musik-Player: Pfeil, Hinweis und Ankunft im Player-Feld, weckt den Bildschirm nicht — läuft beim Losfahren schon Musik, kommt stattdessen die Mitteilung (sonst würde die Musik angehalten).": {
+    "Mitteilung: kommt nur, wenn eine Abbiegung bevorsteht (ab 1 km), und wird bei jedem neuen Hinweis ersetzt; auf langen Geraden kommt nichts. Geht auch neben Musik; der Bildschirm geht dabei kurz an. Wie Musik-Player: Pfeil, Hinweis und Ankunft im Player-Feld, weckt den Bildschirm nicht — läuft beim Losfahren schon Musik, kommt stattdessen die Mitteilung (sonst würde die Musik angehalten).": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mitteilung: wird bei jedem neuen Abbiegehinweis ersetzt, geht auch neben Musik; der Bildschirm geht dabei kurz an. Wie Musik-Player: Pfeil, Hinweis und Ankunft im Player-Feld, weckt den Bildschirm nicht — läuft beim Losfahren schon Musik, kommt stattdessen die Mitteilung (sonst würde die Musik angehalten)."
+            "value": "Mitteilung: kommt nur, wenn eine Abbiegung bevorsteht (ab 1 km), und wird bei jedem neuen Hinweis ersetzt; auf langen Geraden kommt nichts. Geht auch neben Musik; der Bildschirm geht dabei kurz an. Wie Musik-Player: Pfeil, Hinweis und Ankunft im Player-Feld, weckt den Bildschirm nicht — läuft beim Losfahren schon Musik, kommt stattdessen die Mitteilung (sonst würde die Musik angehalten)."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Notification: replaced with every new turn instruction, works alongside music; the screen briefly turns on. Like a music player: arrow, instruction and arrival in the player panel, doesn't wake the screen — if music is already playing when you set off, the notification is used instead (otherwise the music would be stopped)."
+            "value": "Notification: only appears when a turn is coming up (from 1 km) and is replaced with every new hint; nothing appears on long straight stretches. Works alongside music; the screen turns on briefly. Like a music player: arrow, hint and arrival in the player area, doesn't wake the screen — if music is already playing when you set off, the notification is used instead (otherwise the music would stop)."
           }
         }
       }

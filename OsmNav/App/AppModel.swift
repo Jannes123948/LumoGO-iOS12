@@ -1733,8 +1733,13 @@ final class AppModel {
 
     private func currentTilt() -> Double {
         if !is3DEnabled || !settings.mapEngine.supports3D { return 0 }
+        // Kurz vor dem Abbiegen flach (2D) — so ist die Kreuzung besser zu überblicken; danach wieder 3D.
+        if navigationActive, hud.distanceMeters <= Self.flatBeforeTurnMeters { return 0 }
         return navigationActive ? Self.navTilt : Self.idle3DTilt
     }
+
+    /** Ab dieser Entfernung zum nächsten Manöver zeigt die Navigation die Karte in 2D. */
+    private static let flatBeforeTurnMeters = 500.0
 
     // MARK: - Favoriten
 
