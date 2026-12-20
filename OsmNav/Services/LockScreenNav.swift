@@ -294,7 +294,7 @@ final class LockScreenNav: NSObject {
     private func showInPlayer(_ hud: NavHudState, title: String) {
         guard title != lastPlayerKey else { return }
         lastPlayerKey = title
-        let artworkKey = "\(hud.icon.symbolName)|\(hud.icon.rotationDegrees)|\(hud.icon.mirrored)"
+        let artworkKey = "\(hud.icon.symbolName)|\(hud.icon.rotationDegrees)|\(hud.icon.mirrored)|\(hud.icon.roundaboutAngle ?? -1)|\(hud.icon.roundaboutExit ?? 0)"
         if artworkKey != lastArtworkKey {
             lastArtworkKey = artworkKey
             let image = Self.arrowImage(hud.icon, distance: "")
@@ -337,6 +337,13 @@ final class LockScreenNav: NSObject {
                 (distance as NSString).draw(in: CGRect(x: 6, y: 214, width: size.width - 12, height: 76), withAttributes: attributes)
             }
             let cg = context.cgContext
+            if let angle = icon.roundaboutAngle {
+                // Eigenes Kreisverkehr-Symbol (wie in der App), weiß auf Akzentfarbe.
+                let box = CGRect(x: size.width / 2 - 95, y: (distance.isEmpty ? size.height / 2 : 110) - 95, width: 190, height: 190)
+                RoundaboutGlyph.draw(in: box, angle: angle, exit: icon.roundaboutExit, color: .white,
+                                     ringColor: UIColor.white.withAlphaComponent(0.4), context: cg)
+                return
+            }
             cg.translateBy(x: size.width / 2, y: distance.isEmpty ? size.height / 2 : 110)
             cg.rotate(by: CGFloat(icon.rotationDegrees * .pi / 180))
             if icon.mirrored { cg.scaleBy(x: -1, y: 1) }

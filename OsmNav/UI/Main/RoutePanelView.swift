@@ -24,6 +24,7 @@ final class RoutePanelView: CardView {
     private let instructionsButton = ActionButton(L("Anweisungen anzeigen"), icon: "list.number", font: Theme.font(.subheadline))
     private let calculateButton = FilledButton(L("Route berechnen"), large: true)
     private let startButton = FilledButton(L("Starten"), icon: "location.north.line.fill", large: true)
+    private let detailsScroll = UIScrollView()
 
     init(model: AppModel) {
         self.model = model
@@ -79,8 +80,28 @@ final class RoutePanelView: CardView {
         let bottom = HStack([calculateButton, startButton], spacing: 10, alignment: .fill)
         bottom.distribution = .fillEqually
 
-        let stack = VStack([profilePicker, avoidButton.wrapLeading(), optionsScroll, summaryRow, attributionLabel, tourLabel, weatherRow,
-                            trafficRow, actionsRow, elevation, instructionsButton.wrapLeading(), bottom], spacing: 10)
+        // Inhalt in einer Scroll-Ansicht: reicht der Platz nicht (Ziel-Liste, Musik, große Schrift), scrollt er,
+        // und „Route berechnen“/„Starten“ bleiben unten sichtbar (früher ragte das Panel aus dem Bildschirm).
+        let details = VStack([profilePicker, avoidButton.wrapLeading(), optionsScroll, summaryRow, attributionLabel, tourLabel, weatherRow,
+                              trafficRow, actionsRow, elevation, instructionsButton.wrapLeading()], spacing: 10)
+        detailsScroll.alwaysBounceVertical = false
+        detailsScroll.addSubview(details)
+        details.translatesAutoresizingMaskIntoConstraints = false
+        let fullHeight = detailsScroll.heightAnchor.constraint(equalTo: details.heightAnchor)
+        fullHeight.priority = UILayoutPriority(740)
+        NSLayoutConstraint.activate([
+            details.leadingAnchor.constraint(equalTo: detailsScroll.contentLayoutGuide.leadingAnchor),
+            details.trailingAnchor.constraint(equalTo: detailsScroll.contentLayoutGuide.trailingAnchor),
+            details.topAnchor.constraint(equalTo: detailsScroll.contentLayoutGuide.topAnchor),
+            details.bottomAnchor.constraint(equalTo: detailsScroll.contentLayoutGuide.bottomAnchor),
+            details.widthAnchor.constraint(equalTo: detailsScroll.frameLayoutGuide.widthAnchor),
+            detailsScroll.heightAnchor.constraint(lessThanOrEqualTo: details.heightAnchor),
+            fullHeight,
+        ])
+        detailsScroll.setContentCompressionResistancePriority(UILayoutPriority(100), for: .vertical)
+        bottom.setContentCompressionResistancePriority(.required, for: .vertical)
+
+        let stack = VStack([detailsScroll, bottom], spacing: 10)
         content.addSubview(stack)
         stack.pin(to: content, insets: UIEdgeInsets(top: 14, left: 14, bottom: 14, right: 14))
     }

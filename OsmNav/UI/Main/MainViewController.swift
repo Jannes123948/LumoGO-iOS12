@@ -205,6 +205,8 @@ final class MainViewController: UIViewController {
                      topSpacer, bottomRow, etaBanner, roadRow, navBottomBar, routePanel] {
             column.addArrangedSubview(view)
         }
+        // Routen-Panel höchstens gut die Hälfte der Höhe, damit die Route auf der Karte sichtbar bleibt.
+        routePanel.heightAnchor.constraint(lessThanOrEqualTo: column.heightAnchor, multiplier: 0.55).isActive = true
         // Alles, was nur zeitweise erscheint, startet unsichtbar — sonst stehen beim Start leere Balken da.
         for view in [hud, miniPlayerRow, weatherPillRow, hazardRow, jamBanner, sunGlareRow, deadReckoningRow, motorwayRow, offlineRow, pickingRow,
                      etaBanner, roadRow, navBottomBar, routePanel, speedIndicator, carButton, compassButton,
@@ -249,7 +251,20 @@ final class MainViewController: UIViewController {
         let toastWidth = view.bounds.width - 40 - 32
         if toastWidth > 0, toastLabel.preferredMaxLayoutWidth != toastWidth { toastLabel.preferredMaxLayoutWidth = toastWidth }
         fitButtons()
+        reportRouteOverlay()
         GlassRenderer.shared.surfacesMoved()
+    }
+
+    /** Unterkante der oberen Karten und Oberkante des Routen-Panels → freier Bereich für das Einpassen der Route. */
+    private func reportRouteOverlay() {
+        guard !routePanel.isHidden else { return }
+        var top: CGFloat = 0
+        for item in column.arrangedSubviews {
+            if item === topSpacer { break }
+            if !item.isHidden { top = max(top, item.convert(item.bounds, to: view).maxY) }
+        }
+        let bottom = view.bounds.height - routePanel.convert(routePanel.bounds, to: view).minY
+        model.setRouteOverlay(top: top > 0 ? top : nil, bottom: bottom > 0 ? bottom : nil)
     }
 
     /**
@@ -267,7 +282,9 @@ final class MainViewController: UIViewController {
         }
         let others = column.arrangedSubviews.filter { !$0.isHidden && $0 !== bottomRow && $0 !== topSpacer }
         // Abstände: zwischen allen sichtbaren Teilen der Spalte (inkl. Zwischenraum und unterer Reihe).
-        let used = others.reduce(0) { $0 + height($1) } + column.spacing * CGFloat(others.count + 1)
+        // Das Routen-Panel ist auf 55 % begrenzt (Inhalt scrollt) — mit dieser Höhe rechnen.
+        let used = others.reduce(0) { $0 + ($1 === routePanel ? min(height($1), column.bounds.height * 0.55) : height($1)) }
+            + column.spacing * CGFloat(others.count + 1)
         let rowHeight = column.bounds.height - used
         let slot: CGFloat = 48 + leftButtons.spacing
 

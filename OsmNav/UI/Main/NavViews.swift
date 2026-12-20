@@ -23,10 +23,16 @@ final class ManeuverIconView: UIImageView {
         contentMode = .center
         if icon != current || size != currentSize {
             current = icon
-            image = Icon.image(icon.symbolName, size: size, weight: .bold)
-            var transform = CGAffineTransform(rotationAngle: CGFloat(icon.rotationDegrees * .pi / 180))
-            if icon.mirrored { transform = transform.scaledBy(x: -1, y: 1) }
-            self.transform = transform
+            if let angle = icon.roundaboutAngle {
+                // Eigenes Kreisverkehr-Symbol (Vorlage → nimmt die tintColor an).
+                image = RoundaboutGlyph.image(angle: angle, exit: icon.roundaboutExit, side: size * 1.25)
+                self.transform = .identity
+            } else {
+                image = Icon.image(icon.symbolName, size: size, weight: .bold)
+                var transform = CGAffineTransform(rotationAngle: CGFloat(icon.rotationDegrees * .pi / 180))
+                if icon.mirrored { transform = transform.scaledBy(x: -1, y: 1) }
+                self.transform = transform
+            }
         }
         if size != currentSize {
             currentSize = size
@@ -35,6 +41,83 @@ final class ManeuverIconView: UIImageView {
             sizeConstraints = [widthAnchor.constraint(equalToConstant: size * 1.25), heightAnchor.constraint(equalToConstant: size * 1.25)]
             NSLayoutConstraint.activate(sizeConstraints)
         }
+    }
+}
+
+/**
+ * Kreisverkehr-Symbol wie ein Verkehrszeichen-Piktogramm: blasser Ring, Einfahrt von unten, der zu
+ * fahrende Bogen (gegen den Uhrzeigersinn, Rechtsverkehr) kräftig bis zur Ausfahrt mit Pfeilspitze,
+ * Nummer der Ausfahrt in der Mitte.
+ */
+enum RoundaboutGlyph {
+    /** Punkt auf dem Kreis um `center` mit Radius `r`, Winkel im Uhrzeigersinn ab oben. */
+    private static func point(_ center: CGPoint, _ r: CGFloat, _ degrees: Double) -> CGPoint {
+        let a = degrees * .pi / 180
+        return CGPoint(x: center.x + r * CGFloat(sin(a)), y: center.y - r * CGFloat(cos(a)))
+    }
+
+    /** Zeichnet in `rect`; Ring mit `ringColor`, Bogen/Pfeil/Nummer mit `color`. */
+    static func draw(in rect: CGRect, angle: Double, exit: Int?, color: UIColor, ringColor: UIColor, context cg: CGContext) {
+        let s = min(rect.width, rect.height)
+        let c = CGPoint(x: rect.midX, y: rect.midY)
+        let r = s * 0.24
+        let outer = s * 0.43
+        let exitAngle = min(max(angle, -170), 150)
+
+        cg.saveGState()
+        cg.setStrokeColor(ringColor.cgColor)
+        cg.setLineWidth(s * 0.07)
+        cg.strokeEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
+
+        let route = CGMutablePath()
+        route.move(to: point(c, s * 0.5, 180))
+        route.addLine(to: point(c, r, 180))
+        let steps = max(Int((180 - exitAngle) / 6), 1)
+        for i in 1...steps {
+            route.addLine(to: point(c, r, 180 - (180 - exitAngle) * Double(i) / Double(steps)))
+        }
+        let tip = point(c, outer, exitAngle)
+        let neck = point(c, outer - s * 0.1, exitAngle)
+        route.addLine(to: neck)
+        cg.setStrokeColor(color.cgColor)
+        cg.setLineWidth(s * 0.1)
+        cg.setLineCap(.round)
+        cg.setLineJoin(.round)
+        cg.addPath(route)
+        cg.strokePath()
+
+        let a = exitAngle * .pi / 180
+        let dx = CGFloat(sin(a)), dy = CGFloat(-cos(a))
+        let nx = -dy, ny = dx
+        let half = s * 0.12, back = s * 0.02
+        let head = CGMutablePath()
+        head.move(to: tip)
+        head.addLine(to: CGPoint(x: neck.x + nx * half - dx * back, y: neck.y + ny * half - dy * back))
+        head.addLine(to: CGPoint(x: neck.x - nx * half - dx * back, y: neck.y - ny * half - dy * back))
+        head.closeSubpath()
+        cg.setFillColor(color.cgColor)
+        cg.addPath(head)
+        cg.fillPath()
+        cg.restoreGState()
+
+        if let exit {
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.alignment = .center
+            let font = Theme.system(r * 1.05, .heavy, rounded: true)
+            let text = "\(exit)" as NSString
+            text.draw(in: CGRect(x: c.x - r, y: c.y - font.lineHeight / 2, width: 2 * r, height: font.lineHeight),
+                      withAttributes: [.font: font, .foregroundColor: color, .paragraphStyle: paragraph])
+        }
+    }
+
+    /** Als Vorlagenbild (Farbe kommt von `tintColor`). */
+    static func image(angle: Double, exit: Int?, side: CGFloat) -> UIImage {
+        let size = CGSize(width: side, height: side)
+        let image = UIGraphicsImageRenderer(size: size).image { context in
+            draw(in: CGRect(origin: .zero, size: size), angle: angle, exit: exit, color: .black,
+                 ringColor: UIColor.black.withAlphaComponent(0.35), context: context.cgContext)
+        }
+        return image.withRenderingMode(.alwaysTemplate)
     }
 }
 
