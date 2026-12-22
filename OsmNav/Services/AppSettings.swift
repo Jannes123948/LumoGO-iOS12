@@ -391,6 +391,10 @@ final class AppSettings {
     @Live var newDesign: Bool { didSet { defaults.set(newDesign, forKey: "new_design") } }
     /** Jahreszeiten-Deko über der Karte (`Map/SeasonalDecor.swift`). */
     @Live var seasonalDecor: Bool { didSet { defaults.set(seasonalDecor, forKey: "seasonal_decor") } }
+    /** Teile der Jahreszeiten-Deko: fallender Schnee & Co., Figur auf der Navi-Leiste, Logo im Jahreszeiten-Look. */
+    @Live var seasonalParticles: Bool { didSet { defaults.set(seasonalParticles, forKey: "seasonal_particles") } }
+    @Live var seasonalNavMascot: Bool { didSet { defaults.set(seasonalNavMascot, forKey: "seasonal_nav_mascot") } }
+    @Live var seasonalLogo: Bool { didSet { defaults.set(seasonalLogo, forKey: "seasonal_logo") } }
     /** OpenStreetMap: „Kartenfehler melden“, Hinweise auf der Karte, Tempolimit korrigieren (`UI/Sheets/OsmViews.swift`). */
     @Live var osmReport: Bool { didSet { defaults.set(osmReport, forKey: "osm_report") } }
     @Live var osmNotesOnMap: Bool { didSet { defaults.set(osmNotesOnMap, forKey: "osm_notes_map") } }
@@ -562,6 +566,9 @@ final class AppSettings {
         optimizeStopsButton = defaults.object(forKey: "optimize_stops") as? Bool ?? true
         newDesign = defaults.object(forKey: "new_design") as? Bool ?? false
         seasonalDecor = defaults.object(forKey: "seasonal_decor") as? Bool ?? true
+        seasonalParticles = defaults.object(forKey: "seasonal_particles") as? Bool ?? true
+        seasonalNavMascot = defaults.object(forKey: "seasonal_nav_mascot") as? Bool ?? true
+        seasonalLogo = defaults.object(forKey: "seasonal_logo") as? Bool ?? true
         osmReport = defaults.object(forKey: "osm_report") as? Bool ?? true
         osmNotesOnMap = defaults.object(forKey: "osm_notes_map") as? Bool ?? true
         osmSpeedFix = defaults.object(forKey: "osm_speed_fix") as? Bool ?? true
@@ -727,6 +734,9 @@ final class AppSettings {
         optimizeStopsButton = true
         newDesign = false
         seasonalDecor = true
+        seasonalParticles = true
+        seasonalNavMascot = true
+        seasonalLogo = true
         osmReport = true
         osmNotesOnMap = true
         osmSpeedFix = true

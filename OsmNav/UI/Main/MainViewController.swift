@@ -20,6 +20,8 @@ final class MainViewController: UIViewController {
     private var mapView: MLNMapView?
     /** Jahreszeiten-Deko über der Karte, unter allen Bedienelementen. */
     private let seasonalView = SeasonalEffectView()
+    /** Figur der Jahreszeit auf der Navi-Leiste (wackelt mit dem iPhone). */
+    private let navMascot = SeasonalMascotView(fontSize: 26)
     private let column = PassThroughStackView()
 
     // Oben
@@ -244,6 +246,13 @@ final class MainViewController: UIViewController {
             guard let self = self, self.settings.osmSpeedFix else { return }
             self.model.speedSignTapped()
         }
+        navMascot.isHidden = true
+        view.addSubview(navMascot)
+        navMascot.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            navMascot.trailingAnchor.constraint(equalTo: navBottomBar.trailingAnchor, constant: -22),
+            navMascot.bottomAnchor.constraint(equalTo: navBottomBar.topAnchor, constant: 4),
+        ])
         notePin.image = Icon.image("mappin", size: 40, weight: .bold, color: Theme.red)
         notePin.isHidden = true
         notePin.isUserInteractionEnabled = false
@@ -478,7 +487,13 @@ final class MainViewController: UIViewController {
 
         searchPanel.isHidden = nav
         if !nav { searchPanel.refresh() }
-        seasonalView.set(settings.seasonalDecor && !nav ? Season.current() : nil)
+        seasonalView.set(settings.seasonalDecor && settings.seasonalParticles && !nav ? Season.current() : nil)
+        let showMascot = nav && settings.seasonalDecor && settings.seasonalNavMascot
+        if showMascot, navMascot.mascot != Season.current().mascot {
+            navMascot.mascot = Season.current().mascot
+            navMascot.invalidateIntrinsicContentSize()
+        }
+        if navMascot.isHidden == showMascot { navMascot.isHidden = !showMascot }
         let offline = settings.offlineMapsOnly || settings.fullyOffline
         offlineRow.isHidden = nav || !offline
         if offline {

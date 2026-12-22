@@ -391,8 +391,14 @@ private final class PreviewMapCanvas: UIView {
 final class AppIconBadgeView: UIView {
     private let gradient = CAGradientLayer()
     private let arrow = UIImageView()
+    private let snow = CAShapeLayer()
+    private let snowClip = CALayer()
+    private let badge = UILabel()
+    private let side: CGFloat
+    private var season: Season?
 
     init(size: CGFloat) {
+        side = size
         super.init(frame: .zero)
         gradient.colors = [UIColor(hex: 0x123A6B).cgColor, UIColor(hex: 0x071A33).cgColor]
         gradient.cornerRadius = size * 0.23
@@ -406,6 +412,19 @@ final class AppIconBadgeView: UIView {
         arrow.layer.shadowRadius = size * 0.06
         arrow.layer.shadowOffset = .zero
         addSubview(arrow)
+        snow.fillColor = UIColor.white.cgColor
+        snow.shadowColor = UIColor.black.cgColor
+        snow.shadowOpacity = 0.15
+        snow.shadowRadius = 1
+        snow.shadowOffset = CGSize(width: 0, height: -1)
+        snowClip.cornerRadius = size * 0.23
+        snowClip.masksToBounds = true
+        snowClip.isHidden = true
+        snowClip.addSublayer(snow)
+        layer.addSublayer(snowClip)
+        badge.font = .systemFont(ofSize: size * 0.3)
+        badge.isHidden = true
+        addSubview(badge)
         self.size(width: size, height: size)
         layer.shadowColor = UIColor.black.cgColor
         layer.shadowOpacity = 0.2
@@ -420,6 +439,46 @@ final class AppIconBadgeView: UIView {
         gradient.frame = bounds
         arrow.bounds = bounds
         arrow.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        snowClip.frame = bounds
+        snow.frame = bounds
+        snow.path = Self.snowPath(in: bounds)
+        badge.sizeToFit()
+        badge.center = CGPoint(x: bounds.maxX - badge.bounds.width / 2 + side * 0.08, y: bounds.maxY - badge.bounds.height / 2 + side * 0.06)
+    }
+
+    /** Jahreszeiten-Look: verschneit im Winter, sonst ein kleines Abzeichen; nil = normales Logo. */
+    func setSeason(_ newSeason: Season?) {
+        guard newSeason != season else { return }
+        season = newSeason
+        snowClip.isHidden = !(newSeason?.snowy ?? false)
+        if let newSeason, newSeason != .winter {
+            badge.text = newSeason == .christmas ? "🎄" : newSeason.mascot
+            badge.isHidden = false
+        } else {
+            badge.isHidden = true
+        }
+        setNeedsLayout()
+    }
+
+    /** Schneehaube: Wellen im unteren Drittel (die runden Ecken schneidet `snowClip` ab). */
+    private static func snowPath(in rect: CGRect) -> CGPath {
+        let height = rect.height * 0.32
+        let area = CGRect(x: rect.minX, y: rect.maxY - height, width: rect.width, height: height)
+        let path = UIBezierPath()
+        let top = area.minY + area.height * 0.35
+        path.move(to: CGPoint(x: area.minX, y: area.maxY))
+        path.addLine(to: CGPoint(x: area.minX, y: top + area.height * 0.15))
+        let bumps = 4
+        let width = area.width / CGFloat(bumps)
+        for i in 0..<bumps {
+            let x0 = area.minX + CGFloat(i) * width
+            let peak = top - (i % 2 == 0 ? area.height * 0.25 : area.height * 0.05)
+            path.addQuadCurve(to: CGPoint(x: x0 + width, y: top + area.height * (i % 2 == 0 ? 0.08 : 0.18)),
+                              controlPoint: CGPoint(x: x0 + width / 2, y: peak))
+        }
+        path.addLine(to: CGPoint(x: area.maxX, y: area.maxY))
+        path.close()
+        return path.cgPath
     }
 }
 
@@ -433,6 +492,11 @@ final class SettingsHeaderCard: UIView {
     private let nameLabel = UILabel()
     private let profile = IconLabel("", icon: "car.fill", font: Theme.font(.caption1, .medium), spacing: 4)
     private let offline = IconLabel(L("Offline"), icon: "wifi.slash", font: Theme.font(.caption1, .medium), spacing: 4)
+    private let icon = AppIconBadgeView(size: 64)
+    private let particles = SeasonalEffectView(compact: true)
+    private let mascot = SeasonalMascotView(fontSize: 38)
+    /** Antippen → „Über LumoGo“. */
+    var onTap: (() -> Void)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -451,7 +515,12 @@ final class SettingsHeaderCard: UIView {
         codenameLabel.minimumScaleFactor = 0.7
         let badges = HStack([profile, offline, Spacer()], spacing: 8)
         let texts = VStack([nameLabel, versionLabel, codenameLabel, badges], spacing: 2)
-        let row = HStack([AppIconBadgeView(size: 64), texts], spacing: 14)
+        mascot.setContentHuggingPriority(.required, for: .horizontal)
+        mascot.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let row = HStack([icon, texts, mascot], spacing: 14)
+        card.layer.cornerRadius = 20
+        card.clipsToBounds = true
+        card.addSubview(particles)
         card.addSubview(row)
         row.pin(to: card, insets: UIEdgeInsets(top: 16, left: 16, bottom: 16, right: 16))
 
@@ -471,7 +540,18 @@ final class SettingsHeaderCard: UIView {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    @objc private func tapped() { onTap?() }
+
     func update(_ settings: AppSettings) {
+        if gestureRecognizers?.isEmpty ?? true {
+            addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
+        }
+        let season = settings.seasonalDecor ? Season.current() : nil
+        icon.setSeason(settings.seasonalLogo ? season : nil)
+        particles.set(settings.seasonalParticles ? season : nil)
+        mascot.mascot = season?.mascot
+        mascot.isHidden = season == nil
+        mascot.invalidateIntrinsicContentSize()
         let accent = settings.accent
         gradient.colors = [accent.withAlphaComponent(0.22).cgColor, accent.withAlphaComponent(0.06).cgColor]
         gradient.borderColor = accent.withAlphaComponent(0.25).cgColor
@@ -487,5 +567,81 @@ final class SettingsHeaderCard: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         gradient.frame = card.bounds
+        particles.frame = card.bounds
+    }
+}
+
+/** „Über LumoGo“: Logo, Version, wer die App macht. */
+final class AboutViewController: FormViewController {
+    private let model: AppModel
+    private var settings: AppSettings { model.settings }
+
+    init(model: AppModel) {
+        self.model = model
+        super.init(title: L("Über LumoGo"))
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func makeSections() -> [FormSection] {
+        let header = FormRow.custom(id: "about-header", bare: true, make: { AboutHeaderView() }, update: { [weak self] view in
+            guard let self = self else { return }
+            (view as? AboutHeaderView)?.update(self.settings)
+        })
+        return [
+            FormSection(id: "head", [header]),
+            FormSection(id: "thanks", [
+                FormRow.plain(L("Danke, dass du LumoGo verwendest – das hilft mir sehr!"), id: "thanks", icon: FormIcon("heart.fill", SysColor.pink)),
+                FormRow.plain(L("LumoGo ist ein privates Hobbyprojekt von Jannes Lars Horst – kostenlos, ohne Werbung und ohne Konto. Im Mittelpunkt steht eine Navi-App, die Spaß macht und einfach funktioniert."), id: "about"),
+            ]),
+            FormSection(id: "team", header: L("Team"),
+                        footer: L("Der Code entsteht im Gespräch mit Claude, einer KI von Anthropic: Jannes wünscht sich Funktionen, testet und gibt die Richtung vor, Claude schreibt den Code."), [
+                FormRow.plain(L("Design & Tests"), id: "design", value: "Jannes Lars Horst", icon: FormIcon("paintbrush.pointed.fill", SysColor.orange)),
+                FormRow.plain(L("Programmierung"), id: "code", value: "Claude (Anthropic)", icon: FormIcon("chevron.left.forwardslash.chevron.right", SysColor.indigo)),
+            ]),
+            FormSection(id: "data", header: L("Daten"), footer: L("Kartendaten © OpenStreetMap-Mitwirkende · Kacheln: OpenFreeMap · Routing: OSRM · Meiden: © openrouteservice.org by HeiGIT, Valhalla (FOSSGIS) · Suche: Photon, Nominatim, Overpass · Wetter: Open-Meteo · Verkehr: Autobahn GmbH des Bundes"), []),
+        ]
+    }
+}
+
+/** Kopf von „Über LumoGo“: großes Logo, Name, Version, Codename, dahinter Flocken & Co. */
+final class AboutHeaderView: UIView {
+    private let icon = AppIconBadgeView(size: 110)
+    private let particles = SeasonalEffectView(compact: true)
+    private let nameLabel = UILabel()
+    private let versionLabel = UILabel()
+    private let codenameLabel = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        clipsToBounds = true
+        addSubview(particles)
+        nameLabel.text = "LumoGo"
+        nameLabel.font = Theme.font(.largeTitle, .bold)
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
+        versionLabel.text = L("Version %@", build.isEmpty ? AppInfo.version : "\(AppInfo.version) (\(build))")
+        versionLabel.font = Theme.font(.subheadline)
+        codenameLabel.text = "„\(AppInfo.codename)“"
+        codenameLabel.font = Theme.font(.headline)
+        let stack = VStack([icon, nameLabel, versionLabel, codenameLabel], spacing: 8, alignment: .center)
+        stack.setCustomSpacing(12, after: icon)
+        addSubview(stack)
+        stack.pin(to: self, insets: UIEdgeInsets(top: 20, left: 16, bottom: 16, right: 16))
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func update(_ settings: AppSettings) {
+        let season = settings.seasonalDecor ? Season.current() : nil
+        icon.setSeason(settings.seasonalLogo ? season : nil)
+        particles.set(settings.seasonalParticles ? season : nil)
+        nameLabel.textColor = Theme.label
+        versionLabel.textColor = Theme.secondaryLabel
+        codenameLabel.textColor = Theme.tint
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        particles.frame = bounds
     }
 }

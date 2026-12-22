@@ -18,7 +18,12 @@ final class SettingsViewController: SettingsPage {
         let s = settings
         let header = FormRow.custom(id: "header", bare: true, make: { SettingsHeaderCard() }, update: { [weak self] view in
             guard let self = self else { return }
-            (view as? SettingsHeaderCard)?.update(self.settings)
+            let card = view as? SettingsHeaderCard
+            card?.update(self.settings)
+            card?.onTap = { [weak self] in
+                guard let self = self else { return }
+                self.navigationController?.pushViewController(AboutViewController(model: self.model), animated: true)
+            }
         })
         let languageRow = FormRow.picker(L("Sprache"), id: "language", icon: FormIcon("globe", SysColor.blue),
                                          options: [(L("Wie iPhone"), AppLanguage.system), ("Deutsch", AppLanguage.de), ("English", AppLanguage.en)],
@@ -53,6 +58,7 @@ final class SettingsViewController: SettingsPage {
                     self.dismiss(animated: true) { open() }
                 }.with { $0.accessory = .disclosureIndicator },
                 link(L("Datensicherung"), "externaldrive.fill", SysColor.cyan) { BackupSettingsPage(model: $0) },
+                link(L("Über LumoGo"), "info.circle.fill", SysColor.blue) { AboutViewController(model: $0) },
             ]),
             FormSection(id: "reset", footer: L("Favoriten, Suchverlauf, Fahrtenbuch und Offline-Karten bleiben erhalten.\n\nKartendaten © OpenStreetMap-Mitwirkende · Kacheln: OpenFreeMap · Routing: OSRM · Meiden: © openrouteservice.org by HeiGIT, Valhalla (FOSSGIS) · Suche: Photon, Nominatim, Overpass · Wetter: Open-Meteo"), [
                 FormRow.button(L("Alle Einstellungen zurücksetzen"), icon: FormIcon("arrow.counterclockwise", SysColor.gray), role: .destructive) { [weak self] in
@@ -226,8 +232,11 @@ final class SettingsViewController: SettingsPage {
                     page.link(L("Glas-Optik (Beta)"), "drop.fill", SysColor.cyan,
                               value: s.glassEffect ? "\(s.glassFps) fps" : L("Aus")) { glassPage($0) },
                 ]),
-                FormSection(id: "season", footer: L("Schnee im Winter und im Advent, Feuerwerk an Silvester, Ostereier zu Ostern, Blüten im Frühling, Schmetterlinge im Sommer, Laub im Herbst und Kürbisse zu Halloween – leise über der Karte, nur ohne Navigation. Dazu ein Gruß an Feiertagen."), [
+                FormSection(id: "season", footer: L("Schnee im Winter und im Advent, Feuerwerk an Silvester, Ostereier zu Ostern, Blüten im Frühling, Schmetterlinge im Sommer, Laub im Herbst und Kürbisse zu Halloween – über der Karte (ohne Navigation) und im Banner der Einstellungen. Die Figur der Jahreszeit (Schneemann, Strandkorb, Kürbis …) sitzt während der Navigation klein auf der unteren Leiste und wackelt mit den Bewegungen des iPhones. Das Logo ist im Winter verschneit (Schalter aus = immer das normale Logo). Dazu ein Gruß an Feiertagen."), [
                     page.toggle(L("Jahreszeiten-Deko"), "snowflake", SysColor.cyan, \.seasonalDecor),
+                    page.settings.seasonalDecor ? page.toggle(L("Schnee & Co."), "cloud.snow.fill", SysColor.blue, \.seasonalParticles) : nil,
+                    page.settings.seasonalDecor ? page.toggle(L("Figur während der Navigation"), "figure.wave", SysColor.orange, \.seasonalNavMascot) : nil,
+                    page.settings.seasonalDecor ? page.toggle(L("Logo im Jahreszeiten-Look"), "app.badge.fill", SysColor.indigo, \.seasonalLogo) : nil,
                 ]),
                 FormSection(id: "reset", [
                     FormRow.button(L("Farben zurücksetzen"), role: .destructive) { [weak page] in
