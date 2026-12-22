@@ -25,6 +25,17 @@ final class RoutePanelView: CardView {
     private let calculateButton = FilledButton(L("Route berechnen"), large: true)
     private let startButton = FilledButton(L("Starten"), icon: "location.north.line.fill", large: true)
     private let detailsScroll = UIScrollView()
+    // Neues Design
+    private let headerTitle = makeLabel(font: Theme.font(.title2, .bold))
+    private let headerEta = makeLabel(font: Theme.font(.subheadline))
+    private let profileButton = ActionButton(nil)
+    private lazy var headerRow = HStack([VStack([headerTitle, headerEta], spacing: 2, alignment: .leading), Spacer(), profileButton],
+                                        spacing: 10, alignment: .center)
+    private let chipsScroll = UIScrollView()
+    private let chipsStack = UIStackView()
+    private var chipsSignature = ""
+    private let compactMoreButton = ActionButton(nil)
+    private var showElevation = false
 
     init(model: AppModel) {
         self.model = model
@@ -77,13 +88,43 @@ final class RoutePanelView: CardView {
 
         calculateButton.onTap = { [weak model] in model?.calculateRoute() }
         startButton.onTap = { [weak model] in model?.startNavigation() }
-        let bottom = HStack([calculateButton, startButton], spacing: 10, alignment: .fill)
-        bottom.distribution = .fillEqually
+        let bottom = HStack([calculateButton, startButton, compactMoreButton], spacing: 10, alignment: .fill)
+        bottom.distribution = .fill
+        let equal = calculateButton.widthAnchor.constraint(equalTo: startButton.widthAnchor)
+        equal.priority = .defaultHigh
+        equal.isActive = true
+        compactMoreButton.size(width: 50)
+        compactMoreButton.layer.cornerRadius = 25
+        compactMoreButton.setImage(Icon.image("ellipsis", size: 18, weight: .bold), for: .normal)
+        compactMoreButton.accessibilityLabel = L("Weitere Aktionen")
+        compactMoreButton.onTap = { [weak self] in self?.showCompactMenu() }
+        compactMoreButton.isHidden = true
+
+        headerTitle.numberOfLines = 1
+        headerTitle.adjustsFontSizeToFitWidth = true
+        headerTitle.minimumScaleFactor = 0.7
+        profileButton.size(width: 46, height: 46)
+        profileButton.layer.cornerRadius = 23
+        profileButton.onTap = { [weak self] in self?.showProfileMenu() }
+        headerRow.isHidden = true
+        chipsStack.spacing = 8
+        chipsScroll.showsHorizontalScrollIndicator = false
+        chipsScroll.addSubview(chipsStack)
+        chipsStack.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            chipsStack.leadingAnchor.constraint(equalTo: chipsScroll.contentLayoutGuide.leadingAnchor),
+            chipsStack.trailingAnchor.constraint(equalTo: chipsScroll.contentLayoutGuide.trailingAnchor),
+            chipsStack.topAnchor.constraint(equalTo: chipsScroll.contentLayoutGuide.topAnchor),
+            chipsStack.bottomAnchor.constraint(equalTo: chipsScroll.contentLayoutGuide.bottomAnchor),
+            chipsStack.heightAnchor.constraint(equalTo: chipsScroll.frameLayoutGuide.heightAnchor),
+        ])
+        chipsScroll.size(height: 34)
+        chipsScroll.isHidden = true
 
         // Inhalt in einer Scroll-Ansicht: reicht der Platz nicht (Ziel-Liste, Musik, große Schrift), scrollt er,
         // und „Route berechnen“/„Starten“ bleiben unten sichtbar (früher ragte das Panel aus dem Bildschirm).
-        let details = VStack([profilePicker, avoidButton.wrapLeading(), optionsScroll, summaryRow, attributionLabel, tourLabel, weatherRow,
-                              trafficRow, actionsRow, elevation, instructionsButton.wrapLeading()], spacing: 10)
+        let details = VStack([headerRow, profilePicker, avoidButton.wrapLeading(), optionsScroll, summaryRow, chipsScroll, attributionLabel,
+                              tourLabel, weatherRow, trafficRow, actionsRow, elevation, instructionsButton.wrapLeading()], spacing: 10)
         detailsScroll.alwaysBounceVertical = false
         detailsScroll.addSubview(details)
         details.translatesAutoresizingMaskIntoConstraints = false
@@ -183,7 +224,155 @@ final class RoutePanelView: CardView {
         calculateButton.loading = model.routeLoading
         calculateButton.isEnabled = !model.routeLoading
         startButton.isEnabled = model.lastRoute != nil
+        calculateButton.isHidden = false
+        startButton.isHidden = false
+        applyCompactDesign()
         for button in [alongButton, moreButton, calculateButton, startButton] { button.refresh() }
+    }
+
+    // MARK: Neues Design (Beta)
+
+    /** Kompakt: Dauer/Ankunft groß, Infos als Chips, „Starten“ + „…“; Rest ausgeblendet. */
+    private func applyCompactDesign() {
+        let compact = settings.newDesign
+        headerRow.isHidden = !compact
+        chipsScroll.isHidden = !compact
+        compactMoreButton.isHidden = !compact
+        guard compact else { return }
+        profilePicker.isHidden = true
+        avoidButton.superview?.isHidden = true
+        summaryRow.isHidden = true
+        tourLabel.isHidden = true
+        weatherRow.isHidden = true
+        trafficRow.isHidden = true
+        actionsRow.isHidden = true
+        instructionsButton.superview?.isHidden = true
+        if showElevation, settings.routePreviewEnabled, let profile = model.elevationProfile {
+            elevation.isHidden = false
+            elevation.set(profile)
+        } else {
+            elevation.isHidden = true
+        }
+        let needsCalculation = model.lastRoute == nil || model.routeLoading
+        calculateButton.isHidden = !needsCalculation
+        startButton.isHidden = needsCalculation
+        compactMoreButton.isEnabled = model.lastRoute != nil
+        compactMoreButton.tintColor = Theme.label
+        compactMoreButton.backgroundColor = Theme.secondaryLabel.withAlphaComponent(0.15)
+
+        if let route = model.lastRoute {
+            let text = NSMutableAttributedString(string: FormatUtils.formatDuration(route.duration),
+                                                 attributes: [.font: Theme.font(.title2, .bold), .foregroundColor: Theme.label])
+            text.append(NSAttributedString(string: "  " + FormatUtils.formatDistance(route.distance),
+                                           attributes: [.font: Theme.font(.headline), .foregroundColor: Theme.secondaryLabel]))
+            headerTitle.attributedText = text
+            headerEta.text = L("Ankunft %@", Fmt.time(Date().addingTimeInterval(route.duration)))
+            headerEta.isHidden = false
+        } else {
+            headerTitle.attributedText = NSAttributedString(string: model.routeLoading ? L("Route wird berechnet …") : L("Route planen"),
+                                                            attributes: [.font: Theme.font(.title3, .bold), .foregroundColor: Theme.label])
+            headerEta.isHidden = true
+        }
+        headerEta.textColor = Theme.secondaryLabel
+        profileButton.setImage(Icon.image(settings.routingProfile.symbol, size: 17, weight: .bold), for: .normal)
+        profileButton.tintColor = Theme.label
+        profileButton.backgroundColor = Theme.secondaryLabel.withAlphaComponent(0.15)
+        profileButton.accessibilityLabel = settings.routingProfile.label
+        rebuildChips()
+    }
+
+    private struct Chip {
+        let icon: String
+        let text: String
+        let tint: UIColor?
+        let action: (() -> Void)?
+    }
+
+    private func rebuildChips() {
+        var chips: [Chip] = []
+        if settings.routingProfile == .car, model.activeTour == nil {
+            chips.append(Chip(icon: "arrow.triangle.branch", text: avoidSummary, tint: settings.avoidOptions.isActive ? Theme.accent : nil,
+                              action: { [weak self] in self?.avoidTapped() }))
+        }
+        if let route = model.lastRoute, let cost = model.fuelCost(meters: route.distance) {
+            chips.append(Chip(icon: "fuelpump.fill", text: "≈ \(FormatUtils.euro(cost))", tint: nil, action: nil))
+        }
+        if let weather = model.routeWeather, let destination = weather.destination {
+            let open: () -> Void = { [weak model] in model?.openWeather() }
+            if let wet = weather.firstWet {
+                chips.append(Chip(icon: "cloud.rain.fill", text: L("Regen ab km %lld", Int((wet.alongMeters / 1000).rounded())), tint: Theme.orange, action: open))
+            } else {
+                chips.append(Chip(icon: WeatherCode.symbol(destination.weatherCode),
+                                  text: "\(Int(destination.temperature.rounded()))° \(WeatherCode.text(destination.weatherCode))", tint: nil, action: open))
+            }
+        }
+        if settings.trafficRoutePanel, let traffic = model.routeTraffic, traffic.routeId == model.lastRoute?.id {
+            let open: () -> Void = { [weak model] in model?.openTraffic() }
+            if traffic.onRoute.isEmpty {
+                chips.append(Chip(icon: "checkmark.circle.fill", text: L("Autobahn frei"), tint: Theme.green, action: open))
+            } else if traffic.onRoute.contains(where: { $0.event.kind == .closure }) {
+                chips.append(Chip(icon: "nosign", text: L("Vollsperrung"), tint: Theme.red, action: open))
+            } else if traffic.totalDelayMinutes > 0 {
+                chips.append(Chip(icon: "car.2.fill", text: L("+%lld min Stau", traffic.totalDelayMinutes), tint: Theme.red, action: open))
+            } else {
+                chips.append(Chip(icon: "exclamationmark.triangle.fill", text: L("%lld Meldungen", traffic.onRoute.count), tint: Theme.orange, action: open))
+            }
+        }
+        if let tour = model.activeTour {
+            chips.append(Chip(icon: "point.topleft.down.curvedto.point.bottomright.up", text: tour.name, tint: nil, action: nil))
+        }
+        let signature = chips.map { "\($0.icon)|\($0.text)|\($0.tint.map { "\($0)" } ?? "")" }.joined(separator: ";") + "\(Theme.isDark)"
+        guard signature != chipsSignature else { return }
+        chipsSignature = signature
+        chipsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for chip in chips {
+            let color = chip.tint ?? Theme.label
+            let label = IconLabel(chip.text, icon: chip.icon, font: Theme.font(.subheadline, .semibold), color: color, spacing: 5)
+            label.isUserInteractionEnabled = false
+            let button = ActionButton(nil)
+            button.onTap = chip.action
+            button.isUserInteractionEnabled = chip.action != nil
+            button.backgroundColor = (chip.tint ?? Theme.secondaryLabel).withAlphaComponent(0.15)
+            button.layer.cornerRadius = 17
+            button.addSubview(label)
+            label.pin(to: button, insets: UIEdgeInsets(top: 7, left: 11, bottom: 7, right: 11))
+            chipsStack.addArrangedSubview(button)
+        }
+    }
+
+    private func showProfileMenu() {
+        let menu = makeMenu(RoutingProfile.allCases.map { profile -> UIAlertAction? in
+            menuAction((profile == settings.routingProfile ? "✓ " : "") + profile.label) { [weak self] in
+                self?.settings.routingProfile = profile
+            }
+        })
+        hostViewController?.presentActionSheet(menu, from: profileButton)
+    }
+
+    private func showCompactMenu() {
+        guard let host = hostViewController else { return }
+        let preview = settings.routePreviewEnabled
+        let menu = makeMenu([
+            menuAction(L("Auf der Route suchen")) { [weak self] in self?.model.openAlongRoute() },
+            preview ? menuAction(L("Anweisungen anzeigen")) { [weak self] in self?.model.showInstructions = true } : nil,
+            preview && model.elevationProfile != nil
+                ? menuAction(showElevation ? L("Höhenprofil ausblenden") : L("Höhenprofil")) { [weak self] in
+                    self?.showElevation.toggle()
+                    self?.refresh()
+                } : nil,
+            menuAction(L("Neu berechnen")) { [weak self] in self?.model.calculateRoute() },
+            menuAction(L("Route speichern")) { [weak self, weak host] in
+                guard let self = self else { return }
+                let name = self.model.activeTour?.name ?? (self.model.waypoints.last?.label.components(separatedBy: ",").first ?? "")
+                host?.askText(L("Route speichern"), message: L("Unter „Favoriten & Routen“ jederzeit wieder abrufbar."),
+                              placeholder: L("Name"), initial: name, action: L("Speichern")) { [weak self] text in
+                    self?.model.saveCurrentRoute(name: text)
+                }
+            },
+            settings.arrivalPlanner ? menuAction(L("Ankommen um …")) { [weak self] in self?.model.openArrivalPlanner() } : nil,
+            settings.routeOffline ? menuAction(L("Route offline sichern")) { [weak self] in self?.model.saveRouteOffline() } : nil,
+        ])
+        host.presentActionSheet(menu, from: compactMoreButton)
     }
 
     private var avoidSummary: String {
@@ -240,7 +429,7 @@ final class RoutePanelView: CardView {
             }
         }
         let menu = makeMenu([item(L("Maut meiden"), \.avoidTolls), item(L("Autobahn meiden"), \.avoidMotorways), item(L("Fähren meiden"), \.avoidFerries)])
-        hostViewController?.presentActionSheet(menu, from: avoidButton)
+        hostViewController?.presentActionSheet(menu, from: settings.newDesign ? chipsScroll : avoidButton)
     }
 
     private func showMoreMenu() {

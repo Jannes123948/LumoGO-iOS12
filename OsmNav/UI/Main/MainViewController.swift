@@ -18,6 +18,8 @@ final class MainViewController: UIViewController {
     private var settings: AppSettings { model.settings }
 
     private var mapView: MLNMapView?
+    /** Jahreszeiten-Deko über der Karte, unter allen Bedienelementen. */
+    private let seasonalView = SeasonalEffectView()
     private let column = PassThroughStackView()
 
     // Oben
@@ -73,6 +75,8 @@ final class MainViewController: UIViewController {
     private var miniPlayerShown = false
     private var wantsMusicButton = true
     private lazy var locateButton = MapButton(symbol: "location.fill") { [weak self] in self?.model.recenter() }
+    /** Neues Design: ein Knopf statt der linken Spalte (Favoriten, In der Nähe, Musik, Wetter, Einstellungen …). */
+    private lazy var moreButton = MapButton(symbol: "square.grid.2x2.fill", accessibility: L("Mehr")) { [weak self] in self?.showMoreMapMenu() }
     private lazy var etaBanner = EtaShiftBanner(model: model)
     private let roadPill = RoadNamePill()
     private lazy var roadRow = roadPill.centeredRow()
@@ -117,6 +121,9 @@ final class MainViewController: UIViewController {
         // Glas-Effekt: die Karte ist das, was hinter dem Glas liegt; Glas zählt nur in diesem Bildschirm.
         GlassRenderer.shared.source = map
         GlassRenderer.shared.host = view
+        seasonalView.frame = view.bounds
+        seasonalView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(seasonalView)
 
         buildOverlay()
         Changes.observe(self) { [weak self] in self?.refresh() }
@@ -132,6 +139,7 @@ final class MainViewController: UIViewController {
         refresh()
         model.start()
         model.checkSharedInbox()
+        showSeasonGreeting()
     }
 
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {
@@ -143,10 +151,17 @@ final class MainViewController: UIViewController {
         // Ort aus einer anderen App geteilt, während LumoGo im Hintergrund war; Systemdesign evtl. geändert.
         model.checkSharedInbox()
         refresh()
+        showSeasonGreeting()
         // Nach dem Entsperren während der Navigation gleich die Vollbild-Navi (wie Apple Karten).
         if wasInBackground, settings.restScreenOnUnlock { showRestScreen() }
         wasInBackground = false
         lastTouch = Date()
+    }
+
+    /** Feiertagsgruß (Weihnachten, Silvester, Neujahr, Ostern, Halloween) einmal am Tag. */
+    private func showSeasonGreeting() {
+        guard settings.seasonalDecor, let text = Season.pendingGreeting() else { return }
+        model.showToast(text)
     }
 
     @objc private func enteredBackground() {
@@ -197,7 +212,7 @@ final class MainViewController: UIViewController {
         compassButton.onTap = { [weak self] in self?.model.compassTapped() }
         rightButtons.axis = .vertical
         rightButtons.spacing = 10
-        for button in [compassButton, headUpButton, musicButton, weatherButton, threeDButton, locateButton] { rightButtons.addArrangedSubview(button) }
+        for button in [compassButton, moreButton, headUpButton, musicButton, weatherButton, threeDButton, locateButton] { rightButtons.addArrangedSubview(button) }
 
         jamBanner.onAccept = { [weak self] in self?.model.acceptJamDetour() }
         jamBanner.onDecline = { [weak self] in self?.model.declineJamDetour() }
@@ -210,7 +225,7 @@ final class MainViewController: UIViewController {
         // Alles, was nur zeitweise erscheint, startet unsichtbar — sonst stehen beim Start leere Balken da.
         for view in [hud, miniPlayerRow, weatherPillRow, hazardRow, jamBanner, sunGlareRow, deadReckoningRow, motorwayRow, offlineRow, pickingRow,
                      etaBanner, roadRow, navBottomBar, routePanel, speedIndicator, carButton, compassButton,
-                     headUpButton, musicButton, restStopPanel] {
+                     headUpButton, musicButton, restStopPanel, moreButton] {
             view.isHidden = true
         }
 
@@ -292,7 +307,7 @@ final class MainViewController: UIViewController {
         restStopPanel.availableHeight = max(0, rowHeight)
 
         // Rechts: Kompass + Standort immer, dann HUD (Navigation), 3D, zuletzt Wetter.
-        let rightEssentials: [UIView] = [compassButton, locateButton]
+        let rightEssentials: [UIView] = [compassButton, moreButton, locateButton]
         let rightFixed = rightEssentials.filter { !$0.isHidden }.count
         var rightRoom = Int(((rowHeight + rightButtons.spacing) / slot).rounded(.down)) - rightFixed
         let showHeadUp = wantsHeadUpButton && rightRoom > 0
@@ -429,6 +444,7 @@ final class MainViewController: UIViewController {
 
         searchPanel.isHidden = nav
         if !nav { searchPanel.refresh() }
+        seasonalView.set(settings.seasonalDecor && !nav ? Season.current() : nil)
         let offline = settings.offlineMapsOnly || settings.fullyOffline
         offlineRow.isHidden = nav || !offline
         if offline {
@@ -447,18 +463,21 @@ final class MainViewController: UIViewController {
             leftButtons.isHidden = true
             speedIndicator.isHidden = !(settings.showSpeedLimit || settings.showCurrentSpeed) || !speedIndicator.hasContent
         } else {
-            leftButtons.isHidden = false
+            // Neues Design: die linke Spalte steckt im „Mehr“-Knopf rechts.
+            leftButtons.isHidden = settings.newDesign
             speedIndicator.isHidden = !(settings.showCurrentSpeed && settings.speedInFreeMode && model.speedKmh != nil)
         }
+        let compactDesign = settings.newDesign && !nav
+        if moreButton.isHidden == compactDesign { moreButton.isHidden = !compactDesign }
         let showCar = settings.parkingMemory && model.parkedCar != nil
         if carButton.isHidden == showCar { carButton.isHidden = !showCar }
 
         compassButton.setHidden(!showCompass, animated: true)
         compassButton.set(direction: model.mapDirection, northUp: model.northUpNavigation)
-        wantsWeatherButton = settings.weatherButton
+        wantsWeatherButton = settings.weatherButton && !compactDesign
         wantsThreeDButton = settings.mapEngine.supports3D
         wantsHeadUpButton = nav
-        wantsMusicButton = settings.musicButton
+        wantsMusicButton = settings.musicButton && !compactDesign
         if miniPlayerShown, !settings.musicButton { miniPlayerShown = false }
         if miniPlayerShown {
             miniPlayer.update(MusicControl.shared.nowPlaying, skipSeconds: settings.musicSkipSeconds,
@@ -530,6 +549,21 @@ final class MainViewController: UIViewController {
     // MARK: Blätter
 
     /** Wetter-Knopf: Wetter-Pille unter der Navigationsleiste ein-/ausblenden (Route bleibt sichtbar). */
+    /** Menü des „Mehr“-Knopfs (neues Design). */
+    private func showMoreMapMenu() {
+        let menu = makeMenu([
+            menuAction(L("Favoriten & Routen")) { [weak self] in self?.show(.favorites) },
+            menuAction(L("In der Nähe")) { [weak self] in self?.show(.nearby) },
+            menuAction(L("Markierungen")) { [weak self] in self?.show(.markers) },
+            settings.parkingMemory && model.parkedCar != nil ? menuAction(L("Mein Auto")) { [weak self] in self?.show(.parking) } : nil,
+            settings.musicButton ? menuAction(miniPlayerShown ? L("Musik ausblenden") : L("Musik")) { [weak self] in self?.toggleMiniPlayer() } : nil,
+            settings.weatherButton ? menuAction(weatherPillShown ? L("Wetter ausblenden") : L("Wetter")) { [weak self] in self?.toggleWeatherPill() } : nil,
+            menuAction(L("Offline-Karten")) { [weak self] in self?.show(.offline) },
+            menuAction(L("Einstellungen")) { [weak self] in self?.show(.settings) },
+        ])
+        presentActionSheet(menu, from: moreButton)
+    }
+
     private func toggleWeatherPill() {
         weatherPillShown.toggle()
         if weatherPillShown {

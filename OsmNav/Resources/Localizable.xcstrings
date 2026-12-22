@@ -529,6 +529,22 @@
         }
       }
     },
+    "%lld Meldungen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Meldungen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld reports"
+          }
+        }
+      }
+    },
     "%lld Min.": {
       "localizations": {
         "de": {
@@ -909,6 +925,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "+%lld min"
+          }
+        }
+      }
+    },
+    "+%lld min Stau": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%lld min Stau"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%lld min jams"
           }
         }
       }
@@ -2717,6 +2749,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Motorways"
+          }
+        }
+      }
+    },
+    "Autobahn frei": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autobahn frei"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Motorway clear"
           }
         }
       }
@@ -5553,6 +5601,54 @@
         }
       }
     },
+    "Frohe Ostern! 🐣": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frohe Ostern! 🐣"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Happy Easter! 🐣"
+          }
+        }
+      }
+    },
+    "Frohe Weihnachten! 🎄": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frohe Weihnachten! 🎄"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merry Christmas! 🎄"
+          }
+        }
+      }
+    },
+    "Frohes neues Jahr! 🎉": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frohes neues Jahr! 🎉"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Happy New Year! 🎉"
+          }
+        }
+      }
+    },
     "Funktioniert ohne Einrichtung, auch in der Kurzbefehle-App. Widget: Homescreen lange drücken → „+“ → LumoGo (auch für den Sperrbildschirm). „Nach Hause“ braucht ein gespeichertes Zuhause in den Favoriten.": {
       "localizations": {
         "de": {
@@ -6498,6 +6594,22 @@
         }
       }
     },
+    "Guten Rutsch! 🎆": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guten Rutsch! 🎆"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Happy New Year's Eve! 🎆"
+          }
+        }
+      }
+    },
     "Günstigste zuerst": {
       "localizations": {
         "de": {
@@ -6542,6 +6654,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Phone shop"
+          }
+        }
+      }
+    },
+    "Happy Halloween! 🎃": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Happy Halloween! 🎃"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Happy Halloween! 🎃"
           }
         }
       }
@@ -6866,6 +6994,38 @@
         }
       }
     },
+    "Höhenprofil": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Höhenprofil"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elevation profile"
+          }
+        }
+      }
+    },
+    "Höhenprofil ausblenden": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Höhenprofil ausblenden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide elevation profile"
+          }
+        }
+      }
+    },
     "Ich bin voraussichtlich um %@ in %@%@.\n%@": {
       "localizations": {
         "de": {
@@ -7118,6 +7278,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yes"
+          }
+        }
+      }
+    },
+    "Jahreszeiten-Deko": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jahreszeiten-Deko"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seasonal decorations"
           }
         }
       }
@@ -9363,6 +9539,22 @@
         }
       }
     },
+    "Musik ausblenden": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Musik ausblenden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide music"
+          }
+        }
+      }
+    },
     "Musik läuft – die Navigation steht auf dem Sperrbildschirm als Mitteilung, die Musik bleibt im Player.": {
       "localizations": {
         "de": {
@@ -9795,6 +9987,22 @@
         }
       }
     },
+    "Neu berechnen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neu berechnen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recalculate"
+          }
+        }
+      }
+    },
     "Neu berechnen: Weicht man mehr als 50 m von der Route ab, wird automatisch eine neue Route gesucht. Kreuzungsansicht: vor Ausfahrten, Gabelungen, Kreisverkehren und Stellen mit Fahrstreifen-Wahl zoomt die Karte heran, die Fahrstreifen werden groß gezeigt, ein Balken zählt bis zum Abbiegen herunter. Tunnel-Modus: Fällt das GPS aus (Tunnel), läuft der Pfeil mit dem letzten Tempo auf der Route weiter, bis wieder Empfang da ist.": {
       "localizations": {
         "de": {
@@ -9951,6 +10159,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "New design: storage overview, pack cards with remaining time and speed, area selection with size estimate. Still in progress — just turn it off if anything goes wrong."
+          }
+        }
+      }
+    },
+    "Neues Design: aufgeräumter Startbildschirm mit einem „Mehr“-Knopf statt zwei Knopfspalten und einem kompakten Routen-Panel. Die Navigation bleibt gleich.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neues Design: aufgeräumter Startbildschirm mit einem „Mehr“-Knopf statt zwei Knopfspalten und einem kompakten Routen-Panel. Die Navigation bleibt gleich."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New design: a tidier start screen with one “More” button instead of two button columns and a compact route panel. Navigation stays the same."
           }
         }
       }
@@ -11684,6 +11908,22 @@
         }
       }
     },
+    "Regen ab km %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regen ab km %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rain from km %lld"
+          }
+        }
+      }
+    },
     "Regen schon beim Start%@": {
       "localizations": {
         "de": {
@@ -11892,6 +12132,22 @@
         }
       }
     },
+    "Route planen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Route planen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan route"
+          }
+        }
+      }
+    },
     "Route speichern": {
       "localizations": {
         "de": {
@@ -11920,6 +12176,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Route calculated around the closure."
+          }
+        }
+      }
+    },
+    "Route wird berechnet …": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Route wird berechnet …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculating route …"
           }
         }
       }
@@ -12304,6 +12576,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Snow"
+          }
+        }
+      }
+    },
+    "Schnee im Winter und im Advent, Feuerwerk an Silvester, Ostereier zu Ostern, Blüten im Frühling, Schmetterlinge im Sommer, Laub im Herbst und Kürbisse zu Halloween – leise über der Karte, nur ohne Navigation. Dazu ein Gruß an Feiertagen.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schnee im Winter und im Advent, Feuerwerk an Silvester, Ostereier zu Ostern, Blüten im Frühling, Schmetterlinge im Sommer, Laub im Herbst und Kürbisse zu Halloween – leise über der Karte, nur ohne Navigation. Dazu ein Gruß an Feiertagen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snow in winter and during Advent, fireworks on New Year's Eve, Easter eggs at Easter, blossoms in spring, butterflies in summer, leaves in autumn and pumpkins at Halloween – gently over the map, only when not navigating. Plus a greeting on holidays."
           }
         }
       }
@@ -15204,6 +15492,22 @@
         }
       }
     },
+    "Vollsperrung": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vollsperrung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full closure"
+          }
+        }
+      }
+    },
     "Vollsperrung auf der Route": {
       "localizations": {
         "de": {
@@ -15428,6 +15732,22 @@
         }
       }
     },
+    "Weitere Aktionen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weitere Aktionen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More actions"
+          }
+        }
+      }
+    },
     "Weitere Stimmen": {
       "localizations": {
         "de": {
@@ -15520,6 +15840,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weather along the route could not be loaded."
+          }
+        }
+      }
+    },
+    "Wetter ausblenden": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wetter ausblenden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide weather"
           }
         }
       }

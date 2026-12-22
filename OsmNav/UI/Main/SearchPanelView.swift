@@ -239,6 +239,7 @@ final class WaypointsCard: CardView, UITableViewDataSource, UITableViewDelegate 
     private let table = UITableView(frame: .zero, style: .plain)
     private var heightConstraint: NSLayoutConstraint!
     private var shown: [Waypoint] = []
+    private let pinIcon = UIImageView(image: Icon.image("mappin.circle.fill", size: 20))
     private let optimizeDivider = UIView()
     private let optimizeButton = UIControl()
     private let optimizeIcon = UIImageView(image: Icon.image("wand.and.stars", size: 15))
@@ -264,7 +265,13 @@ final class WaypointsCard: CardView, UITableViewDataSource, UITableViewDelegate 
         clearButton.setTitle(L("Ziele löschen"), for: .normal)
         clearButton.titleLabel?.font = Theme.font(.subheadline)
         clearButton.addTarget(self, action: #selector(clearTapped), for: .touchUpInside)
-        let header = HStack([titleLabel, Spacer(), clearButton], spacing: 8)
+        pinIcon.contentMode = .center
+        pinIcon.isHidden = true
+        pinIcon.setContentHuggingPriority(.required, for: .horizontal)
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        clearButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let header = HStack([pinIcon, titleLabel, Spacer(), clearButton], spacing: 8)
         table.dataSource = self
         table.delegate = self
         table.isEditing = true
@@ -288,7 +295,22 @@ final class WaypointsCard: CardView, UITableViewDataSource, UITableViewDelegate 
 
     func refresh() {
         let count = model.waypoints.count
-        titleLabel.text = count == 1 ? L("1 Ziel gesetzt") : L("%lld Ziele gesetzt", count)
+        // Neues Design: ein Ziel = eine schmale Zeile mit ✕ statt Überschrift + Liste.
+        let compact = model.settings.newDesign && count == 1
+        table.isHidden = compact
+        pinIcon.isHidden = !compact
+        pinIcon.tintColor = Theme.red
+        if compact {
+            titleLabel.text = model.waypoints[0].label
+            clearButton.setTitle(nil, for: .normal)
+            clearButton.setImage(Icon.image("xmark.circle.fill", size: 20), for: .normal)
+            clearButton.tintColor = Theme.secondaryLabel
+            clearButton.accessibilityLabel = L("Ziele löschen")
+        } else {
+            titleLabel.text = count == 1 ? L("1 Ziel gesetzt") : L("%lld Ziele gesetzt", count)
+            clearButton.setImage(nil, for: .normal)
+            clearButton.setTitle(L("Ziele löschen"), for: .normal)
+        }
         titleLabel.textColor = Theme.label
         clearButton.setTitleColor(Theme.red, for: .normal)
         table.separatorColor = Theme.separator

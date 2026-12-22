@@ -30,9 +30,11 @@ final class SettingsViewController: SettingsPage {
                                          }))
         return [
             FormSection(id: "header", [header]),
-            FormSection(id: "look", header: L("Aussehen"), [
+            FormSection(id: "look", header: L("Aussehen"),
+                        footer: L("Neues Design: aufgeräumter Startbildschirm mit einem „Mehr“-Knopf statt zwei Knopfspalten und einem kompakten Routen-Panel. Die Navigation bleibt gleich."), [
                 link(L("Karte"), "map.fill", SysColor.green, value: "\(s.mapEngine == .vector ? "MapLibre" : "OSM") · \(s.mapTheme.label)") { Self.mapPage($0) },
                 link(L("Design & Farben"), "paintpalette.fill", SysColor.pink, dots: [s.accentHex, s.resolvedHudBackgroundHex, s.routeHex]) { Self.designPage($0) },
+                toggle(L("Neues Design (Beta)"), "sparkles", SysColor.purple, \.newDesign),
                 languageRow,
             ]),
             FormSection(id: "travel", header: L("Unterwegs"), [
@@ -222,6 +224,9 @@ final class SettingsViewController: SettingsPage {
                 FormSection(id: "glass", [
                     page.link(L("Glas-Optik (Beta)"), "drop.fill", SysColor.cyan,
                               value: s.glassEffect ? "\(s.glassFps) fps" : L("Aus")) { glassPage($0) },
+                ]),
+                FormSection(id: "season", footer: L("Schnee im Winter und im Advent, Feuerwerk an Silvester, Ostereier zu Ostern, Blüten im Frühling, Schmetterlinge im Sommer, Laub im Herbst und Kürbisse zu Halloween – leise über der Karte, nur ohne Navigation. Dazu ein Gruß an Feiertagen."), [
+                    page.toggle(L("Jahreszeiten-Deko"), "snowflake", SysColor.cyan, \.seasonalDecor),
                 ]),
                 FormSection(id: "reset", [
                     FormRow.button(L("Farben zurücksetzen"), role: .destructive) { [weak page] in

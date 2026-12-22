@@ -387,6 +387,10 @@ final class AppSettings {
     @Live var returnTripChip: Bool { didSet { defaults.set(returnTripChip, forKey: "return_trip_chip") } }
     /** „Reihenfolge optimieren“ in der Zielliste (ab zwei Zwischenstopps). */
     @Live var optimizeStopsButton: Bool { didSet { defaults.set(optimizeStopsButton, forKey: "optimize_stops") } }
+    /** „Neues Design (Beta)“: aufgeräumter Startbildschirm (Mehr-Knopf, kompaktes Routen-Panel). */
+    @Live var newDesign: Bool { didSet { defaults.set(newDesign, forKey: "new_design") } }
+    /** Jahreszeiten-Deko über der Karte (`Map/SeasonalDecor.swift`). */
+    @Live var seasonalDecor: Bool { didSet { defaults.set(seasonalDecor, forKey: "seasonal_decor") } }
     /** Nach dem Umsortieren der Ziele die Route gleich neu berechnen. */
     @Live var recalcAfterReorder: Bool { didSet { defaults.set(recalcAfterReorder, forKey: "recalc_after_reorder") } }
     /** Auf der Autobahn vor der eigenen Ausfahrt ansagen, auf welche Spur man sich einordnen soll. */
@@ -552,6 +556,8 @@ final class AppSettings {
         trafficJamDetourMinutes = defaults.object(forKey: "traffic_jam_detour_minutes") as? Int ?? 5
         returnTripChip = defaults.object(forKey: "return_trip_chip") as? Bool ?? true
         optimizeStopsButton = defaults.object(forKey: "optimize_stops") as? Bool ?? true
+        newDesign = defaults.object(forKey: "new_design") as? Bool ?? false
+        seasonalDecor = defaults.object(forKey: "seasonal_decor") as? Bool ?? true
         recalcAfterReorder = defaults.object(forKey: "recalc_after_reorder") as? Bool ?? true
         exitLaneHint = defaults.object(forKey: "exit_lane_hint") as? Bool ?? true
         breakReminderMinutes = defaults.object(forKey: "break_reminder_minutes") as? Int ?? 120
@@ -712,6 +718,8 @@ final class AppSettings {
         trafficJamDetourMinutes = 5
         returnTripChip = true
         optimizeStopsButton = true
+        newDesign = false
+        seasonalDecor = true
         recalcAfterReorder = true
         exitLaneHint = true
         breakReminderMinutes = 120
