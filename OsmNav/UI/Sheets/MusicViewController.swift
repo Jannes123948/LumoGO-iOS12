@@ -280,7 +280,8 @@ final class MiniPlayerView: CardView {
         super.init(cornerRadius: 26, shadowRadius: 6)
         capsule = true
         // So breit wie möglich (höchstens 380), auf schmalen Geräten schrumpft er mit der Spalte.
-        let width = widthAnchor.constraint(equalToConstant: 380)
+        // So breit wie die Suchleiste (begrenzt durch den Rand der Zeile).
+        let width = widthAnchor.constraint(equalToConstant: 4000)
         width.priority = .defaultHigh
         width.isActive = true
         cover.contentMode = .scaleAspectFill

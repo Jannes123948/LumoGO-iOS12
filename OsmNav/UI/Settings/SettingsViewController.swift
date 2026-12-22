@@ -121,6 +121,7 @@ final class SettingsViewController: SettingsPage {
                 sections.append(FormSection(id: "vector", header: L("Darstellung"), [
                     page.toggle(L("3D-Ansicht beim App-Start"), "view.3d", SysColor.blue, \.start3D),
                     page.toggle(L("3D-Gebäude"), "building.2.fill", SysColor.brown, \.buildings3D),
+                    page.toggle(L("Bushaltestellen"), "bus.fill", SysColor.green, \.busStops),
                     page.toggle(L("Straßennamen hervorheben"), "textformat.size", SysColor.indigo, \.emphasizeStreetNames),
                     page.toggle(L("Autobahnen breiter zeichnen"), "road.lanes", SysColor.orange, \.widerMotorways),
                     page.toggle(L("Kompass-Knopf"), "safari.fill", SysColor.red, \.showCompassButton),
@@ -232,11 +233,13 @@ final class SettingsViewController: SettingsPage {
                     page.link(L("Glas-Optik (Beta)"), "drop.fill", SysColor.cyan,
                               value: s.glassEffect ? "\(s.glassFps) fps" : L("Aus")) { glassPage($0) },
                 ]),
-                FormSection(id: "season", footer: L("Schnee im Winter und im Advent, Feuerwerk an Silvester, Ostereier zu Ostern, Blüten im Frühling, Schmetterlinge im Sommer, Laub im Herbst und Kürbisse zu Halloween – über der Karte (ohne Navigation) und im Banner der Einstellungen. Die Figur der Jahreszeit (Schneemann, Strandkorb, Kürbis …) sitzt während der Navigation klein auf der unteren Leiste und wackelt mit den Bewegungen des iPhones. Das Logo ist im Winter verschneit (Schalter aus = immer das normale Logo). Dazu ein Gruß an Feiertagen."), [
+                FormSection(id: "season", footer: L("Schnee im Winter und im Advent, Feuerwerk an Silvester, Ostereier zu Ostern, Blüten im Frühling, Schmetterlinge im Sommer, Laub im Herbst und Kürbisse zu Halloween – über der Karte (ohne Navigation) und im Banner der Einstellungen. Die Figur der Jahreszeit (Schneemann, Strandkorb, Kürbis …) sitzt während der Navigation klein auf der unteren Leiste und wackelt mit den Bewegungen des iPhones. Das Logo ist im Winter verschneit (Schalter aus = immer das normale Logo). Das Symbol auf dem Homescreen wechselt mit der Jahreszeit (verschneit, Weihnachtsbaum, Ostereier, Blüten, Sonne, Laub, Kürbis); iOS zeigt dabei kurz einen Hinweis. Dazu ein Gruß an Feiertagen."), [
                     page.toggle(L("Jahreszeiten-Deko"), "snowflake", SysColor.cyan, \.seasonalDecor),
-                    page.settings.seasonalDecor ? page.toggle(L("Schnee & Co."), "cloud.snow.fill", SysColor.blue, \.seasonalParticles) : nil,
+                    page.settings.seasonalDecor ? page.toggle(L("Schneeflocken & Co. auf der Karte"), "cloud.snow.fill", SysColor.blue, \.seasonalMapParticles) : nil,
+                    page.settings.seasonalDecor ? page.toggle(L("Schnee & Co. im Banner"), "sparkles", SysColor.teal, \.seasonalParticles) : nil,
                     page.settings.seasonalDecor ? page.toggle(L("Figur während der Navigation"), "figure.wave", SysColor.orange, \.seasonalNavMascot) : nil,
                     page.settings.seasonalDecor ? page.toggle(L("Logo im Jahreszeiten-Look"), "app.badge.fill", SysColor.indigo, \.seasonalLogo) : nil,
+                    page.settings.seasonalDecor ? page.toggle(L("Homescreen-Symbol im Jahreszeiten-Look"), "apps.iphone", SysColor.purple, \.seasonalAppIcon) : nil,
                 ]),
                 FormSection(id: "reset", [
                     FormRow.button(L("Farben zurücksetzen"), role: .destructive) { [weak page] in

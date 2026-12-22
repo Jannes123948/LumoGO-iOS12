@@ -172,6 +172,7 @@ final class MainViewController: UIViewController {
 
     /** Feiertagsgruß (Weihnachten, Silvester, Neujahr, Ostern, Halloween) einmal am Tag. */
     private func showSeasonGreeting() {
+        SeasonalAppIcon.update(enabled: settings.seasonalDecor && settings.seasonalAppIcon)
         guard settings.seasonalDecor, let text = Season.pendingGreeting() else { return }
         model.showToast(text)
     }
@@ -228,7 +229,8 @@ final class MainViewController: UIViewController {
 
         jamBanner.onAccept = { [weak self] in self?.model.acceptJamDetour() }
         jamBanner.onDecline = { [weak self] in self?.model.declineJamDetour() }
-        for view in [hud, miniPlayerRow, weatherPillRow, hazardRow, jamBanner, sunGlareRow, deadReckoningRow, motorwayRow, searchPanel, offlineRow, pickingRow,
+        // Musik und Wetter immer unter der Suchleiste (in der Navigation unter dem Pfeil-Banner).
+        for view in [hud, hazardRow, jamBanner, sunGlareRow, deadReckoningRow, motorwayRow, searchPanel, miniPlayerRow, weatherPillRow, offlineRow, pickingRow,
                      topSpacer, bottomRow, etaBanner, roadRow, navActions, navBottomBar, notePickCard, routePanel] {
             column.addArrangedSubview(view)
         }
@@ -412,7 +414,13 @@ final class MainViewController: UIViewController {
             (model.navigationActive || abs(model.mapDirection) >= 1 && abs(model.mapDirection - 360) >= 1)
     }
 
+    /** Zuletzt angewandter Schalter fürs Homescreen-Symbol (nur bei Änderung neu setzen). */
+    private var seasonIconOn: Bool?
+
     func refresh() {
+        let iconOn = settings.seasonalDecor && settings.seasonalAppIcon
+        if seasonIconOn != nil, seasonIconOn != iconOn { SeasonalAppIcon.update(enabled: iconOn) }
+        seasonIconOn = iconOn
         guard isViewLoaded else { return }
         applyTheme()
         GlassRenderer.shared.configure(GlassConfig(settings))
@@ -424,6 +432,7 @@ final class MainViewController: UIViewController {
             widerMotorways: settings.widerMotorways,
             // iPhone 6/6s schaffen 60 fps mit 3D-Gebäuden nicht gleichmäßig → dort bei 60 fps ohne.
             buildings3D: settings.buildings3D && !(settings.glassFps >= 60 && GlassDevice.detected.isLowEnd),
+            busStops: settings.busStops,
             routeColor: settings.routeHex,
             puckColor: settings.puckHex,
             osmRotatable: settings.osmRotatable
@@ -487,7 +496,7 @@ final class MainViewController: UIViewController {
 
         searchPanel.isHidden = nav
         if !nav { searchPanel.refresh() }
-        seasonalView.set(settings.seasonalDecor && settings.seasonalParticles && !nav ? Season.current() : nil)
+        seasonalView.set(settings.seasonalDecor && settings.seasonalMapParticles && !nav ? Season.current() : nil)
         let showMascot = nav && settings.seasonalDecor && settings.seasonalNavMascot
         if showMascot, navMascot.mascot != Season.current().mascot {
             navMascot.mascot = Season.current().mascot

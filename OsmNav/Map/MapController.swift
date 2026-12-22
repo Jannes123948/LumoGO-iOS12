@@ -23,6 +23,8 @@ struct MapAppearance: Equatable {
     var emphasizeStreetNames = true
     var widerMotorways = true
     var buildings3D = true
+    /** Bus-Haltestellen (Ebene „poi_transit“ der Vektorkarte); Bahnhöfe und Flughäfen bleiben immer. */
+    var busStops = false
     var routeColor: UInt32 = ColorKeys.defaultRoute
     var puckColor: UInt32 = ColorKeys.defaultPuck
     /** OSM-Rasterkarte drehbar (die Vektorkarte ist es immer). */
@@ -254,6 +256,7 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
         if appearance.widerMotorways { emphasizeMotorwayWidth(style) }
         if appearance.emphasizeStreetNames { emphasizeStreetNameLabels(style) }
         applyBuildings(style)
+        applyBusStops(style)
         redrawAll()
     }
 
@@ -392,12 +395,22 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
             return
         }
         if new.buildings3D != old.buildings3D { applyBuildings(style) }
+        if new.busStops != old.busStops { applyBusStops(style) }
         if new.routeColor != old.routeColor { applyRouteColor(style) }
     }
 
     private func applyBuildings(_ style: MLNStyle) {
         for layer in style.layers where layer is MLNFillExtrusionStyleLayer {
             layer.isVisible = appearance.buildings3D
+        }
+    }
+
+    /** Haltestellen-Symbole: Bus ausfiltern (Bahn und Flughafen bleiben). */
+    private func applyBusStops(_ style: MLNStyle) {
+        for layer in style.layers {
+            guard let symbols = layer as? MLNSymbolStyleLayer, layer.identifier.contains("transit") else { continue }
+            let classes = appearance.busStops ? ["airport", "bus", "rail"] : ["airport", "rail"]
+            symbols.predicate = NSPredicate(format: "%K IN %@", "class", classes)
         }
     }
 

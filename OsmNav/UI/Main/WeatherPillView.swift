@@ -15,7 +15,8 @@ final class WeatherPillView: CardView {
     init() {
         super.init(cornerRadius: 26, shadowRadius: 6)
         capsule = true
-        let width = widthAnchor.constraint(equalToConstant: 330)
+        // So breit wie die Suchleiste (begrenzt durch den Rand der Zeile).
+        let width = widthAnchor.constraint(equalToConstant: 4000)
         width.priority = .defaultHigh
         width.isActive = true
         for label in [titleLabel, detailLabel] {
