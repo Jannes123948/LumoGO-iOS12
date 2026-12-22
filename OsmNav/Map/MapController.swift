@@ -161,6 +161,11 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
     private var trafficPois: [AutobahnPoi] = []
     /** Tipp auf eine Verkehrsmeldung oder Ladesäule/Parkplatz (ID). */
     var onTrafficTap: ((String) -> Void)?
+    /** Karte steht still: sichtbarer Ausschnitt (Süd, West, Nord, Ost) und Zoom — für OSM-Hinweise. */
+    var onRegionIdle: ((Double, Double, Double, Double, Double) -> Void)?
+
+    /** Kartenmitte (Pin beim „Kartenfehler melden“). */
+    var centerPoint: LatLon? { mapView.map { LatLon($0.centerCoordinate) } }
 
     func makeMapView(engine: MapEngine, dark: Bool) -> MLNMapView {
         Self.configureNetwork()
@@ -290,6 +295,8 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
     func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
         layoutPuck()
         onDirectionChange?(mapView.direction)
+        let bounds = mapView.visibleCoordinateBounds
+        onRegionIdle?(bounds.sw.latitude, bounds.sw.longitude, bounds.ne.latitude, bounds.ne.longitude, mapView.zoomLevel)
         // Pfeilspitze ist in Metern gezeichnet: bei geändertem Zoom an die Linienbreite anpassen.
         if !maneuverArrow.isEmpty, let zoom = arrowHeadZoom, abs(mapView.zoomLevel - zoom) > 0.25 {
             setManeuverArrow(maneuverArrow)

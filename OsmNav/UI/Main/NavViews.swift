@@ -321,6 +321,47 @@ final class NavBottomBar: HudPanel {
         }
     }
 
+    /** Neues Design: Griff oben, Hochwischen/Antippen öffnet das Aktionsfeld. */
+    var onExpand: ((Bool?) -> Void)?
+    private let grip = UIView()
+    private var gripSetUp = false
+    private var gripGestures: [UIGestureRecognizer] = []
+
+    func setGrip(_ visible: Bool, color: UIColor) {
+        if !gripSetUp {
+            gripSetUp = true
+            grip.layer.cornerRadius = 2.5
+            grip.isUserInteractionEnabled = false
+            addSubview(grip)
+            grip.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                grip.topAnchor.constraint(equalTo: topAnchor, constant: 6),
+                grip.centerXAnchor.constraint(equalTo: centerXAnchor),
+                grip.widthAnchor.constraint(equalToConstant: 40),
+                grip.heightAnchor.constraint(equalToConstant: 5),
+            ])
+            let up = UISwipeGestureRecognizer(target: self, action: #selector(swipedUp))
+            up.direction = .up
+            addGestureRecognizer(up)
+            let down = UISwipeGestureRecognizer(target: self, action: #selector(swipedDown))
+            down.direction = .down
+            addGestureRecognizer(down)
+            let tap = UITapGestureRecognizer(target: self, action: #selector(gripTapped(_:)))
+            addGestureRecognizer(tap)
+            gripGestures = [up, down, tap]
+        }
+        grip.isHidden = !visible
+        grip.backgroundColor = color.withAlphaComponent(0.45)
+        for recognizer in gripGestures { recognizer.isEnabled = visible }
+    }
+
+    @objc private func swipedUp() { onExpand?(true) }
+    @objc private func swipedDown() { onExpand?(false) }
+    @objc private func gripTapped(_ tap: UITapGestureRecognizer) {
+        // Nur der obere Rand (Griff) schaltet um — die Knöpfe der Leiste bleiben normal bedienbar.
+        if tap.location(in: self).y < 24 { onExpand?(nil) }
+    }
+
     @objc private func searchTapped() { model?.openAlongRoute() }
     @objc private func shareTapped() { model?.shareEta() }
     @objc private func endTapped() { model?.endNavigationByUser() }
@@ -493,6 +534,20 @@ final class SpeedIndicatorView: PassThroughView {
     }
 
     var hasContent: Bool { !sign.isHidden || !speedBox.isHidden }
+
+    /** Tempolimit-Schild angetippt (OpenStreetMap: Tempolimit korrigieren). */
+    var onSignTap: (() -> Void)? {
+        didSet {
+            if signTap == nil {
+                let tap = UITapGestureRecognizer(target: self, action: #selector(signTapped))
+                sign.addGestureRecognizer(tap)
+                signTap = tap
+            }
+        }
+    }
+    private var signTap: UITapGestureRecognizer?
+
+    @objc private func signTapped() { onSignTap?() }
 }
 
 /** Name der aktuellen Straße (wie bei Google Maps). */

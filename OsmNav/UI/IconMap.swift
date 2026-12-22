@@ -3,6 +3,12 @@
 enum IconMap {
     static let table: [String: (outlined: Bool, code: UInt32)] = [
         "sparkles": (false, 0xe8d0),
+        "exclamationmark.bubble.fill": (false, 0xe87f),
+        "text.bubble": (false, 0xe0cb),
+        "person.crop.circle": (false, 0xe853),
+        "arrow.up.circle.fill": (false, 0xe255),
+        "hand.draw": (false, 0xe925),
+        "speaker.slash.fill": (false, 0xe04f),
         "car.2.fill": (false, 0xe565),
         "car.side.rear.and.collision.and.car.side.front": (false, 0xebf2),
         "nosign": (false, 0xe14b),

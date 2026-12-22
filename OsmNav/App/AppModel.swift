@@ -209,6 +209,18 @@ final class AppModel {
     // Meldungen
     @Live var toast: String?
     @Live var alertMessage: String?
+
+    // MARK: OpenStreetMap-Zustand
+    /** Offene OSM-Hinweise im Kartenausschnitt. */
+    @Live private(set) var osmNotes: [OsmNote] = []
+    @Live var selectedNote: OsmNote?
+    /** „Kartenfehler melden“ läuft: Pin in der Bildmitte, Meldeleiste unten. */
+    @Live var notePicking = false
+    @Live var speedFixEditor: SpeedFixCandidate?
+    /** Abschnitt unter dem aktuellen Tempolimit-Schild (Weg-ID für die Korrektur). */
+    private var currentSpeedSegment: SpeedLimitMap.Segment?
+    private var lastNotesBounds: (s: Double, w: Double, n: Double, e: Double)?
+    private var notesTask: DispatchWorkItem?
     private var toastTask: DispatchWorkItem?
 
     private(set) var lastLocation: CLLocation?
@@ -259,6 +271,7 @@ final class AppModel {
         }
         map.onFavoriteTap = { [weak self] id in self?.onFavoriteTap(id) }
         map.onTrafficTap = { [weak self] id in self?.onTrafficTap(id) }
+        map.onRegionIdle = { [weak self] s, w, n, e, zoom in self?.regionIdle(s, w, n, e, zoom: zoom) }
         NotificationCenter.default.addObserver(forName: FavoritesStore.changed, object: nil, queue: .main) { [weak self] _ in
             self?.refreshFavoriteMarkers()
         }
@@ -1045,6 +1058,7 @@ final class AppModel {
         let newTracker = RouteProgressTracker(route: route)
         tracker = newTracker
         navigationActive = true
+        refreshFavoriteMarkers()
         navigationStart = Date()
         movingSeconds = 0
         breaksAnnounced = 0
@@ -1127,6 +1141,7 @@ final class AppModel {
         restAmenityTask?.cancel()
         restAmenityTask = nil
         navigationActive = false
+        refreshFavoriteMarkers()
         arrivalDate = nil
         sharedArrival = nil
         etaShiftedTo = nil
@@ -1952,6 +1967,7 @@ final class AppModel {
         updateCurrentSpeed(loc)
         updateBreakReminder()
         speedLimit = speedLimits.limit(at: position)
+        currentSpeedSegment = speedLimit != nil ? speedLimits.peekSegment(at: position) : nil
         // Kleine Toleranz: GPS misst die echte Geschwindigkeit, Tachos zeigen eher etwas mehr an.
         let over: Bool
         if let limit = speedLimit?.kmhValue, let kmh = speedKmh {
@@ -2258,7 +2274,90 @@ final class AppModel {
 
     /** Favoriten-Pins auf der Karte (Einstellung „Favoriten auf der Karte“). */
     func refreshFavoriteMarkers() {
-        map.setFavorites((settings.favoritesOnMap ? FavoritesStore.list() : []) + MarkerStore.list().map(\.asMapPin))
+        let notes = settings.osmNotesOnMap && !navigationActive ? osmNotes.map {
+            Favorite(id: OsmNote.pinPrefix + "\($0.id)", name: $0.title, point: $0.point, isHome: false,
+                     symbol: "exclamationmark.bubble.fill", colorHex: 0xD32F2F)
+        } : []
+        map.setFavorites((settings.favoritesOnMap ? FavoritesStore.list() : []) + MarkerStore.list().map(\.asMapPin) + notes)
+    }
+
+    // MARK: - OpenStreetMap
+
+    /** Karte steht still → offene Hinweise im Ausschnitt laden (ab Stadtteil-Zoom, gedrosselt). */
+    private func regionIdle(_ s: Double, _ w: Double, _ n: Double, _ e: Double, zoom: Double) {
+        notesTask?.cancel()
+        guard settings.osmNotesOnMap, !navigationActive, zoom >= 12 else { return }
+        if let last = lastNotesBounds, s >= last.s, w >= last.w, n <= last.n, e <= last.e { return }
+        let task = DispatchWorkItem { [weak self] in self?.loadNotes(s, w, n, e) }
+        notesTask = task
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: task)
+    }
+
+    private func loadNotes(_ s: Double, _ w: Double, _ n: Double, _ e: Double) {
+        // Etwas größer laden, damit kleines Verschieben keine neue Abfrage auslöst.
+        let dLat = (n - s) * 0.3, dLon = (e - w) * 0.3
+        let bounds = (s: s - dLat, w: w - dLon, n: n + dLat, e: e + dLon)
+        OsmApi.notes(south: bounds.s, west: bounds.w, north: bounds.n, east: bounds.e) { [weak self] notes in
+            guard let self = self, let notes = notes else { return }
+            self.lastNotesBounds = bounds
+            self.osmNotes = notes
+            self.refreshFavoriteMarkers()
+        }
+    }
+
+    /** Nach Einstellungs- oder Serverwechsel neu laden. */
+    func reloadOsmNotes() {
+        lastNotesBounds = nil
+        osmNotes = []
+        refreshFavoriteMarkers()
+    }
+
+    func noteUpdated(_ note: OsmNote) {
+        if let index = osmNotes.firstIndex(where: { $0.id == note.id }) { osmNotes[index] = note }
+    }
+
+    /** „Kartenfehler melden“: Suche schließen, Pin in die Kartenmitte. */
+    func startNotePicking() {
+        if showSearchResults || searchFocused { dismissSearch() }
+        followEnabled = false
+        notePicking = true
+    }
+
+    func sendNote(text: String, completion: @escaping (Bool) -> Void) {
+        guard let point = map.centerPoint else { return completion(false) }
+        let body = text.trimmingCharacters(in: .whitespacesAndNewlines) + "\n\n#LumoGo"
+        OsmApi.createNote(at: point, text: body) { [weak self] result in
+            guard let self = self else { return }
+            switch result {
+            case .success(let note):
+                self.notePicking = false
+                self.osmNotes.append(note)
+                self.refreshFavoriteMarkers()
+                self.showToast(L("Danke! Hinweis #%lld ist gemeldet.", note.id))
+                completion(true)
+            case .failure(let error):
+                self.alertMessage = error.localizedDescription
+                completion(false)
+            }
+        }
+    }
+
+    /** Tempolimit-Schild angetippt: im Stand gleich korrigieren, während der Fahrt nur merken. */
+    func speedSignTapped() {
+        guard let segment = currentSpeedSegment, let wayId = segment.wayId else {
+            showToast(L("Für diese Stelle ist kein OSM-Weg bekannt."))
+            return
+        }
+        let position = currentPosition ?? segment.a
+        let fix = SpeedFixCandidate(id: UUID().uuidString, wayId: wayId, name: segment.wayName ?? "", forward: segment.forward,
+                                    shown: segment.limit.map(OsmApi.maxspeedValue) ?? "", lat: position.latitude, lon: position.longitude,
+                                    date: Date())
+        SpeedFixStore.add(fix)
+        if (speedKmh ?? 0) > 8 {
+            showToast(L("Gemerkt – nach der Fahrt unter „OpenStreetMap“ korrigieren."))
+        } else {
+            speedFixEditor = fix
+        }
     }
 
     // MARK: - Eigene Markierungen
@@ -2290,6 +2389,11 @@ final class AppModel {
 
     /** Tipp auf einen Favoriten-Pin: Ort-Blatt wie bei POIs (Route, Infos aus OSM, falls vorhanden). */
     private func onFavoriteTap(_ id: String) {
+        if id.hasPrefix(OsmNote.pinPrefix) {
+            let noteId = Int64(id.dropFirst(OsmNote.pinPrefix.count))
+            if !notePicking, !pickingFavoriteLocation { selectedNote = osmNotes.first { $0.id == noteId } }
+            return
+        }
         if id.hasPrefix(MapMarker.pinPrefix) {
             let markerId = String(id.dropFirst(MapMarker.pinPrefix.count))
             if !pickingFavoriteLocation { selectedMarker = MarkerStore.list().first { $0.id == markerId } }

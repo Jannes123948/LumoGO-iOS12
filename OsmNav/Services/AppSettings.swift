@@ -391,6 +391,10 @@ final class AppSettings {
     @Live var newDesign: Bool { didSet { defaults.set(newDesign, forKey: "new_design") } }
     /** Jahreszeiten-Deko über der Karte (`Map/SeasonalDecor.swift`). */
     @Live var seasonalDecor: Bool { didSet { defaults.set(seasonalDecor, forKey: "seasonal_decor") } }
+    /** OpenStreetMap: „Kartenfehler melden“, Hinweise auf der Karte, Tempolimit korrigieren (`UI/Sheets/OsmViews.swift`). */
+    @Live var osmReport: Bool { didSet { defaults.set(osmReport, forKey: "osm_report") } }
+    @Live var osmNotesOnMap: Bool { didSet { defaults.set(osmNotesOnMap, forKey: "osm_notes_map") } }
+    @Live var osmSpeedFix: Bool { didSet { defaults.set(osmSpeedFix, forKey: "osm_speed_fix") } }
     /** Nach dem Umsortieren der Ziele die Route gleich neu berechnen. */
     @Live var recalcAfterReorder: Bool { didSet { defaults.set(recalcAfterReorder, forKey: "recalc_after_reorder") } }
     /** Auf der Autobahn vor der eigenen Ausfahrt ansagen, auf welche Spur man sich einordnen soll. */
@@ -558,6 +562,9 @@ final class AppSettings {
         optimizeStopsButton = defaults.object(forKey: "optimize_stops") as? Bool ?? true
         newDesign = defaults.object(forKey: "new_design") as? Bool ?? false
         seasonalDecor = defaults.object(forKey: "seasonal_decor") as? Bool ?? true
+        osmReport = defaults.object(forKey: "osm_report") as? Bool ?? true
+        osmNotesOnMap = defaults.object(forKey: "osm_notes_map") as? Bool ?? true
+        osmSpeedFix = defaults.object(forKey: "osm_speed_fix") as? Bool ?? true
         recalcAfterReorder = defaults.object(forKey: "recalc_after_reorder") as? Bool ?? true
         exitLaneHint = defaults.object(forKey: "exit_lane_hint") as? Bool ?? true
         breakReminderMinutes = defaults.object(forKey: "break_reminder_minutes") as? Int ?? 120
@@ -720,6 +727,9 @@ final class AppSettings {
         optimizeStopsButton = true
         newDesign = false
         seasonalDecor = true
+        osmReport = true
+        osmNotesOnMap = true
+        osmSpeedFix = true
         recalcAfterReorder = true
         exitLaneHint = true
         breakReminderMinutes = 120

@@ -43,6 +43,7 @@ final class SettingsViewController: SettingsPage {
                 link(L("Tempolimit"), "gauge.medium", SysColor.red,
                      value: s.showSpeedLimit ? (s.speedWarning ? L("Mit Warnung") : L("An")) : L("Aus")) { Self.speedPage($0) },
                 link(L("Suche & Orte"), "magnifyingglass", SysColor.purple) { Self.searchPage($0) },
+                link("OpenStreetMap", "exclamationmark.bubble.fill", SysColor.teal) { OsmViewController(model: $0) },
                 link(L("Musik"), "music.note", SysColor.pink, value: s.musicButton ? L("An") : L("Aus")) { Self.musicPage($0) },
             ]),
             FormSection(id: "data", header: L("Daten"), [

@@ -50,8 +50,18 @@ final class MainViewController: UIViewController {
     private lazy var markersButton = MapButton(symbol: "mappin.and.ellipse", accessibility: L("Markierungen")) { [weak self] in self?.show(.markers) }
     private lazy var offlineButton = MapButton(symbol: "icloud.and.arrow.down", accessibility: L("Offline-Karten")) { [weak self] in self?.show(.offline) }
     private lazy var settingsButton = MapButton(symbol: "gearshape.fill", accessibility: L("Einstellungen")) { [weak self] in self?.show(.settings) }
+    private lazy var osmButton = MapButton(symbol: "exclamationmark.bubble.fill", accessibility: "OpenStreetMap") { [weak self] in self?.show(.osm) }
+    // OpenStreetMap: „Kartenfehler melden“ (Pin in der Bildmitte + Leiste unten), Hinweis-Blatt, Tempolimit-Formular.
+    private let notePin = UIImageView()
+    private let notePickCard = NotePickCard()
+    private weak var noteSheet: UIViewController?
+    private weak var speedFixSheet: UIViewController?
+    private var lastNotesKey: String?
+    // Neues Design in der Navigation: Aktionsfeld über der Navi-Leiste.
+    private let navActions = NavActionsPanel()
+    private var navActionsShown = false
     /** Wird bei wenig Platz (kleine iPhones, offene Panels) von hinten nach vorn ausgeblendet. */
-    private lazy var optionalButtons: [MapButton] = [favoritesButton, nearbyButton, offlineButton, markersButton]
+    private lazy var optionalButtons: [MapButton] = [favoritesButton, nearbyButton, offlineButton, markersButton, osmButton]
     private let topSpacer = Spacer()
     private var wantsWeatherButton = true
     private var wantsThreeDButton = true
@@ -200,7 +210,7 @@ final class MainViewController: UIViewController {
 
         leftButtons.axis = .vertical
         leftButtons.spacing = 10
-        for button in [carButton, nearbyButton, favoritesButton, markersButton, offlineButton, settingsButton] {
+        for button in [carButton, nearbyButton, favoritesButton, markersButton, offlineButton, osmButton, settingsButton] {
             leftButtons.addArrangedSubview(button)
         }
         leftColumn.axis = .vertical
@@ -217,9 +227,32 @@ final class MainViewController: UIViewController {
         jamBanner.onAccept = { [weak self] in self?.model.acceptJamDetour() }
         jamBanner.onDecline = { [weak self] in self?.model.declineJamDetour() }
         for view in [hud, miniPlayerRow, weatherPillRow, hazardRow, jamBanner, sunGlareRow, deadReckoningRow, motorwayRow, searchPanel, offlineRow, pickingRow,
-                     topSpacer, bottomRow, etaBanner, roadRow, navBottomBar, routePanel] {
+                     topSpacer, bottomRow, etaBanner, roadRow, navActions, navBottomBar, notePickCard, routePanel] {
             column.addArrangedSubview(view)
         }
+        navActions.isHidden = true
+        notePickCard.isHidden = true
+        notePickCard.onCancel = { [weak self] in self?.model.notePicking = false }
+        notePickCard.onNext = { [weak self] in self?.askNoteText() }
+        navActions.onAction = { [weak self] in self?.setNavActions(false) }
+        navBottomBar.onExpand = { [weak self] open in
+            guard let self = self else { return }
+            // Griff antippen (nil) = umschalten, Wischen = gezielt auf/zu.
+            self.setNavActions(open ?? !self.navActionsShown)
+        }
+        speedIndicator.onSignTap = { [weak self] in
+            guard let self = self, self.settings.osmSpeedFix else { return }
+            self.model.speedSignTapped()
+        }
+        notePin.image = Icon.image("mappin", size: 40, weight: .bold, color: Theme.red)
+        notePin.isHidden = true
+        notePin.isUserInteractionEnabled = false
+        view.addSubview(notePin)
+        notePin.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            notePin.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            notePin.bottomAnchor.constraint(equalTo: view.centerYAnchor),
+        ])
         // Routen-Panel höchstens gut die Hälfte der Höhe, damit die Route auf der Karte sichtbar bleibt.
         routePanel.heightAnchor.constraint(lessThanOrEqualTo: column.heightAnchor, multiplier: 0.55).isActive = true
         // Alles, was nur zeitweise erscheint, startet unsichtbar — sonst stehen beim Start leere Balken da.
@@ -328,8 +361,9 @@ final class MainViewController: UIViewController {
         let fixed = [carButton, settingsButton].filter { !$0.isHidden }.count
         let fits = Int(((available + leftButtons.spacing) / slot).rounded(.down)) - fixed
         let shown = max(0, min(optionalButtons.count, fits))
+        let osmEnabled = settings.osmReport || settings.osmNotesOnMap || settings.osmSpeedFix
         for (index, button) in optionalButtons.enumerated() {
-            let hide = index >= shown
+            let hide = index >= shown || (button === osmButton && !osmEnabled)
             if button.isHidden != hide { button.isHidden = hide }
         }
     }
@@ -452,6 +486,9 @@ final class MainViewController: UIViewController {
                             font: Theme.font(.caption1, .semibold), color: Theme.label)
         }
         pickingRow.isHidden = nav || !model.pickingFavoriteLocation
+        let picking = model.notePicking && !nav
+        notePin.isHidden = !picking
+        notePickCard.isHidden = !picking
         if model.pickingFavoriteLocation {
             pickingPill.set(L("Lange auf die Karte drücken, um den Favoriten zu setzen"), icon: "hand.tap",
                             font: Theme.font(.footnote), color: Theme.label)
@@ -510,7 +547,9 @@ final class MainViewController: UIViewController {
         }
         navBottomBar.isHidden = !nav
         if nav { navBottomBar.update(model, settings) }
-        routePanel.isHidden = nav || model.waypoints.isEmpty
+        navBottomBar.setGrip(nav && settings.newDesign, color: settings.hudText)
+        if !(nav && settings.newDesign), navActionsShown { setNavActions(false) }
+        routePanel.isHidden = nav || model.waypoints.isEmpty || picking
         if !routePanel.isHidden { routePanel.refresh() }
     }
 
@@ -544,6 +583,9 @@ final class MainViewController: UIViewController {
         lastParkingMemory = settings.parkingMemory
         if let last = lastFavoritesOnMap, last != settings.favoritesOnMap { model.refreshFavoriteMarkers() }
         lastFavoritesOnMap = settings.favoritesOnMap
+        let notesKey = "\(settings.osmNotesOnMap)"
+        if let last = lastNotesKey, last != notesKey { model.reloadOsmNotes() }
+        lastNotesKey = notesKey
     }
 
     // MARK: Blätter
@@ -559,9 +601,70 @@ final class MainViewController: UIViewController {
             settings.musicButton ? menuAction(miniPlayerShown ? L("Musik ausblenden") : L("Musik")) { [weak self] in self?.toggleMiniPlayer() } : nil,
             settings.weatherButton ? menuAction(weatherPillShown ? L("Wetter ausblenden") : L("Wetter")) { [weak self] in self?.toggleWeatherPill() } : nil,
             menuAction(L("Offline-Karten")) { [weak self] in self?.show(.offline) },
+            settings.osmReport || settings.osmNotesOnMap || settings.osmSpeedFix
+                ? menuAction("OpenStreetMap") { [weak self] in self?.show(.osm) } : nil,
             menuAction(L("Einstellungen")) { [weak self] in self?.show(.settings) },
         ])
         presentActionSheet(menu, from: moreButton)
+    }
+
+    // MARK: OpenStreetMap
+
+    /** „Kartenfehler melden“: Text abfragen und den Hinweis an der Kartenmitte senden. */
+    private func askNoteText() {
+        let message = OsmAccount.shared.isLoggedIn() ? L("Wird unter deinem OSM-Namen veröffentlicht.")
+                                                      : L("Wird anonym und öffentlich auf openstreetmap.org veröffentlicht.")
+        askText(L("Was stimmt hier nicht?"), message: message, placeholder: L("z. B. Straße gesperrt"), action: L("Melden")) { [weak self] text in
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard trimmed.count >= 3 else { return }
+            self?.model.sendNote(text: trimmed) { _ in }
+        }
+    }
+
+    /** Aktionsfeld über der Navi-Leiste (neues Design) auf- oder zuklappen. */
+    private func setNavActions(_ open: Bool) {
+        if open {
+            navActions.set(report: navReportActions(), more: navMoreActions(), settings: settings)
+        }
+        navActionsShown = open
+        navActions.setHidden(!open, animated: true)
+    }
+
+    private func navReportActions() -> [NavActionsPanel.Action] {
+        var list = [
+            NavActionsPanel.Action(title: L("Blitzer"), symbol: "camera.fill", tint: Theme.red) { [weak self] in _ = self?.model.addMarker(.speedCamera) },
+            NavActionsPanel.Action(title: L("Baustelle"), symbol: "hammer.fill", tint: SysColor.orange) { [weak self] in _ = self?.model.addMarker(.roadworks) },
+            NavActionsPanel.Action(title: L("Gefahr"), symbol: "exclamationmark.triangle.fill", tint: SysColor.yellow) { [weak self] in _ = self?.model.addMarker(.danger) },
+            NavActionsPanel.Action(title: L("Kartenfehler merken"), symbol: "exclamationmark.bubble.fill", tint: SysColor.teal) { [weak self] in
+                _ = self?.model.addMarker(.note, note: L("Kartenfehler – später melden"))
+            },
+        ]
+        if settings.osmSpeedFix, model.speedLimit != nil {
+            list.append(NavActionsPanel.Action(title: L("Tempolimit falsch"), symbol: "gauge.medium", tint: Theme.red) { [weak self] in
+                self?.model.speedSignTapped()
+            })
+        }
+        return list
+    }
+
+    private func navMoreActions() -> [NavActionsPanel.Action] {
+        var list = [
+            NavActionsPanel.Action(title: L("Auf der Route"), symbol: "magnifyingglass", tint: SysColor.blue) { [weak self] in self?.model.openAlongRoute() },
+            NavActionsPanel.Action(title: L("Ankunft teilen"), symbol: "square.and.arrow.up", tint: SysColor.blue) { [weak self] in self?.model.shareEta() },
+            NavActionsPanel.Action(title: settings.voiceEnabled ? L("Ansagen aus") : L("Ansagen an"),
+                                   symbol: settings.voiceEnabled ? "speaker.slash.fill" : "speaker.wave.2.fill", tint: SysColor.purple) { [weak self] in
+                guard let self = self else { return }
+                self.settings.voiceEnabled.toggle()
+            },
+            NavActionsPanel.Action(title: L("Head-up"), symbol: "rectangle.on.rectangle", tint: SysColor.green) { [weak self] in self?.showHeadUp() },
+        ]
+        if settings.musicButton {
+            list.append(NavActionsPanel.Action(title: L("Musik"), symbol: "music.note", tint: SysColor.pink) { [weak self] in self?.toggleMiniPlayer() })
+        }
+        if settings.weatherButton {
+            list.append(NavActionsPanel.Action(title: L("Wetter"), symbol: "cloud.sun.fill", tint: SysColor.cyan) { [weak self] in self?.toggleWeatherPill() })
+        }
+        return list
     }
 
     private func toggleWeatherPill() {
@@ -650,6 +753,22 @@ final class MainViewController: UIViewController {
             poiSheet = nil
         }
 
+        if let note = model.selectedNote, noteSheet == nil {
+            let controller = NoteViewController(model: model, note: note)
+            noteSheet = controller
+            presentSheet(controller, detents: [.medium, .large]) { [weak self] in
+                self?.model.selectedNote = nil
+            }
+        }
+
+        if let fix = model.speedFixEditor, speedFixSheet == nil {
+            let controller = SpeedFixViewController(model: model, fix: fix)
+            speedFixSheet = controller
+            presentSheet(controller, detents: [.large]) { [weak self] in
+                self?.model.speedFixEditor = nil
+            }
+        }
+
         if let pending = model.pendingFavorite, favoriteSheet == nil {
             let controller = FavoriteNameViewController(model: model, pending: pending)
             favoriteSheet = controller
@@ -727,6 +846,7 @@ final class MainViewController: UIViewController {
         case .markers: controller = MarkersViewController(model: model); detents = [.medium, .large]
         case .music: controller = MusicViewController(model: model); detents = [.medium, .large]
         case .traffic: controller = TrafficViewController(model: model); detents = [.medium, .large]
+        case .osm: controller = OsmViewController(model: model)
         }
         activeSheet = sheet
         let nav = presentSheet(controller, detents: detents) { [weak self] in
