@@ -12004,6 +12004,22 @@
         }
       }
     },
+    "Paket umbenennen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paket umbenennen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename package"
+          }
+        }
+      }
+    },
     "Park": {
       "localizations": {
         "de": {
@@ -16064,6 +16080,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Turquoise"
+          }
+        }
+      }
+    },
+    "Umbenennen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Umbenennen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename"
           }
         }
       }

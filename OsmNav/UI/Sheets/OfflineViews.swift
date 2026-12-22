@@ -246,6 +246,11 @@ final class OfflineMapsViewController: FormViewController {
         actions.append(menuAction(pack.hasRouting ? L("Routing-Daten aktualisieren") : L("Routing-Daten laden")) { [weak self] in
             self?.manager.refreshRoutingData(pack.context, fresh: true)
         })
+        actions.append(menuAction(L("Umbenennen")) { [weak self] in
+            self?.askText(L("Paket umbenennen"), message: nil, placeholder: L("Name"), initial: pack.context.name, action: L("Umbenennen")) { name in
+                self?.manager.rename(pack, to: name)
+            }
+        })
         actions.append(menuAction(L("Löschen"), destructive: true) { [weak self] in self?.manager.delete(pack) })
         presentActionSheet(makeMenu(pack.context.name, actions), from: source)
     }

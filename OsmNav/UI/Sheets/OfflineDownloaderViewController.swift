@@ -503,6 +503,11 @@ final class OfflineDownloaderViewController: UIViewController {
                 self?.manager.refreshRoutingData(pack.context, fresh: true)
             })
         }
+        actions.append(menuAction(L("Umbenennen")) { [weak self] in
+            self?.askText(L("Paket umbenennen"), message: nil, placeholder: L("Name"), initial: pack.context.name, action: L("Umbenennen")) { name in
+                self?.manager.rename(pack, to: name)
+            }
+        })
         actions.append(menuAction(L("Löschen"), destructive: true) { [weak self] in
             self?.confirm(L("„%@“ löschen?", pack.context.name), message: L("Karte, Suchdaten und Straßennetz dieses Pakets werden entfernt."),
                           action: L("Löschen"), sourceView: source) {
