@@ -389,8 +389,8 @@ private final class PreviewMapCanvas: UIView {
 
 /** Nachbau des App-Symbols (leuchtender Pfeil auf dunkelblauem Verlauf). */
 final class AppIconBadgeView: UIView {
-    private let gradient = CAGradientLayer()
-    private let arrow = UIImageView()
+    /** Das echte App-Symbol (Kopie als Bild „AppLogo“) — der frühere Nachbau wirkte eintönig. */
+    private let logo = UIImageView(image: UIImage(named: "AppLogo"))
     private let snow = CAShapeLayer()
     private let snowClip = CALayer()
     private let badge = UILabel()
@@ -400,18 +400,10 @@ final class AppIconBadgeView: UIView {
     init(size: CGFloat) {
         side = size
         super.init(frame: .zero)
-        gradient.colors = [UIColor(hex: 0x123A6B).cgColor, UIColor(hex: 0x071A33).cgColor]
-        gradient.cornerRadius = size * 0.23
-        layer.addSublayer(gradient)
-        arrow.image = Icon.image("location.north.fill", size: size * 0.5, weight: .bold)
-        arrow.tintColor = UIColor(hex: 0xBFF3FF)
-        arrow.contentMode = .center
-        arrow.transform = CGAffineTransform(rotationAngle: 20 * .pi / 180)
-        arrow.layer.shadowColor = UIColor(hex: 0x7FE7FF).cgColor
-        arrow.layer.shadowOpacity = 0.8
-        arrow.layer.shadowRadius = size * 0.06
-        arrow.layer.shadowOffset = .zero
-        addSubview(arrow)
+        logo.contentMode = .scaleAspectFill
+        logo.layer.cornerRadius = size * 0.2237
+        logo.layer.masksToBounds = true
+        addSubview(logo)
         snow.fillColor = UIColor.white.cgColor
         snow.shadowColor = UIColor.black.cgColor
         snow.shadowOpacity = 0.15
@@ -436,9 +428,7 @@ final class AppIconBadgeView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        gradient.frame = bounds
-        arrow.bounds = bounds
-        arrow.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        logo.frame = bounds
         snowClip.frame = bounds
         snow.frame = bounds
         snow.path = Self.snowPath(in: bounds)
