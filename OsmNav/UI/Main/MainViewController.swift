@@ -433,6 +433,7 @@ final class MainViewController: UIViewController {
             // iPhone 6/6s schaffen 60 fps mit 3D-Gebäuden nicht gleichmäßig → dort bei 60 fps ohne.
             buildings3D: settings.buildings3D && !(settings.glassFps >= 60 && GlassDevice.detected.isLowEnd),
             busStops: settings.busStops,
+            railStops: settings.railStops,
             routeColor: settings.routeHex,
             puckColor: settings.puckHex,
             osmRotatable: settings.osmRotatable

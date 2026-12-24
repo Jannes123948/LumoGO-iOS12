@@ -122,6 +122,7 @@ final class SettingsViewController: SettingsPage {
                     page.toggle(L("3D-Ansicht beim App-Start"), "view.3d", SysColor.blue, \.start3D),
                     page.toggle(L("3D-Gebäude"), "building.2.fill", SysColor.brown, \.buildings3D),
                     page.toggle(L("Bushaltestellen"), "bus.fill", SysColor.green, \.busStops),
+                    page.toggle(L("Bahn- & Straßenbahn-Haltestellen"), "tram.fill", SysColor.purple, \.railStops),
                     page.toggle(L("Straßennamen hervorheben"), "textformat.size", SysColor.indigo, \.emphasizeStreetNames),
                     page.toggle(L("Autobahnen breiter zeichnen"), "road.lanes", SysColor.orange, \.widerMotorways),
                     page.toggle(L("Kompass-Knopf"), "safari.fill", SysColor.red, \.showCompassButton),
