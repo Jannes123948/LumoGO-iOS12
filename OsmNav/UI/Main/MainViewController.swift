@@ -103,7 +103,14 @@ final class MainViewController: UIViewController {
     // Schwebend
     private let floatingRoadPill = RoadNamePill()
     private var floatingRoadY: NSLayoutConstraint!
-    private var floatingRoadFraction: CGFloat = 0.5
+    private var floatingRoadWidth: NSLayoutConstraint!
+    /** true = unter dem Pfeil (Navigation), false = unten zwischen den Knöpfen. */
+    private var floatingRoadUnderPuck = false
+    private var floatingRoadCenterY: CGFloat {
+        floatingRoadUnderPuck
+            ? view.bounds.height * CGFloat(MapController.puckLowScreenFraction) + MapController.puckLabelOffset + 18
+            : view.bounds.height - view.safeAreaInsets.bottom - 8 - 24
+    }
     private let toastLabel = UILabel()
     private let toastBox = UIView()
 
@@ -284,9 +291,10 @@ final class MainViewController: UIViewController {
         view.addSubview(floatingRoadPill)
         floatingRoadPill.translatesAutoresizingMaskIntoConstraints = false
         floatingRoadY = floatingRoadPill.centerYAnchor.constraint(equalTo: view.topAnchor)
+        floatingRoadWidth = floatingRoadPill.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -120)
         NSLayoutConstraint.activate([
             floatingRoadPill.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            floatingRoadPill.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -120),
+            floatingRoadWidth,
             floatingRoadY,
         ])
         floatingRoadPill.isHidden = true
@@ -311,7 +319,7 @@ final class MainViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        floatingRoadY.constant = view.bounds.height * floatingRoadFraction + MapController.puckLabelOffset + 18
+        floatingRoadY.constant = floatingRoadCenterY
         toastBox.layer.cornerRadius = toastBox.bounds.height / 2
         // Breitenvorgabe für den mehrzeiligen Text (sonst unter iOS 12 ein Buchstabe je Zeile).
         let toastWidth = view.bounds.width - 40 - 32
@@ -408,9 +416,9 @@ final class MainViewController: UIViewController {
     /** Pfeil steht fest unten im Bild → Namensleiste direkt darunter; sonst über der Ankunftsleiste. */
     private var roadNameUnderPuck: Bool { settings.navPuckLow && model.followEnabled }
 
-    /** Namensleiste ohne Navigation: nur solange die Karte dem Pfeil folgt (Pfeil in der Bildmitte). */
+    /** Namensleiste ohne Navigation: nur solange die Karte dem Pfeil folgt. */
     private var freeRoadName: String? {
-        guard !model.navigationActive, settings.roadNameFreeMode, model.followEnabled, model.waypoints.isEmpty,
+        guard !model.navigationActive, !model.notePicking, settings.roadNameFreeMode, model.followEnabled, model.waypoints.isEmpty,
               !model.showSearchResults else { return nil }
         return model.freeRoadName
     }
@@ -604,14 +612,16 @@ final class MainViewController: UIViewController {
         var name: String?
         if nav, roadNameUnderPuck, let road = model.hud.roadName {
             name = road
-            floatingRoadFraction = CGFloat(MapController.puckLowScreenFraction)
+            floatingRoadUnderPuck = true
         } else if let road = freeRoadName {
             name = road
-            floatingRoadFraction = 0.5
+            // Ohne Navigation steht der Pfeil in der Bildmitte — das Schild dort störte (Nutzermeldung).
+            floatingRoadUnderPuck = false
         }
         if let name = name {
             floatingRoadPill.update(name: name, settings: settings)
-            floatingRoadY.constant = view.bounds.height * floatingRoadFraction + MapController.puckLabelOffset + 18
+            floatingRoadY.constant = floatingRoadCenterY
+            floatingRoadWidth.constant = floatingRoadUnderPuck ? -120 : -180
         }
         floatingRoadPill.setVisible(name != nil)
     }
