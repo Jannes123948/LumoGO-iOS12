@@ -208,6 +208,27 @@ final class AppSettings {
     @Live var buildings3D: Bool { didSet { defaults.set(buildings3D, forKey: "buildings_3d") } }
     @Live var busStops: Bool { didSet { defaults.set(busStops, forKey: "bus_stops") } }
     @Live var railStops: Bool { didSet { defaults.set(railStops, forKey: "rail_stops") } }
+    /** Falschfahrer-Warnung (gegen die Einbahnrichtung, OpenStreetMap). */
+    @Live var wrongWayWarning: Bool { didSet { defaults.set(wrongWayWarning, forKey: "wrong_way_warning") } }
+    /** Kurz vor dem Ziel Parkplätze vorschlagen, danach zu Fuß weiterführen. */
+    @Live var destinationParking: Bool { didSet { defaults.set(destinationParking, forKey: "destination_parking") } }
+    /** Fahrzeugmaße (Wohnmobil, Anhänger) bei der Route beachten. */
+    @Live var vehicleProfile: Bool { didSet { defaults.set(vehicleProfile, forKey: "vehicle_profile") } }
+    /** Maße in Metern, Gewicht in Tonnen. */
+    @Live var vehicleHeight: Double { didSet { defaults.set(vehicleHeight, forKey: "vehicle_height") } }
+    @Live var vehicleWidth: Double { didSet { defaults.set(vehicleWidth, forKey: "vehicle_width") } }
+    @Live var vehicleLength: Double { didSet { defaults.set(vehicleLength, forKey: "vehicle_length") } }
+    @Live var vehicleWeight: Double { didSet { defaults.set(vehicleWeight, forKey: "vehicle_weight") } }
+    /** Regenradar (Deutscher Wetterdienst) auf der Karte. */
+    @Live var rainRadar: Bool { didSet { defaults.set(rainRadar, forKey: "rain_radar") } }
+    /** Kontakte mit Adresse in der Suche (fragt beim Einschalten nach der Erlaubnis). */
+    @Live var contactSearch: Bool { didSet { defaults.set(contactSearch, forKey: "contact_search") } }
+    /** Eigene Listen („Urlaub 2027“) mit Route durch alle Orte. */
+    @Live var placeListsEnabled: Bool { didSet { defaults.set(placeListsEnabled, forKey: "place_lists") } }
+    /** Tempo-Verlauf in den Fahrtdetails. */
+    @Live var tripSpeedChart: Bool { didSet { defaults.set(tripSpeedChart, forKey: "trip_speed_chart") } }
+    /** Jahresrückblick im Fahrtenbuch. */
+    @Live var yearReview: Bool { didSet { defaults.set(yearReview, forKey: "year_review") } }
     @Live var widerMotorways: Bool { didSet { defaults.set(widerMotorways, forKey: "wider_motorways") } }
     @Live var poiTapEnabled: Bool { didSet { defaults.set(poiTapEnabled, forKey: "poi_tap") } }
     /** Favoriten mit ihrem Symbol auf der Karte zeigen. */
@@ -324,7 +345,10 @@ final class AppSettings {
     @Live var lockScreenMode: LockScreenMode { didSet { defaults.set(lockScreenMode.rawValue, forKey: "lock_screen_mode") } }
     /** Eigener OpenRouteService-Schlüssel für „Meiden“ (unter iOS 12/13 der einzige Weg, siehe RouteAvoid.swift). */
     @Live var orsKey: String { didSet { defaults.set(orsKey, forKey: OpenRouteServiceClient.keyDefaultsKey) } }
-    var avoidOptions: RouteAvoidOptions { RouteAvoidOptions(tolls: avoidTolls, motorways: avoidMotorways, ferries: avoidFerries) }
+    var avoidOptions: RouteAvoidOptions {
+        RouteAvoidOptions(tolls: avoidTolls, motorways: avoidMotorways, ferries: avoidFerries,
+                          vehicle: vehicleProfile ? VehicleDimensions(height: vehicleHeight, width: vehicleWidth, length: vehicleLength, weight: vehicleWeight) : nil)
+    }
     /** Wetter entlang der Route im Routen-Panel (Open-Meteo). */
     @Live var routeWeather: Bool { didSet { defaults.set(routeWeather, forKey: "route_weather") } }
     /** Wetter-Knopf rechts auf der Karte (hier jetzt/in 1 Stunde + auf der Strecke). */
@@ -476,6 +500,18 @@ final class AppSettings {
         buildings3D = defaults.object(forKey: "buildings_3d") as? Bool ?? true
         busStops = defaults.object(forKey: "bus_stops") as? Bool ?? false
         railStops = defaults.object(forKey: "rail_stops") as? Bool ?? true
+        wrongWayWarning = defaults.object(forKey: "wrong_way_warning") as? Bool ?? true
+        destinationParking = defaults.object(forKey: "destination_parking") as? Bool ?? true
+        vehicleProfile = defaults.object(forKey: "vehicle_profile") as? Bool ?? false
+        vehicleHeight = defaults.object(forKey: "vehicle_height") as? Double ?? 3.0
+        vehicleWidth = defaults.object(forKey: "vehicle_width") as? Double ?? 2.3
+        vehicleLength = defaults.object(forKey: "vehicle_length") as? Double ?? 7.0
+        vehicleWeight = defaults.object(forKey: "vehicle_weight") as? Double ?? 3.5
+        rainRadar = defaults.object(forKey: "rain_radar") as? Bool ?? false
+        contactSearch = defaults.object(forKey: "contact_search") as? Bool ?? false
+        placeListsEnabled = defaults.object(forKey: "place_lists") as? Bool ?? true
+        tripSpeedChart = defaults.object(forKey: "trip_speed_chart") as? Bool ?? true
+        yearReview = defaults.object(forKey: "year_review") as? Bool ?? true
         widerMotorways = defaults.object(forKey: "wider_motorways") as? Bool ?? true
         poiTapEnabled = defaults.object(forKey: "poi_tap") as? Bool ?? true
         favoritesOnMap = defaults.object(forKey: "favorites_on_map") as? Bool ?? true
@@ -663,6 +699,18 @@ final class AppSettings {
         buildings3D = true
         busStops = false
         railStops = true
+        wrongWayWarning = true
+        destinationParking = true
+        vehicleProfile = false
+        vehicleHeight = 3.0
+        vehicleWidth = 2.3
+        vehicleLength = 7.0
+        vehicleWeight = 3.5
+        rainRadar = false
+        contactSearch = false
+        placeListsEnabled = true
+        tripSpeedChart = true
+        yearReview = true
         widerMotorways = true
         poiTapEnabled = true
         favoritesOnMap = true

@@ -17,6 +17,7 @@ final class SearchPanelView: PassThroughView, UITextFieldDelegate {
     private let waypoints: WaypointsCard
     private let returnChip = ReturnTripChipView()
     private var shownResults: [SearchResult] = []
+    private var shownContacts: [ContactHit] = []
     private var lastFocused = false
 
     init(model: AppModel, onOpenDownloads: @escaping () -> Void) {
@@ -108,11 +109,13 @@ final class SearchPanelView: PassThroughView, UITextFieldDelegate {
         }
 
         resultsCard.isHidden = !model.showSearchResults
-        if model.showSearchResults, model.searchResults != shownResults {
+        if model.showSearchResults, model.searchResults != shownResults || model.contactResults != shownContacts {
             shownResults = model.searchResults
+            shownContacts = model.contactResults
             rebuildResults()
         }
         for case let row as SearchResultRow in resultsStack.arrangedSubviews { row.applyTheme() }
+        for case let row as ContactResultRow in resultsStack.arrangedSubviews { row.applyTheme() }
         waypoints.isHidden = model.showSearchResults || model.waypoints.isEmpty
         if !waypoints.isHidden { waypoints.refresh() }
         if !model.showSearchResults, model.waypoints.isEmpty, !model.searchFocused, let start = model.returnTripOffer {
@@ -125,6 +128,12 @@ final class SearchPanelView: PassThroughView, UITextFieldDelegate {
 
     private func rebuildResults() {
         resultsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for hit in shownContacts {
+            resultsStack.addArrangedSubview(ContactResultRow(hit: hit) { [weak self] in
+                self?.field.resignFirstResponder()
+                self?.model.selectContact(hit)
+            })
+        }
         for result in shownResults {
             let row = SearchResultRow(result: result, select: { [weak self] in
                 self?.field.resignFirstResponder()
@@ -164,6 +173,53 @@ final class SearchPanelView: PassThroughView, UITextFieldDelegate {
         model.submitSearch()
         return true
     }
+}
+
+/** Kontakt mit Adresse über den Suchergebnissen. */
+private final class ContactResultRow: UIControl {
+    private let icon = makeIcon("person.crop.circle.fill", size: 20)
+    private let nameLabel = makeLabel(font: Theme.system(15, .semibold))
+    private let addressLabel = makeLabel(font: Theme.font(.caption1))
+    private let divider = UIView()
+    private let select: () -> Void
+
+    init(hit: ContactHit, select: @escaping () -> Void) {
+        self.select = select
+        super.init(frame: .zero)
+        nameLabel.text = hit.label.map { "\(hit.name) · \($0)" } ?? hit.name
+        addressLabel.text = hit.address
+        icon.setContentHuggingPriority(.required, for: .horizontal)
+        let row = HStack([icon, VStack([nameLabel, addressLabel], spacing: 1)], spacing: 10)
+        row.isUserInteractionEnabled = false
+        addSubview(row)
+        row.pin(to: self, insets: UIEdgeInsets(top: 10, left: 14, bottom: 10, right: 14))
+        addSubview(divider)
+        divider.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            divider.leadingAnchor.constraint(equalTo: leadingAnchor),
+            divider.trailingAnchor.constraint(equalTo: trailingAnchor),
+            divider.bottomAnchor.constraint(equalTo: bottomAnchor),
+            divider.heightAnchor.constraint(equalToConstant: 1 / UIScreen.main.scale),
+        ])
+        addTarget(self, action: #selector(tapped), for: .touchUpInside)
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+        accessibilityLabel = "\(nameLabel.text ?? ""), \(hit.address)"
+        applyTheme()
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var isHighlighted: Bool { didSet { backgroundColor = isHighlighted ? Theme.fill : .clear } }
+
+    func applyTheme() {
+        icon.tintColor = Theme.tint
+        nameLabel.textColor = Theme.label
+        addressLabel.textColor = Theme.secondaryLabel
+        divider.backgroundColor = Theme.separator
+    }
+
+    @objc private func tapped() { select() }
 }
 
 /** Eine Zeile der Suchergebnisse: Name, ggf. Spritpreis, Stern. */

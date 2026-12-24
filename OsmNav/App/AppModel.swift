@@ -51,6 +51,8 @@ final class AppModel {
     @Live var searchText = "" { didSet { onSearchTextChanged() } }
     @Live var searchResults: [SearchResult] = []
     @Live var showSearchResults = false
+    /** Kontakte mit Adresse zum Suchtext (nur wenn eingeschaltet und erlaubt). */
+    @Live private(set) var contactResults: [ContactHit] = []
     @Live var searchFocused = false { didSet { if searchFocused { showRecentSearchesIfEmpty() } } }
     private var searchTask: Job?
     private var suppressSearch = false
@@ -135,6 +137,36 @@ final class AppModel {
     @Live var selectedMarker: MapMarker?
     private var curveHazards: [HazardOnRoute] = []
     private var announcedHazards = Set<String>()
+
+    // Falschfahrer-Warnung
+    @Live private(set) var wrongWay = false
+    private var wrongWayDetector = WrongWayDetector()
+    private var oneWays: [OneWaySegment] = []
+    private var twoWays: [(LatLon, LatLon)] = []
+    private var wayCenter: LatLon?
+    private var wayQueriedAt = Date.distantPast
+    private var wayTask: Job?
+    private var wrongWayAnnouncedAt = Date.distantPast
+    private var wrongWayLastHit = Date.distantPast
+
+    // Parken am Ziel
+    struct ParkingOffer: Equatable {
+        let spots: [ParkingSpot]
+        let destination: Waypoint
+    }
+    @Live private(set) var parkingOffer: ParkingOffer?
+    private var parkingAsked = false
+    /** Eigentliches Ziel, während ein Parkplatz angesteuert wird (danach zu Fuß weiter). */
+    private var walkTarget: Waypoint?
+    /** Läuft „zu Fuß vom Parkplatz zum Ziel“ (nicht zum Auto). */
+    private var walkingToDestination = false
+
+    // Regenradar
+    /** Zeitpunkt des gezeigten Radarbilds, nil = keins. */
+    @Live private(set) var rainRadarTime: Date?
+    @Live private(set) var rainRadarLoading = false
+    private var rainTask: Job?
+    private var rainTimer: Timer?
 
     // Verkehrslage (Autobahn GmbH)
     /** Geladene Meldungen für die aktuelle Route (nil = keine/lädt/abgeschaltet). */
@@ -291,6 +323,7 @@ final class AppModel {
 
     func start() {
         location.start()
+        if settings.rainRadar { rainRadarSettingChanged() }
         // Ohne neue Fixes (Stillstand, z.B. an der Ampel) bliebe sonst die letzte Geschwindigkeit
         // stehen — nach 4 s ohne Fix gilt 0 km/h.
         speedWatchdog?.invalidate()
@@ -320,6 +353,7 @@ final class AppModel {
         if suppressSearch { return }
         searchTask?.cancel()
         let query = searchText.trimmingCharacters(in: .whitespaces)
+        updateContactResults(query)
         if query.count < 2 {
             searching = false
             showRecentSearchesIfEmpty()
@@ -328,7 +362,7 @@ final class AppModel {
         if let cached = searchCache[searchCacheKey(query)], Date().timeIntervalSince(cached.at) < 600 {
             searching = false
             searchResults = cached.results
-            showSearchResults = !cached.results.isEmpty
+            showSearchResults = !cached.results.isEmpty || !contactResults.isEmpty
             return
         }
         searching = true
@@ -368,7 +402,7 @@ final class AppModel {
         onMain { searching = true }
         defer { onMain { if !Job.isCancelled { searching = false } } }
         do {
-            let result = try SearchFetcher.search(query, near: near) { [weak self] partial in
+            let result = try SearchFetcher.search(query, near: near, typing: !showErrors) { [weak self] partial in
                 // Nominatim-Treffer sofort zeigen, die Marken-/POI-Suche kommt danach dazu.
                 onMain {
                     guard let self, !Job.isCancelled, !partial.isEmpty, self.isStillSearching(query, explicit: showErrors) else { return }
@@ -398,13 +432,50 @@ final class AppModel {
             // (Karte angetippt, Ziel gewählt) darf sie nicht wieder aufmachen.
             guard isStillSearching(query, explicit: showErrors) else { return }
             searchResults = result.results
-            showSearchResults = !result.results.isEmpty
-            if result.results.isEmpty && showErrors { showToast(L("Keine Ergebnisse gefunden.")) }
+            showSearchResults = !result.results.isEmpty || !contactResults.isEmpty
+            if result.results.isEmpty && contactResults.isEmpty && showErrors { showToast(L("Keine Ergebnisse gefunden.")) }
             if result.usedOfflineSearch { showToast(L("Treffer aus den Offline-Daten (heruntergeladene Kartenpakete).")) }
         }
     }
 
+    private func updateContactResults(_ query: String) {
+        guard settings.contactSearch, query.count >= 2 else {
+            if !contactResults.isEmpty { contactResults = [] }
+            return
+        }
+        Job.run { [weak self] in
+            let hits = ContactSearch.search(query)
+            onMain {
+                guard let self, self.searchText.trimmingCharacters(in: .whitespaces) == query, !self.suppressSearch else { return }
+                self.contactResults = hits
+                if !hits.isEmpty { self.showSearchResults = true }
+            }
+        }
+    }
+
+    /** Kontakt gewählt: erst jetzt geht dessen Adresse (ohne Namen) an die Ortssuche. */
+    func selectContact(_ hit: ContactHit) {
+        clearSearch()
+        let near = currentPosition ?? map.centerPoint
+        Job.run { [weak self] in
+            var place = (try? PhotonClient.search(hit.address, near: near))?.first
+            if place == nil { place = (try? NominatimClient.search(hit.address, near: near))?.first }
+            if place == nil { place = OfflinePlacesStore.shared.search(hit.address, near: near).first }
+            let found = place
+            onMain {
+                guard let self else { return }
+                guard let found else {
+                    self.alertMessage = L("Die Adresse von %@ wurde nicht gefunden: %@", hit.name, hit.address)
+                    return
+                }
+                self.addDestination(found.point, label: "\(hit.name), \(hit.address)")
+                self.map.ease(center: found.point, zoom: 15)
+            }
+        }
+    }
+
     func selectSearchResult(_ result: SearchResult) {
+        contactResults = []
         // Preise veralten — im Verlauf nur den Ort merken.
         RecentSearchesStore.add(SearchResult(displayName: result.displayName, lat: result.lat, lon: result.lon,
                                              boundingBox: result.boundingBox))
@@ -439,6 +510,7 @@ final class AppModel {
         searchText = ""
         suppressSearch = false
         showSearchResults = false
+        contactResults = []
     }
 
     func searchNearby(_ category: NearbyCategory) {
@@ -446,6 +518,7 @@ final class AppModel {
             showToast(L("Standort noch nicht verfügbar."))
             return
         }
+        contactResults = []
         showToast(L("Suche in der Nähe …"))
         let hasFuelKey = !settings.tankerkoenigKey.trimmingCharacters(in: .whitespaces).isEmpty
         Job.run { [self] in
@@ -506,7 +579,7 @@ final class AppModel {
             onMain {
                 searchResults = results
                 showSearchResults = true
-                showToast(apiKey.trimmingCharacters(in: .whitespaces) == TankerkoenigClient.demoKey
+                showToast(TankerkoenigClient.isDemo(apiKey)
                           ? L("Demo-Schlüssel: Tankstellen echt, Preise nicht.") : L("Preise: Tankerkönig (MTS-K)"))
             }
             return true
@@ -837,6 +910,7 @@ final class AppModel {
                 }
                 if result.usedOfflineRouting { showToast(L("Offline-Route berechnet.")) }
                 if let note = result.avoidNote { showToast(note) }
+                if let warning = result.vehicleWarning { alertMessage = warning }
                 if startNavigationAfter { startNavigation() }
                 afterSuccess?()
             } catch let error as OfflineRoutingError {
@@ -965,7 +1039,7 @@ final class AppModel {
      */
     private func updateFuelPrice() {
         let key = settings.tankerkoenigKey.trimmingCharacters(in: .whitespaces)
-        guard settings.fuelCostEnabled, !key.isEmpty, key != TankerkoenigClient.demoKey,
+        guard settings.fuelCostEnabled, !key.isEmpty, !TankerkoenigClient.isDemo(key),
               Date().timeIntervalSince(fuelPriceFetchedAt) > 30 * 60, let center = currentPosition else { return }
         fuelPriceTask?.cancel()
         let fuelType = settings.fuelType
@@ -1111,7 +1185,7 @@ final class AppModel {
         freeRoadName = nil
         if wasNavigating {
             if profileBeforeWalk != nil {
-                if arrived {
+                if arrived, !walkingToDestination {
                     forgetParking()
                     showToast(L("Am Auto angekommen."))
                 }
@@ -1128,6 +1202,9 @@ final class AppModel {
             ReturnTripStore.clear()
         }
         navigatingBackToStart = false
+        parkingOffer = nil
+        parkingAsked = false
+        walkTarget = nil
         jamDetourTask?.cancel()
         jamDetourTask = nil
         jamDetourOffer = nil
@@ -1164,7 +1241,7 @@ final class AppModel {
     }
 
     private func logCompletedTrip() {
-        guard let route = lastRoute, let destination = waypoints.last?.label else { return }
+        guard let route = lastRoute, let destination = (walkTarget ?? waypoints.last)?.label else { return }
         let duration = Date().timeIntervalSince(navigationStart)
         var trip = Trip(
             id: UUID().uuidString,
@@ -1210,7 +1287,7 @@ final class AppModel {
         // Höchstgeschwindigkeit nur aus gemessener Geschwindigkeit (GPS-Sprünge würden sonst Spitzen erzeugen).
         if let kmh, loc.speedAccuracy >= 0, loc.speedAccuracy < 3 { trackMaxKmh = max(trackMaxKmh, kmh) }
         let point = TrackPoint(lat: loc.coordinate.latitude, lon: loc.coordinate.longitude,
-                               time: loc.timestamp.timeIntervalSince1970, kmh: kmh)
+                               time: loc.timestamp.timeIntervalSince1970, kmh: kmh, limit: speedLimit?.kmhValue)
         if let last = trackPoints.last, GeoUtils.distanceMeters(last.point, point.point) < 10 { return }
         trackPoints.append(point)
     }
@@ -1229,6 +1306,7 @@ final class AppModel {
         }
         lastLocation = loc
         let raw = LatLon(loc.coordinate)
+        if !synthetic { updateWrongWay(loc, raw) }
 
         // "Auf die Straße setzen": während der Navigation auf die Route projizieren, sonst über
         // OSRMs nearest-Dienst. Für Re-Routing bleibt die rohe Position maßgeblich.
@@ -1289,6 +1367,7 @@ final class AppModel {
         updateHud(display, tracker)
         updateSpeed(display, loc)
         updateGuidanceExtras(display, tracker, speedMps: max(loc.speed, 0))
+        updateDestinationParking(display, tracker)
         if !synthetic, loc.horizontalAccuracy >= 0, loc.horizontalAccuracy <= 35 {
             // Grundlage für den Tunnel-Modus: nur genaue Fixes auf der Route.
             lastGoodFix = tracker.distanceFromRoute(raw) <= 30
@@ -1301,10 +1380,16 @@ final class AppModel {
         }
 
         if tracker.isFinished && tracker.distanceToNextManeuver(display) < 15 {
-            say(profileBeforeWalk != nil ? L("Sie sind an Ihrem Auto.") : L("Sie haben Ihr Ziel erreicht."),
-                clips: profileBeforeWalk != nil ? nil : ["msg.arrived"])
+            let atCar = profileBeforeWalk != nil && !walkingToDestination
+            let target = walkTarget
+            if target != nil {
+                say(L("Parkplatz erreicht. Weiter geht es zu Fuß zum Ziel."))
+            } else {
+                say(atCar ? L("Sie sind an Ihrem Auto.") : L("Sie haben Ihr Ziel erreicht."), clips: atCar ? nil : ["msg.arrived"])
+            }
             if profileBeforeWalk == nil { logCompletedTrip() }
             stopNavigation(arrived: true)
+            if let target { walkToDestination(target) }
             return
         }
 
@@ -1667,7 +1752,7 @@ final class AppModel {
                 guard !Job.isCancelled, self.navigationActive, self.lastRoute?.id == routeId else { return }
                 // Ohne Verlauf von OpenRouteService/Valhalla (Dienst nicht erreichbar, auf iOS 12 ohne
                 // Schlüssel) wäre es die alte Route durch den Stau.
-                guard let result, result.attribution != nil, let candidate = result.routes.first else {
+                guard let result, result.attribution != nil, result.vehicleWarning == nil, let candidate = result.routes.first else {
                     if force { self.say(L("Umfahrung gerade nicht möglich."), interrupt: true) }
                     return
                 }
@@ -2032,6 +2117,11 @@ final class AppModel {
                 let result = try outcome.get()
                 guard navigationActive, let raw = result.routes.first else { return }
                 installRerouted(request.finish(raw))
+                if let warning = result.vehicleWarning {
+                    alertMessage = warning
+                    say(warning)
+                    return
+                }
                 // Kein „Los geht's auf …“ mitten auf der Fahrt: die nächste Vorankündigung kommt von selbst.
                 say(L("Neue Route berechnet."), clips: ["msg.newroute"])
             } catch {
@@ -2679,6 +2769,152 @@ final class AppModel {
         return true
     }
 
+    // MARK: - Falschfahrer-Warnung
+
+    private func updateWrongWay(_ loc: CLLocation, _ raw: LatLon) {
+        guard settings.wrongWayWarning, settings.routingProfile == .car, profileBeforeWalk == nil else {
+            if wrongWay { wrongWay = false }
+            return
+        }
+        if wrongWay, Date().timeIntervalSince(wrongWayLastHit) > 6 { wrongWay = false }
+        guard loc.speed > 4, BearingFilter.isReliable(loc) else { return }
+        loadOneWaysIfNeeded(raw)
+        let result = wrongWayDetector.update(position: raw, course: loc.course, speedMps: loc.speed, accuracy: loc.horizontalAccuracy,
+                                             oneWays: oneWays, others: twoWays)
+        guard result.wrong else { return }
+        wrongWayLastHit = Date()
+        wrongWay = true
+        guard Date().timeIntervalSince(wrongWayAnnouncedAt) > 12 else { return }
+        wrongWayAnnouncedAt = Date()
+        UINotificationFeedbackGenerator().notificationOccurred(.error)
+        say(result.motorway ? L("Achtung! Du fährst in die falsche Richtung. Fahr sofort an den Rand, schalte den Warnblinker ein und ruf die 112.")
+            : L("Achtung! Du fährst entgegen der Einbahnstraße."), interrupt: true, force: true)
+    }
+
+    /** Straßen der Umgebung aus OpenStreetMap; neu nach 600 m (Autobahnen reichen weiter voraus). */
+    private func loadOneWaysIfNeeded(_ raw: LatLon) {
+        if let center = wayCenter, GeoUtils.distanceMeters(center, raw) < 600 { return }
+        guard wayTask == nil, Date().timeIntervalSince(wayQueriedAt) > 15, NetworkPolicy.allowsAppRequests else { return }
+        wayQueriedAt = Date()
+        wayTask = Job.run { [weak self] in
+            let result = try? OneWayClient.fetch(around: raw)
+            onMain {
+                guard let self else { return }
+                self.wayTask = nil
+                guard let result else { return }
+                self.oneWays = result.oneWays
+                self.twoWays = result.others
+                self.wayCenter = raw
+            }
+        }
+    }
+
+    // MARK: - Parken am Ziel
+
+    /** Auf der letzten Etappe ≈ 1,5 km vor dem Ziel einmal Parkplätze in Laufweite suchen. */
+    private func updateDestinationParking(_ position: LatLon, _ tracker: RouteProgressTracker) {
+        guard settings.destinationParking, !parkingAsked, walkTarget == nil, activeTour == nil, profileBeforeWalk == nil,
+              settings.routingProfile == .car, let destination = waypoints.last,
+              waypointOffset + tracker.currentLegIndex() >= waypoints.count - 1, (lastRoute?.distance ?? 0) > 2500 else { return }
+        let remaining = tracker.remainingDistance(position)
+        guard remaining < 1500, remaining > 200 else { return }
+        parkingAsked = true
+        // Zu Hause weiß man, wo man parkt.
+        if let home = FavoritesStore.home(), GeoUtils.distanceMeters(home.point, destination.point) < 150 { return }
+        Job.run { [weak self] in
+            guard let spots = try? DestinationParkingClient.fetch(near: destination.point), let first = spots.first,
+                  first.walkMeters > 60 else { return }
+            onMain {
+                guard let self, self.navigationActive, self.walkTarget == nil, self.waypoints.last?.id == destination.id else { return }
+                self.parkingOffer = ParkingOffer(spots: spots, destination: destination)
+                self.say(L("Parkplätze am Ziel gefunden."))
+            }
+        }
+    }
+
+    func declineParkingOffer() { parkingOffer = nil }
+
+    func acceptParkingOffer(_ spot: ParkingSpot) {
+        guard let offer = parkingOffer, navigationActive, let tracker, !waypoints.isEmpty, let loc = lastLocation else { return }
+        parkingOffer = nil
+        walkTarget = offer.destination
+        waypoints[waypoints.count - 1] = Waypoint(point: spot.point, label: spot.name)
+        refreshDestinationMarkers()
+        reroute(from: LatLon(loc.coordinate), legIndex: tracker.currentLegIndex(), announce: false)
+    }
+
+    private func walkToDestination(_ target: Waypoint) {
+        clearSearch()
+        waypoints = []
+        addDestination(target.point, label: target.label)
+        profileBeforeWalk = settings.routingProfile
+        walkingToDestination = true
+        settings.routingProfile = .foot
+        calculateRoute(startNavigationAfter: true)
+    }
+
+    // MARK: - Listen
+
+    /** Route durch alle Orte einer Liste (Reihenfolge der Liste, „Reihenfolge optimieren“ steht im Panel). */
+    func loadPlaceList(_ list: PlaceList) {
+        guard !list.places.isEmpty else { return }
+        if navigationActive { stopNavigation() }
+        clearSearch()
+        waypoints = list.places.map { Waypoint(point: $0.point, label: $0.label) }
+        waypointsChanged()
+        followEnabled = false
+        calculateRoute()
+    }
+
+    func showPlace(_ place: SavedStop) {
+        followEnabled = false
+        map.ease(center: place.point, zoom: 15)
+    }
+
+    // MARK: - Regenradar
+
+    /** Einstellung geändert/App-Start: laden und alle 5 Minuten auffrischen bzw. ausblenden. */
+    func rainRadarSettingChanged() {
+        rainTimer?.invalidate()
+        rainTimer = nil
+        rainTask?.cancel()
+        rainTask = nil
+        rainRadarLoading = false
+        guard settings.rainRadar else {
+            rainRadarTime = nil
+            map.setRainRadar(nil)
+            return
+        }
+        loadRainRadar()
+        rainTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
+            self?.loadRainRadar()
+        }
+    }
+
+    private func loadRainRadar() {
+        guard settings.rainRadar, rainTask == nil, UIApplication.shared.applicationState != .background else { return }
+        let time = RainRadarClient.frameTime()
+        guard rainRadarTime != time else { return }
+        rainRadarLoading = true
+        rainTask = Job.run { [weak self] in
+            let image = try? RainRadarClient.image(at: time)
+            onMain {
+                guard let self, !Job.isCancelled else { return }
+                self.rainTask = nil
+                self.rainRadarLoading = false
+                if let image {
+                    self.rainRadarTime = time
+                    self.map.setRainRadar(image)
+                } else if self.rainRadarTime.map({ Date().timeIntervalSince($0) > 20 * 60 }) ?? true {
+                    // Altes Radarbild wäre irreführend.
+                    if self.rainRadarTime == nil { self.showToast(L("Regenradar gerade nicht erreichbar.")) }
+                    self.rainRadarTime = nil
+                    self.map.setRainRadar(nil)
+                }
+            }
+        }
+    }
+
     // MARK: - Parken
 
     private func refreshParkedCarMarker() {
@@ -2785,6 +3021,7 @@ final class AppModel {
     private func restoreWalkProfile() {
         guard let previous = profileBeforeWalk else { return }
         profileBeforeWalk = nil
+        walkingToDestination = false
         settings.routingProfile = previous
     }
 
