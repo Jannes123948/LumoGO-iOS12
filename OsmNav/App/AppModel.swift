@@ -167,6 +167,11 @@ final class AppModel {
     @Live private(set) var rainRadarLoading = false
     private var rainTask: Job?
     private var rainTimer: Timer?
+    private var rainRadarArea: RainRadarClient.Area?
+    private var rainAttemptAt = Date.distantPast
+    private var rainFailureShown = false
+    private var rainOutsideShown = false
+    private var rainAreaWork: DispatchWorkItem?
 
     // Verkehrslage (Autobahn GmbH)
     /** Geladene Meldungen für die aktuelle Route (nil = keine/lädt/abgeschaltet). */
@@ -1342,6 +1347,7 @@ final class AppModel {
 
         if !hasCenteredOnFirstFix {
             hasCenteredOnFirstFix = true
+            loadRainRadar()
             map.ease(center: display, zoom: 16, pitch: currentTilt(), duration: 0)
         }
         if pendingAutoNavigation {
@@ -2880,43 +2886,85 @@ final class AppModel {
 
     // MARK: - Regenradar
 
-    /** Einstellung geändert/App-Start: laden und alle 5 Minuten auffrischen bzw. ausblenden. */
+    /** Einstellung geändert/App-Start: laden und auffrischen bzw. ausblenden. */
     func rainRadarSettingChanged() {
         rainTimer?.invalidate()
         rainTimer = nil
-        rainTask?.cancel()
-        rainTask = nil
-        rainRadarLoading = false
+        rainFailureShown = false
+        rainOutsideShown = false
         guard settings.rainRadar else {
-            rainRadarTime = nil
-            map.setRainRadar(nil)
+            rainTask?.cancel()
+            rainTask = nil
+            rainRadarLoading = false
+            clearRainRadar()
             return
         }
-        loadRainRadar()
-        rainTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
+        reloadRainRadar()
+        // Kurzer Takt, geladen wird nur bei neuem 5-Minuten-Bild oder wenn man weit genug gefahren ist.
+        rainTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             self?.loadRainRadar()
         }
     }
 
+    /** Umkreis/Deutschland geändert — erst laden, wenn der Regler 1 s ruht. */
+    func rainRadarAreaChanged() {
+        guard settings.rainRadar else { return }
+        rainAreaWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.reloadRainRadar() }
+        rainAreaWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: work)
+    }
+
+    private func reloadRainRadar() {
+        rainTask?.cancel()
+        rainTask = nil
+        rainRadarLoading = false
+        rainAttemptAt = .distantPast
+        loadRainRadar()
+    }
+
+    private func clearRainRadar() {
+        rainRadarArea = nil
+        if rainRadarTime != nil { rainRadarTime = nil }
+        map.setRainRadar(nil)
+    }
+
     private func loadRainRadar() {
-        guard settings.rainRadar, rainTask == nil, UIApplication.shared.applicationState != .background else { return }
+        guard settings.rainRadar, rainTask == nil, UIApplication.shared.applicationState != .background,
+              Date().timeIntervalSince(rainAttemptAt) > 45 else { return }
+        let area: RainRadarClient.Area
+        if settings.rainRadarGermany {
+            area = .germany
+        } else {
+            guard let here = currentPosition else { return } // kommt mit dem ersten Standort
+            guard RainRadarClient.covers(here) else {
+                if !rainOutsideShown { showToast(L("Das Regenradar gibt es nur für Deutschland.")) }
+                rainOutsideShown = true
+                if rainRadarTime != nil { clearRainRadar() }
+                return
+            }
+            area = .around(here, radiusKm: settings.rainRadarRadius)
+        }
         let time = RainRadarClient.frameTime()
-        guard rainRadarTime != time else { return }
+        guard rainRadarTime != time || (rainRadarArea.map { area.needsReload(from: $0) } ?? true) else { return }
+        rainAttemptAt = Date()
         rainRadarLoading = true
         rainTask = Job.run { [weak self] in
-            let image = try? RainRadarClient.image(at: time)
+            let image = try? RainRadarClient.image(at: time, area: area)
             onMain {
                 guard let self, !Job.isCancelled else { return }
                 self.rainTask = nil
                 self.rainRadarLoading = false
                 if let image {
                     self.rainRadarTime = time
-                    self.map.setRainRadar(image)
+                    self.rainRadarArea = area
+                    self.rainFailureShown = false
+                    self.map.setRainRadar((image: image, bounds: area.bounds))
                 } else if self.rainRadarTime.map({ Date().timeIntervalSince($0) > 20 * 60 }) ?? true {
                     // Altes Radarbild wäre irreführend.
-                    if self.rainRadarTime == nil { self.showToast(L("Regenradar gerade nicht erreichbar.")) }
-                    self.rainRadarTime = nil
-                    self.map.setRainRadar(nil)
+                    if !self.rainFailureShown { self.showToast(L("Regenradar gerade nicht erreichbar.")) }
+                    self.rainFailureShown = true
+                    self.clearRainRadar()
                 }
             }
         }

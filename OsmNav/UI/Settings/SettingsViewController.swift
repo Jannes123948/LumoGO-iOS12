@@ -128,8 +128,12 @@ final class SettingsViewController: SettingsPage {
                     page.toggle(L("Kompass-Knopf"), "safari.fill", SysColor.red, \.showCompassButton),
                 ]))
             }
-            sections.append(FormSection(id: "rain", footer: L("Regen der letzten Minuten als Farbe auf der Karte, alle 5 Minuten neu. Nur Deutschland und nur online; das erste Bild kann bis zu einer Minute dauern. Quelle: Deutscher Wetterdienst."), [
+            sections.append(FormSection(id: "rain", footer: L("Regen der letzten Minuten als Farbe auf der Karte. Alle 5 Minuten kommt ein neues Bild, das Laden dauert meist 10 bis 40 Sekunden. Umkreis: rund um deinen Standort, die Karte wandert beim Fahren mit; dafür geht der ungefähre Standort an den Wetterdienst. Nur Deutschland und nur online. Quelle: Deutscher Wetterdienst."), [
                 page.toggle(L("Regenradar"), "cloud.rain.fill", SysColor.blue, \.rainRadar),
+                s.rainRadar ? page.toggle(L("Ganz Deutschland"), "map.fill", SysColor.teal, \.rainRadarGermany) : nil,
+                s.rainRadar && !s.rainRadarGermany
+                    ? FormRow.slider(L("Umkreis"), id: "rainRadius", value: s.bind(\.rainRadarRadius), in: 25...200, step: 5,
+                                     valueText: "\(Int(s.rainRadarRadius)) km") : nil,
             ]))
             sections.append(FormSection(id: "fps", footer: L("30 fps läuft gleichmäßig. 60 fps ist flüssiger, wenn das iPhone es schafft; auf dem iPhone 6/6s werden die 3D-Gebäude dann ausgeblendet, sonst ruckelt es."), [
                 page.picker(L("Bildrate"), "speedometer", SysColor.blue, options: [(L("30 fps (gleichmäßig)"), 30), (L("60 fps"), 60)], \.glassFps),

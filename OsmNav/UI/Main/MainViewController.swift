@@ -64,6 +64,7 @@ final class MainViewController: UIViewController {
     private weak var speedFixSheet: UIViewController?
     private var lastNotesKey: String?
     private var lastRainRadar: Bool?
+    private var lastRainArea: String?
     // Neues Design in der Navigation: Aktionsfeld über der Navi-Leiste.
     private let navActions = NavActionsPanel()
     private var navActionsShown = false
@@ -642,6 +643,9 @@ final class MainViewController: UIViewController {
         lastFavoritesOnMap = settings.favoritesOnMap
         if let last = lastRainRadar, last != settings.rainRadar { model.rainRadarSettingChanged() }
         lastRainRadar = settings.rainRadar
+        let rainArea = "\(settings.rainRadarGermany)|\(settings.rainRadarRadius)"
+        if let last = lastRainArea, last != rainArea { model.rainRadarAreaChanged() }
+        lastRainArea = rainArea
         let notesKey = "\(settings.osmNotesOnMap)"
         if let last = lastNotesKey, last != notesKey { model.reloadOsmNotes() }
         lastNotesKey = notesKey
