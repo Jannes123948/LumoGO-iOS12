@@ -376,6 +376,13 @@ final class FavoritesViewController: FormViewController {
             }))
         }
 
+        if model.settings.placeListsEnabled {
+            sections.append(FormSection(id: "placeLists", [
+                FormRow.link(L("Listen"), icon: FormIcon("list.bullet.rectangle.fill", SysColor.teal)) { [weak self] in
+                    self.map { PlaceListsViewController(model: $0.model) }
+                },
+            ]))
+        }
         if model.settings.calendarTrips {
             sections.append(calendar.section())
         }
@@ -616,6 +623,13 @@ final class TripHistoryViewController: FormViewController {
         var sections: [FormSection] = []
         if !trips.isEmpty {
             sections += stats.sections(trips: trips) { [weak self] in self?.reload() }
+            if model.settings.yearReview {
+                sections.append(FormSection(id: "yearReview", [
+                    FormRow.link(L("Jahresrückblick"), icon: FormIcon("sparkles", SysColor.purple)) { [weak self] in
+                        self.map { YearReviewViewController(trips: $0.trips) }
+                    },
+                ]))
+            }
         }
         if trips.isEmpty {
             sections.append(FormSection(id: "empty", [FormRow.plain(L("Noch keine Fahrten. Fahrten werden nur bei tatsächlicher Ankunft gespeichert — mit Strecke, wenn „Strecke aufzeichnen“ an ist (Einstellungen → Navigation)."), id: "none").with { $0.titleColor = Theme.secondaryLabel }]))

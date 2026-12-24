@@ -60,7 +60,7 @@ final class SettingsViewController: SettingsPage {
                 link(L("Datensicherung"), "externaldrive.fill", SysColor.cyan) { BackupSettingsPage(model: $0) },
                 link(L("Über LumoGo"), "info.circle.fill", SysColor.blue) { AboutViewController(model: $0) },
             ]),
-            FormSection(id: "reset", footer: L("Favoriten, Suchverlauf, Fahrtenbuch und Offline-Karten bleiben erhalten.\n\nKartendaten © OpenStreetMap-Mitwirkende · Kacheln: OpenFreeMap · Routing: OSRM · Meiden: © openrouteservice.org by HeiGIT, Valhalla (FOSSGIS) · Suche: Photon, Nominatim, Overpass · Wetter: Open-Meteo"), [
+            FormSection(id: "reset", footer: L("Favoriten, Suchverlauf, Fahrtenbuch und Offline-Karten bleiben erhalten.\n\nKartendaten © OpenStreetMap-Mitwirkende (ODbL) · Kacheln: OpenFreeMap © OpenMapTiles · Routing: OSRM · Meiden: © openrouteservice.org by HeiGIT, Valhalla (FOSSGIS) · Suche: Photon, Nominatim, Overpass · Höhen: Open-Elevation · Wetter: Weather data by Open-Meteo.com (CC BY 4.0) · Regenradar: Deutscher Wetterdienst (CC BY 4.0) · Spritpreise: Tankerkönig / MTS-K (CC BY 4.0) · Verkehr: Autobahn GmbH des Bundes"), [
                 FormRow.button(L("Alle Einstellungen zurücksetzen"), icon: FormIcon("arrow.counterclockwise", SysColor.gray), role: .destructive) { [weak self] in
                     self?.confirm(L("Alle Einstellungen auf Standard zurücksetzen?"), action: L("Zurücksetzen")) {
                         self?.settings.resetAll()
@@ -128,6 +128,9 @@ final class SettingsViewController: SettingsPage {
                     page.toggle(L("Kompass-Knopf"), "safari.fill", SysColor.red, \.showCompassButton),
                 ]))
             }
+            sections.append(FormSection(id: "rain", footer: L("Regen der letzten Minuten als Farbe auf der Karte, alle 5 Minuten neu. Nur Deutschland und nur online; das erste Bild kann bis zu einer Minute dauern. Quelle: Deutscher Wetterdienst."), [
+                page.toggle(L("Regenradar"), "cloud.rain.fill", SysColor.blue, \.rainRadar),
+            ]))
             sections.append(FormSection(id: "fps", footer: L("30 fps läuft gleichmäßig. 60 fps ist flüssiger, wenn das iPhone es schafft; auf dem iPhone 6/6s werden die 3D-Gebäude dann ausgeblendet, sonst ruckelt es."), [
                 page.picker(L("Bildrate"), "speedometer", SysColor.blue, options: [(L("30 fps (gleichmäßig)"), 30), (L("60 fps"), 60)], \.glassFps),
             ]))
@@ -387,6 +390,7 @@ final class SettingsViewController: SettingsPage {
                 FormSection(id: "plan", header: L("Planung"), [
                     page.link(L("Route"), "signpost.right.and.left.fill", SysColor.blue, value: s.routingProfile.label) { routePage($0) },
                     page.link(L("Route meiden"), "arrow.triangle.branch", SysColor.teal, value: avoid.isEmpty ? L("Aus") : avoid.joined(separator: ", ")) { avoidPage($0) },
+                    page.link(L("Fahrzeugprofil"), "box.truck.fill", SysColor.orange, value: s.vehicleProfile ? L("An") : L("Aus")) { vehiclePage($0) },
                     page.link(L("Spritkosten"), "eurosign.circle.fill", SysColor.green, value: s.fuelCostEnabled ? L("An") : L("Aus")) { fuelCostPage($0) },
                 ]),
                 FormSection(id: "lockScreen", footer: L("Mitteilung: kommt nur, wenn eine Abbiegung bevorsteht (ab 1 km), und wird bei jedem neuen Hinweis ersetzt; auf langen Geraden kommt nichts. Geht auch neben Musik; der Bildschirm geht dabei kurz an. Wie Musik-Player: Pfeil, Hinweis und Ankunft im Player-Feld, weckt den Bildschirm nicht — läuft beim Losfahren schon Musik, kommt stattdessen die Mitteilung (sonst würde die Musik angehalten)."), [
@@ -486,6 +490,32 @@ final class SettingsViewController: SettingsPage {
                     toggle(L("Rast- und Lkw-Parkplätze"), "parkingsign", SysColor.blue, \.trafficParking),
                 ]),
             ]
+        }
+    }
+
+    static func vehiclePage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Fahrzeugprofil"), model: model) { page in
+            let s = page.settings
+            func size(_ title: String, _ keyPath: ReferenceWritableKeyPath<AppSettings, Double>, _ range: ClosedRange<Double>,
+                      _ step: Double, _ unit: String) -> FormRow {
+                FormRow.stepper(title, value: s.bind(keyPath), in: range, step: step).with {
+                    $0.value = "\(FormatUtils.decimal(s[keyPath: keyPath], digits: 2)) \(unit)"
+                }
+            }
+            var rows = [page.toggle(L("Fahrzeugmaße beachten"), "box.truck.fill", SysColor.orange, \.vehicleProfile)]
+            if !OsrmClient.supportsTls13 {
+                rows.append(FormRow.plain(L("Auf diesem iOS geht das Fahrzeugprofil nicht: Der Valhalla-Server spricht nur TLS 1.3, das gibt es erst ab iOS 14."), id: "vehicleHint").with {
+                    $0.titleFont = Theme.font(.footnote)
+                    $0.titleColor = SysColor.red
+                })
+            }
+            if s.vehicleProfile {
+                rows += [size(L("Höhe"), \.vehicleHeight, 1.5...4.5, 0.05, "m"),
+                         size(L("Breite"), \.vehicleWidth, 1.5...3, 0.05, "m"),
+                         size(L("Länge"), \.vehicleLength, 3...19, 0.25, "m"),
+                         size(L("Gewicht"), \.vehicleWeight, 1...40, 0.25, "t")]
+            }
+            return [FormSection(id: "vehicle", footer: L("Für Wohnmobil, Transporter oder Anhänger: Die Route umfährt zu niedrige Brücken und zu enge Stellen, über 3,5 t auch Straßen mit Längen-, Gewichts- und Lkw-Beschränkung. Nur Profil Auto und nur online (Valhalla, FOSSGIS). Grundlage ist OpenStreetMap, dort fehlen Angaben. Verlass dich nie allein darauf: Es gelten immer die Schilder. Ging die Prüfung nicht, warnt LumoGo."), rows)]
         }
     }
 
@@ -590,6 +620,9 @@ final class SettingsViewController: SettingsPage {
                     page.toggle(L("Blitzer-Warnung"), "camera.fill", SysColor.gray, \.speedCameraWarnings),
                     page.toggle(L("Scharfe Kurven ansagen"), "arrow.turn.up.right", SysColor.red, \.curveWarnings),
                 ]),
+                FormSection(id: "wrongWay", footer: L("Fährst du auf einer Autobahn oder Einbahnstraße gegen die Richtung, warnt LumoGo groß und laut, auch ohne Navigation und bei ausgeschalteter Sprache. Braucht Internet und gutes GPS. Nur Profil Auto. Die Daten aus OpenStreetMap können falsch oder veraltet sein: Eine Warnung kann ausbleiben oder unnötig kommen."), [
+                    page.toggle(L("Falschfahrer-Warnung"), "minus.circle.fill", SysColor.red, \.wrongWayWarning),
+                ]),
                 FormSection(id: "sun", header: L("Sonne"), footer: L("Steht die Sonne tief (unter 15°) in Fahrtrichtung, erscheint ein Hinweis, und eine Ansage warnt (höchstens alle 20 Minuten). Berechnet aus Uhrzeit, Ort und Routenverlauf, geht auch offline; meldet das Routen-Wetter bedeckten Himmel oder Regen, kommt keine Warnung."), [
                     page.toggle(L("Blendung durch tiefe Sonne"), "sun.max.fill", SysColor.orange, \.sunGlareWarning),
                 ]),
@@ -617,8 +650,13 @@ final class SettingsViewController: SettingsPage {
                 FormSection(id: "parking", header: L("Parken"), footer: L("Kommst du mit dem Auto am Ziel an (oder beendest die Navigation kurz davor), merkt sich LumoGo, wo es steht: Auto-Symbol auf der Karte und Auto-Knopf links — mit Adresse, Notiz, Parkzeit-Erinnerung und „Zu Fuß hinführen“."), [
                     page.toggle(L("Parkplatz merken"), "car.fill", SysColor.blue, \.parkingMemory),
                 ]),
+                FormSection(id: "destinationParking", footer: L("Etwa 1,5 km vor dem Ziel schlägt LumoGo Parkplätze und Parkhäuser in Laufweite vor. Nimmst du einen an, führt die Navigation dorthin und danach zu Fuß weiter. Freie Plätze und Preise sind nicht bekannt (OpenStreetMap, nur online)."), [
+                    page.toggle(L("Parken am Ziel vorschlagen"), "parkingsign.circle.fill", SysColor.blue, \.destinationParking),
+                ]),
                 FormSection(id: "trips", header: L("Fahrtenbuch"), footer: L("Speichert bei Ankunft die gefahrene Strecke mit Ø- und Höchstgeschwindigkeit — im Fahrtenbuch mit Karte und als GPX-Datei teilbar."), [
                     page.toggle(L("Strecke aufzeichnen"), "point.topleft.down.curvedto.point.bottomright.up", SysColor.brown, \.recordTracks),
+                    page.toggle(L("Tempo-Verlauf"), "chart.xyaxis.line", SysColor.red, \.tripSpeedChart),
+                    page.toggle(L("Jahresrückblick"), "sparkles", SysColor.purple, \.yearReview),
                 ]),
             ]
         }
@@ -713,6 +751,21 @@ final class SettingsViewController: SettingsPage {
                     page.toggle(L("Orte auf der Karte antippbar"), "hand.tap.fill", SysColor.purple, \.poiTapEnabled),
                     page.toggle(L("„Geöffnet/Geschlossen“ in Listen"), "clock.fill", SysColor.green, \.showOpenStatus),
                     page.toggle(L("Favoriten auf der Karte"), "star.circle.fill", SysColor.orange, \.favoritesOnMap),
+                    page.toggle(L("Listen"), "list.bullet.rectangle.fill", SysColor.teal, \.placeListsEnabled),
+                ]),
+                FormSection(id: "contacts", footer: L("Namen wie „Oma“ in die Suche tippen und losfahren. Dein Adressbuch bleibt auf dem iPhone; erst wenn du einen Kontakt antippst, geht seine Adresse (ohne Namen) an die Ortssuche. Kontakte ohne Adresse erscheinen nicht."), [
+                    FormRow.toggle(L("Kontakte in der Suche"), id: "contactSearch", icon: FormIcon("person.crop.circle.fill", SysColor.blue),
+                                   isOn: page.settings.bind(\.contactSearch).onSet { [weak page] on in
+                                       guard on, !ContactSearch.isAllowed else { return }
+                                       ContactSearch.requestAccess { granted in
+                                           guard !granted else { return }
+                                           page?.settings.contactSearch = false
+                                           let alert = UIAlertController(title: L("Kein Zugriff auf Kontakte"),
+                                                                         message: L("Erlaube LumoGo den Zugriff in den iPhone-Einstellungen unter Datenschutz → Kontakte."), preferredStyle: .alert)
+                                           alert.addAction(UIAlertAction(title: L("OK"), style: .cancel))
+                                           page?.present(alert, animated: true)
+                                       }
+                                   }),
                 ]),
                 FormSection(id: "history", header: L("Suche"), [
                     page.toggle(L("Suchverlauf anzeigen"), "clock.arrow.circlepath", SysColor.blue, \.recentSearchesEnabled),
@@ -801,7 +854,6 @@ final class SettingsViewController: SettingsPage {
         var rows = [keyRow]
         if !hasKey {
             rows.append(FormRow.button(L("Kostenlosen Schlüssel holen")) { UIApplication.shared.open(TankerkoenigClient.signupURL) }.labelIcon("arrow.up.right.square"))
-            rows.append(FormRow.button(L("Zum Ausprobieren: Demo-Schlüssel")) { s.tankerkoenigKey = TankerkoenigClient.demoKey }.labelIcon("testtube.2"))
         }
         rows.append(page.picker(L("Sorte"), "fuelpump.fill", SysColor.green, options: FuelType.allCases.map { ($0.label, $0) }, \.fuelType).disabled(!hasKey))
         rows.append(page.toggle(L("Günstigste zuerst"), "eurosign.circle.fill", SysColor.blue, \.fuelSortByPrice).disabled(!hasKey))
@@ -812,7 +864,7 @@ final class SettingsViewController: SettingsPage {
                 $0.trailingView(key: "\(s.fuelType.rawValue)\(s.fuelPriceSign)") { FuelPriceView(type: s.fuelType, price: 1.739) }
             })
         }
-        return [FormSection(id: "fuelPrices", header: L("Spritpreise"), footer: L("„In der Nähe“ → Tankstelle zeigt dann die aktuellen Preise (10 km, nur Deutschland). Ohne Schlüssel: Tankstellen aus OpenStreetMap ohne Preise. Der Demo-Schlüssel liefert echte Tankstellen, aber Fantasiepreise. Daten: Tankerkönig / MTS-K, Lizenz CC BY 4.0."), rows)]
+        return [FormSection(id: "fuelPrices", header: L("Spritpreise"), footer: L("„In der Nähe“ → Tankstelle zeigt dann die aktuellen Preise (10 km, nur Deutschland). Ohne Schlüssel: Tankstellen aus OpenStreetMap ohne Preise. Daten: Tankerkönig / MTS-K, Lizenz CC BY 4.0."), rows)]
     }
 }
 

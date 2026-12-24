@@ -128,6 +128,7 @@ final class TripDetailViewController: FormViewController {
     private var points: [TrackPoint] = []
     private var gpxFile: URL?
     private var loaded = false
+    private var profile: SpeedProfile?
 
     init(trip: Trip, model: AppModel) {
         self.trip = trip
@@ -143,10 +144,12 @@ final class TripDetailViewController: FormViewController {
         let trip = self.trip
         Job.run {
             let points = TripTrackStore.load(tripId: trip.id)
+            let profile = SpeedProfile(points)
             let file = points.count >= 2 ? try? GPX.writeTemporaryFile(trip: trip, points: points) : nil
             DispatchQueue.main.async { [weak self] in
                 self?.points = points
                 self?.gpxFile = file
+                self?.profile = profile
                 self?.loaded = true
                 self?.reload()
             }
@@ -182,6 +185,27 @@ final class TripDetailViewController: FormViewController {
         if let cost = trip.fuelCost { rows.append(row(L("Spritkosten (geschätzt)"), FormatUtils.euro(cost))) }
         if let max = trip.maxKmh, max > 0 { rows.append(row(L("Höchstgeschwindigkeit"), L("%lld km/h", Int(max.rounded())))) }
         sections.append(FormSection(id: "values", rows))
+
+        if model.settings.tripSpeedChart, let profile = profile, profile.samples.count >= 2 {
+            let samples = profile.samples
+            var chartRows = [FormRow.custom(id: "speedChart", make: {
+                let chart = AreaLineChartView()
+                chart.size(height: 170)
+                chart.color = SysColor.blue
+                chart.showsYAxis = true
+                chart.yMin = 0
+                chart.yMax = max(samples.map(\.kmh).max() ?? 0, Double(samples.compactMap(\.limit).max() ?? 0)) * 1.05 + 1
+                chart.points = samples.map { (x: $0.km, y: $0.kmh) }
+                chart.highlight = { samples[$0].speeding }
+                chart.dots = samples.compactMap { sample in sample.limit.map { (x: sample.km, y: Double($0)) } }
+                return chart
+            }, update: { ($0 as? AreaLineChartView)?.setNeedsDisplay() })]
+            if profile.hasLimits { chartRows.append(row(L("Zu schnell gefahren"), FormatUtils.formatDistance(profile.speedingMeters))) }
+            sections.append(FormSection(id: "speed", header: L("Tempo-Verlauf"),
+                                        footer: profile.hasLimits
+                                            ? L("Rot: mehr als 3 km/h über dem Tempolimit aus OpenStreetMap (nicht überall bekannt, ohne Gewähr).")
+                                            : L("Für diese Fahrt sind keine Tempolimits gespeichert. Das geht erst bei neuen Fahrten."), chartRows))
+        }
 
         if let file = gpxFile {
             sections.append(FormSection(id: "gpx", footer: L("GPX lässt sich in Komoot, Strava, Google Earth & Co. öffnen."), [

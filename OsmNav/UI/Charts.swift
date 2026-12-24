@@ -10,6 +10,8 @@ final class AreaLineChartView: UIView {
     /** Rote Abschnitte (z.B. Tempo über dem Limit): Index-Bereiche in [points]. */
     var highlight: ((Int) -> Bool)?
     var highlightColor: UIColor = Theme.red
+    /** Kleine graue Punkte (z.B. Tempolimit), gleiche Achsen. */
+    var dots: [(x: Double, y: Double)] = [] { didSet { setNeedsDisplay() } }
     var showsYAxis = false
     var yAxisFormatter: (Double) -> String = { "\(Int($0.rounded()))" }
 
@@ -77,6 +79,11 @@ final class AreaLineChartView: UIView {
                 segment.lineCapStyle = .round
                 segment.stroke()
             }
+        }
+        Theme.secondaryLabel.setFill()
+        for dot in dots {
+            let p = pos(dot)
+            UIBezierPath(ovalIn: CGRect(x: p.x - 1, y: p.y - 1, width: 2, height: 2)).fill()
         }
     }
 }

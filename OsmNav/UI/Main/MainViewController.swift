@@ -29,6 +29,10 @@ final class MainViewController: UIViewController {
     private let hazardPill = HazardPillView()
     private lazy var hazardRow = hazardPill.centeredRow()
     private let jamBanner = JamDetourBannerView()
+    private let wrongWayBanner = WrongWayBannerView()
+    private let parkingBanner = ParkingOfferBannerView()
+    private let rainPill = PillView(blur: false)
+    private lazy var rainRow = rainPill.centeredRow()
     private let deadReckoningPill = PillView(blur: false)
     private lazy var deadReckoningRow = deadReckoningPill.centeredRow()
     private let sunGlarePill = PillView(blur: false)
@@ -59,6 +63,7 @@ final class MainViewController: UIViewController {
     private weak var noteSheet: UIViewController?
     private weak var speedFixSheet: UIViewController?
     private var lastNotesKey: String?
+    private var lastRainRadar: Bool?
     // Neues Design in der Navigation: Aktionsfeld über der Navi-Leiste.
     private let navActions = NavActionsPanel()
     private var navActionsShown = false
@@ -229,8 +234,10 @@ final class MainViewController: UIViewController {
 
         jamBanner.onAccept = { [weak self] in self?.model.acceptJamDetour() }
         jamBanner.onDecline = { [weak self] in self?.model.declineJamDetour() }
+        parkingBanner.onAccept = { [weak self] in self?.model.acceptParkingOffer($0) }
+        parkingBanner.onDecline = { [weak self] in self?.model.declineParkingOffer() }
         // Musik und Wetter immer unter der Suchleiste (in der Navigation unter dem Pfeil-Banner).
-        for view in [hud, hazardRow, jamBanner, sunGlareRow, deadReckoningRow, motorwayRow, searchPanel, miniPlayerRow, weatherPillRow, offlineRow, pickingRow,
+        for view in [wrongWayBanner, hud, hazardRow, jamBanner, parkingBanner, sunGlareRow, deadReckoningRow, motorwayRow, searchPanel, miniPlayerRow, weatherPillRow, rainRow, offlineRow, pickingRow,
                      topSpacer, bottomRow, etaBanner, roadRow, navActions, navBottomBar, notePickCard, routePanel] {
             column.addArrangedSubview(view)
         }
@@ -267,7 +274,7 @@ final class MainViewController: UIViewController {
         // Routen-Panel höchstens gut die Hälfte der Höhe, damit die Route auf der Karte sichtbar bleibt.
         routePanel.heightAnchor.constraint(lessThanOrEqualTo: column.heightAnchor, multiplier: 0.55).isActive = true
         // Alles, was nur zeitweise erscheint, startet unsichtbar — sonst stehen beim Start leere Balken da.
-        for view in [hud, miniPlayerRow, weatherPillRow, hazardRow, jamBanner, sunGlareRow, deadReckoningRow, motorwayRow, offlineRow, pickingRow,
+        for view in [wrongWayBanner, parkingBanner, rainRow, hud, miniPlayerRow, weatherPillRow, hazardRow, jamBanner, sunGlareRow, deadReckoningRow, motorwayRow, offlineRow, pickingRow,
                      etaBanner, roadRow, navBottomBar, routePanel, speedIndicator, carButton, compassButton,
                      headUpButton, musicButton, restStopPanel, moreButton] {
             view.isHidden = true
@@ -471,6 +478,21 @@ final class MainViewController: UIViewController {
         } else {
             jamBanner.setVisible(false)
         }
+        wrongWayBanner.setVisible(model.wrongWay)
+        if nav, let offer = model.parkingOffer {
+            parkingBanner.update(offer)
+            parkingBanner.setVisible(true)
+        } else {
+            parkingBanner.setVisible(false)
+        }
+        if settings.rainRadar, model.rainRadarTime != nil || model.rainRadarLoading {
+            // Quellenangabe ist Pflicht (Geodaten des Deutschen Wetterdienstes).
+            rainPill.set(model.rainRadarTime.map { L("Regen %@ · Quelle: Deutscher Wetterdienst", Fmt.time($0)) } ?? L("Regenradar lädt …"),
+                         icon: "cloud.rain.fill", font: Theme.font(.caption2, .semibold), color: Theme.label, fill: Theme.groupedCell)
+            rainRow.setVisible(true)
+        } else {
+            rainRow.setVisible(false)
+        }
         if nav, model.sunGlare {
             sunGlarePill.set(L("Tief stehende Sonne – Blendgefahr"), icon: "sun.max.fill",
                              font: Theme.font(.footnote, .semibold), color: .black,
@@ -608,6 +630,8 @@ final class MainViewController: UIViewController {
         lastParkingMemory = settings.parkingMemory
         if let last = lastFavoritesOnMap, last != settings.favoritesOnMap { model.refreshFavoriteMarkers() }
         lastFavoritesOnMap = settings.favoritesOnMap
+        if let last = lastRainRadar, last != settings.rainRadar { model.rainRadarSettingChanged() }
+        lastRainRadar = settings.rainRadar
         let notesKey = "\(settings.osmNotesOnMap)"
         if let last = lastNotesKey, last != notesKey { model.reloadOsmNotes() }
         lastNotesKey = notesKey
@@ -624,6 +648,7 @@ final class MainViewController: UIViewController {
             menuAction(L("Markierungen")) { [weak self] in self?.show(.markers) },
             settings.parkingMemory && model.parkedCar != nil ? menuAction(L("Mein Auto")) { [weak self] in self?.show(.parking) } : nil,
             settings.musicButton ? menuAction(miniPlayerShown ? L("Musik ausblenden") : L("Musik")) { [weak self] in self?.toggleMiniPlayer() } : nil,
+            menuAction(settings.rainRadar ? L("Regenradar ausblenden") : L("Regenradar")) { [weak self] in self?.settings.rainRadar.toggle() },
             settings.weatherButton ? menuAction(weatherPillShown ? L("Wetter ausblenden") : L("Wetter")) { [weak self] in self?.toggleWeatherPill() } : nil,
             menuAction(L("Offline-Karten")) { [weak self] in self?.show(.offline) },
             settings.osmReport || settings.osmNotesOnMap || settings.osmSpeedFix

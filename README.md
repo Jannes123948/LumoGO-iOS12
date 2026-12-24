@@ -22,6 +22,8 @@ It is a hobby project: there is no App Store release, no tracking, no ads and no
   announcements, the reported delay added to the arrival time, coloured lines on the map, chargers and truck parking
 - Jam detour while driving: if a reported jam ahead costs enough time, LumoGo offers a route around it
   (“Detour saves ≈ 12 min” – accept or decline, or take it automatically). Needs an openrouteservice key on iOS 12/13
+- Wrong-way warning: a large red banner and a spoken alert if you drive against a motorway or one-way street (online, OpenStreetMap data)
+- Parking at the destination: suggests car parks shortly before you arrive, then guides you on foot
 - Sun glare warning when the sun is low in the direction of travel (calculated on the device)
 - Tunnel mode: the position keeps moving along the route when GPS drops out
 - Head-up display: a simplified, mirrored view for reflecting the screen in the windscreen at night
@@ -42,6 +44,8 @@ It is a hobby project: there is no App Store release, no tracking, no ads and no
   [HeiGIT](https://heigit.org) (Heidelberg Institute for Geoinformation Technology). With your own free API key this also
   works on iOS 12; without a key LumoGo falls back to Valhalla (iOS 14+). The route shows the credit
   “© openrouteservice.org by HeiGIT” whenever its shape comes from openrouteservice.
+- Vehicle profile (height, width, length, weight) for camper vans and trailers, checked with Valhalla. Needs iOS 14+; road signs always take precedence
+- Rain radar on the map (Germany, Deutscher Wetterdienst)
 - Weather along the route at the time you will be there (Open-Meteo)
 - Elevation profile, search along the route, parking near the destination, arrival planner
 - Search with Photon and Nominatim (nearby results first) and points of interest from Overpass
@@ -56,7 +60,9 @@ It is a hobby project: there is no App Store release, no tracking, no ads and no
 
 **Places and trips**
 - Favourites, custom map markers with warnings, search history
-- Trip log with statistics
+- Trip log with statistics, a speed chart per trip and a shareable year in review
+- Lists such as “Holiday 2027” with one route through all places
+- Optional contact search: the address book stays on the device, only the chosen address is looked up
 - Backup and restore as a file
 - Share extension: take over places from Apple Maps, Google Maps and other apps
 - Siri shortcuts via “Add to Siri”
@@ -103,6 +109,7 @@ LumoGo would not exist without these open projects and services. Thank you!
 | Search | [Photon](https://photon.komoot.io), [Nominatim](https://nominatim.org) |
 | Points of interest, speed limits, rest areas | [Overpass API](https://overpass-api.de) |
 | Weather | [Open-Meteo](https://open-meteo.com) |
+| Rain radar (Germany) | [Deutscher Wetterdienst](https://www.dwd.de) (CC BY 4.0) |
 | Traffic (German motorways) | [Autobahn GmbH des Bundes](https://verkehr.autobahn.de) |
 | Fuel prices (Germany) | [Tankerkönig](https://creativecommons.tankerkoenig.de) |
 | Icons on iOS 12 | [Material Icons](https://fonts.google.com/icons) (Apache 2.0); SF Symbols on iOS 13+ |
