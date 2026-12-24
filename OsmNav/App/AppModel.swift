@@ -1231,7 +1231,7 @@ final class AppModel {
         UIApplication.shared.isIdleTimerDisabled = false
         location.setNavigating(false)
         map.setPuckLow(false)
-        map.ease(pitch: currentTilt(), heading: 0)
+        map.ease(center: idleFollowCenter, pitch: currentTilt(), heading: 0)
         if wasNavigating, let shared = pendingSharedPlace {
             pendingSharedPlace = nil
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
@@ -1413,6 +1413,8 @@ final class AppModel {
             let display = roadSnapper.snapped(raw)
             lastDisplayPosition = display
             map.updatePuck(display, heading: navBearing)
+            // Im Stand kommt kein Fix mehr — sonst rückte nur der Pfeil auf die Straße und stand neben der Mitte.
+            if followEnabled { map.followPuck(pitch: currentTilt()) }
         }
     }
 
@@ -2262,10 +2264,15 @@ final class AppModel {
 
     // MARK: - Kamera
 
+    /** Beim Folgen ohne Navigation: Kamerafahrten enden auf dem Pfeil (sonst bliebe eine halb
+     *  fertige Fahrt stehen, wenn eine neue beginnt). */
+    private var idleFollowCenter: LatLon? { followEnabled && !navigationActive ? lastDisplayPosition : nil }
+
     func recenter() {
         followEnabled = true
         guard let loc = lastLocation else { return }
-        let center = tracker?.snapToRoute(LatLon(loc.coordinate)) ?? LatLon(loc.coordinate)
+        // Auf den gezeichneten Pfeil zentrieren (auf die Straße gesetzt), nicht auf die rohe GPS-Position.
+        let center = tracker?.snapToRoute(LatLon(loc.coordinate)) ?? lastDisplayPosition ?? LatLon(loc.coordinate)
         if navigationActive {
             map.ease(center: center, zoom: navZoom(loc.speed), pitch: currentTilt(), heading: cameraHeading(), duration: 0.8)
         } else {
@@ -2275,7 +2282,7 @@ final class AppModel {
 
     func toggle3D() {
         is3DEnabled.toggle()
-        map.ease(pitch: currentTilt(), duration: 0.4)
+        map.ease(center: idleFollowCenter, pitch: currentTilt(), duration: 0.4)
     }
 
     /** Kamera dreht nur in der Vektorkarte mit der Fahrtrichtung; die klassische OSM-Karte bleibt
@@ -2296,7 +2303,7 @@ final class AppModel {
             showToast(northUpNavigation ? L("Norden oben") : L("In Fahrtrichtung"))
             map.ease(heading: cameraHeading(), duration: 0.5)
         } else {
-            map.ease(heading: 0, duration: 0.5)
+            map.ease(center: idleFollowCenter, heading: 0, duration: 0.5)
         }
     }
 
