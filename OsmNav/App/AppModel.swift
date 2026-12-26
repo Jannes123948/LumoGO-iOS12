@@ -268,6 +268,11 @@ final class AppModel {
     private var lastDisplayPosition: LatLon?
     private var tracker: RouteProgressTracker?
     private var reroutingInProgress = false
+    /** Zählt jede Routenanfrage: Eine verspätete Antwort (Ziel inzwischen geändert, Navigation beendet) wird verworfen. */
+    private var routeRequestNumber = 0
+    /** Letzte Neuberechnung gescheitert (kein Netz) → erst nach einer Pause wieder, ohne erneute Ansage. */
+    private var rerouteFailed = false
+    private var rerouteRetryAt = Date.distantPast
     private var navigationStart = Date()
     /** Gefahrene Strecke der laufenden Navigation (Fahrtenbuch, GPX). */
     private var trackPoints: [TrackPoint] = []
@@ -850,6 +855,8 @@ final class AppModel {
     }
 
     private func resetRoute() {
+        routeRequestNumber += 1
+        routeLoading = false
         clearTraffic()
         detourPolygons = []
         lastRoute = nil
@@ -881,6 +888,8 @@ final class AppModel {
         let request = routeRequest(from: start)
         // OSRM liefert Alternativrouten nur bei genau Start + Ziel (kein Zwischenstopp, keine Tour).
         let alternatives = request.points.count == 2 && activeTour == nil && settings.alternativeRoutes
+        routeRequestNumber += 1
+        let number = routeRequestNumber
         routeLoading = true
         let profile = settings.routingProfile
         var avoid = activeTour == nil ? settings.avoidOptions : .none
@@ -894,7 +903,10 @@ final class AppModel {
                 outcome = .success(RouteHabitStore.apply(habit, to: result, start: request.points[0], destination: request.points[1], startBearing: nil))
             }
             let finalOutcome = outcome
-            onMain { applyRouteResult(finalOutcome, request: request, startNavigationAfter: startNavigationAfter, afterSuccess: afterSuccess) }
+            onMain {
+                guard number == routeRequestNumber else { return }
+                applyRouteResult(finalOutcome, request: request, startNavigationAfter: startNavigationAfter, afterSuccess: afterSuccess)
+            }
         }
     }
 
@@ -1135,6 +1147,10 @@ final class AppModel {
             return
         }
         let newTracker = RouteProgressTracker(route: route)
+        routeRequestNumber += 1
+        routeLoading = false
+        rerouteFailed = false
+        rerouteRetryAt = .distantPast
         tracker = newTracker
         navigationActive = true
         refreshFavoriteMarkers()
@@ -1187,6 +1203,10 @@ final class AppModel {
     /** [arrived] = am Ziel angekommen (Sperrbildschirm zeigt dann noch kurz „Angekommen“). */
     func stopNavigation(arrived: Bool = false, userEnded: Bool = false) {
         let wasNavigating = navigationActive
+        if wasNavigating {
+            routeRequestNumber += 1
+            reroutingInProgress = false
+        }
         freeRoadName = nil
         if wasNavigating {
             if profileBeforeWalk != nil {
@@ -1399,8 +1419,12 @@ final class AppModel {
             return
         }
 
-        if !synthetic, settings.autoReroute, !reroutingInProgress, tracker.distanceFromRoute(raw) > Self.rerouteThresholdMeters {
-            reroute(from: raw, legIndex: tracker.currentLegIndex())
+        if !synthetic {
+            if tracker.distanceFromRoute(raw) <= Self.rerouteThresholdMeters {
+                rerouteFailed = false
+            } else if settings.autoReroute, !reroutingInProgress, Date() >= rerouteRetryAt {
+                reroute(from: raw, legIndex: tracker.currentLegIndex())
+            }
         }
 
         updateNavFlat(display, tracker, speedMps: max(loc.speed, 0))
@@ -2105,7 +2129,9 @@ final class AppModel {
         let request = routeRequest(from: current)
         guard request.points.count >= 2 else { return }
         reroutingInProgress = true
-        if announce { say(L("Route wird neu berechnet."), interrupt: true, clips: ["msg.reroute"]) }
+        routeRequestNumber += 1
+        let number = routeRequestNumber
+        if announce, !rerouteFailed { say(L("Route wird neu berechnet."), interrupt: true, clips: ["msg.reroute"]) }
         let profile = settings.routingProfile
         var avoid = activeTour == nil ? settings.avoidOptions : .none
         if activeTour == nil { avoid.excludePolygons = detourPolygons }
@@ -2114,7 +2140,10 @@ final class AppModel {
         let bearing: Double? = !settings.rerouteUTurn && announce ? lastLocation.flatMap { BearingFilter.isReliable($0) ? $0.course : nil } : nil
         Job.run { [weak self] in
             let outcome = Result { try RouteFetcher.getRoutes(request.points, alternatives: false, profile: profile, avoid: avoid, startBearing: bearing) }
-            onMain { self?.applyReroute(outcome, request: request) }
+            onMain {
+                guard let self, number == self.routeRequestNumber else { return }
+                self.applyReroute(outcome, request: request)
+            }
         }
     }
 
@@ -2133,6 +2162,8 @@ final class AppModel {
                 // Kein „Los geht's auf …“ mitten auf der Fahrt: die nächste Vorankündigung kommt von selbst.
                 say(L("Neue Route berechnet."), clips: ["msg.newroute"])
             } catch {
+                rerouteFailed = true
+                rerouteRetryAt = Date().addingTimeInterval(15)
                 showToast(L("Neuberechnung fehlgeschlagen."))
             }
         }
@@ -2140,6 +2171,8 @@ final class AppModel {
 
     /** Neue Route während der Navigation übernehmen (Neuberechnung, Stau-Umfahrung). */
     private func installRerouted(_ route: OsrmRoute) {
+        rerouteFailed = false
+        rerouteRetryAt = .distantPast
         lastRoute = route
         routeOptions = [route]
         selectedRouteIndex = 0

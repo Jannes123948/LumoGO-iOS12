@@ -739,13 +739,41 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
 
     /** Pfeil in der Navigation weiter unten im Bild (wie Google Maps) — mehr Strecke voraus sichtbar. */
     func setPuckLow(_ low: Bool) {
+        puckLow = low
+        applyContentInset()
+    }
+
+    /**
+     * Querformat: links liegt die Navi-Spalte über der Karte (wie in der iOS-16-Version) — der Pfeil
+     * rückt in die Mitte des freien Bereichs rechts daneben. 0 = kein Einzug.
+     */
+    func setLeftInset(_ inset: CGFloat) {
+        guard abs(inset - leftInset) > 0.5 else { return }
+        leftInset = inset
+        applyContentInset()
+    }
+
+    /** Nach dem Drehen: Der Rand für den tiefen Pfeil hängt von der Höhe ab (sonst galt im Querformat
+     *  noch der aus dem Hochformat und der Pfeil verschwand unter der Ankunftsleiste). */
+    func layoutChanged() {
+        guard let mapView, mapView.bounds.size != insetSize else { return }
+        applyContentInset(animated: false)
+    }
+
+    private var puckLow = false
+    private var leftInset: CGFloat = 0
+    /** Kartengröße, für die die Ränder zuletzt berechnet wurden. */
+    private var insetSize: CGSize = .zero
+
+    private func applyContentInset(animated: Bool = true) {
         guard let mapView else { return }
-        if low {
+        insetSize = mapView.bounds.size
+        if puckLow || leftInset > 0 {
             mapView.automaticallyAdjustsContentInset = false
-            let top = mapView.bounds.height * Self.puckLowInsetFraction
-            mapView.setContentInset(UIEdgeInsets(top: top, left: 0, bottom: 0, right: 0), animated: true, completionHandler: nil)
+            let top = puckLow ? mapView.bounds.height * Self.puckLowInsetFraction : 0
+            mapView.setContentInset(UIEdgeInsets(top: top, left: leftInset, bottom: 0, right: 0), animated: animated, completionHandler: nil)
         } else if !mapView.automaticallyAdjustsContentInset {
-            mapView.setContentInset(.zero, animated: true, completionHandler: nil)
+            mapView.setContentInset(.zero, animated: animated, completionHandler: nil)
             mapView.automaticallyAdjustsContentInset = true
         }
     }

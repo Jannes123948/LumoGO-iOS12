@@ -39,6 +39,8 @@ enum Icon {
             let config = UIImage.SymbolConfiguration(pointSize: size, weight: symbolWeight(weight))
             if let symbol = UIImage(systemName: name, withConfiguration: config) { return symbol }
         }
+        // Die Material-Schrift kennt kein „fett“ — die Abbiegepfeile wären viel dünner als in der iOS-16-Version.
+        if weight.rawValue >= UIFont.Weight.bold.rawValue, let arrow = BoldArrow.image(name, size: size) { return arrow }
         return material(name, size: size * 1.2)
     }
 
@@ -84,5 +86,65 @@ enum Icon {
         let names = (register("MaterialIcons-Regular", "ttf"), register("MaterialIconsOutlined-Regular", "otf"))
         fontNames = names
         return names
+    }
+}
+
+/**
+ * Dicke Abbiegepfeile mit runden Enden für iOS 12, nachgezeichnet nach den fetten SF-Symbolen.
+ * Koordinaten in Vielfachen der Symbolgröße, Ursprung in der Bildmitte, y nach unten.
+ */
+private enum BoldArrow {
+    private static let lineWidth: CGFloat = 0.19
+
+    static func image(_ name: String, size: CGFloat) -> UIImage? {
+        guard let path = outline(name) else { return nil }
+        let side = size * 1.25
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { context in
+            let cg = context.cgContext
+            cg.translateBy(x: side / 2, y: side / 2)
+            cg.scaleBy(x: size, y: size)
+            UIColor.black.setStroke()
+            path.lineWidth = lineWidth
+            path.lineCapStyle = .round
+            path.lineJoinStyle = .round
+            path.stroke()
+        }
+    }
+
+    private static func outline(_ name: String) -> UIBezierPath? {
+        let path = UIBezierPath()
+        func line(_ points: [(CGFloat, CGFloat)]) {
+            for (index, point) in points.enumerated() {
+                let target = CGPoint(x: point.0, y: point.1)
+                if index == 0 { path.move(to: target) } else { path.addLine(to: target) }
+            }
+        }
+        switch name {
+        case "arrow.up":
+            line([(-0.29, -0.08), (0, -0.37), (0.29, -0.08)])
+            line([(0, -0.37), (0, 0.37)])
+        case "arrow.up.left", "arrow.up.right":
+            let side: CGFloat = name == "arrow.up.right" ? 1 : -1
+            line([(-0.17 * side, -0.31), (0.31 * side, -0.31), (0.31 * side, 0.17)])
+            line([(0.31 * side, -0.31), (-0.31 * side, 0.31)])
+        case "arrow.turn.up.left", "arrow.turn.up.right":
+            let side: CGFloat = name == "arrow.turn.up.right" ? 1 : -1
+            line([(0.06 * side, -0.32), (0.38 * side, 0), (0.06 * side, 0.32)])
+            line([(0.38 * side, 0), (-0.17 * side, 0)])
+            path.addQuadCurve(to: CGPoint(x: -0.38 * side, y: 0.21), controlPoint: CGPoint(x: -0.38 * side, y: 0))
+            path.addLine(to: CGPoint(x: -0.38 * side, y: 0.32))
+        case "arrow.uturn.down":
+            line([(0.34, 0.37), (0.34, -0.13)])
+            path.addArc(withCenter: CGPoint(x: 0.1, y: -0.13), radius: 0.24, startAngle: 0, endAngle: .pi, clockwise: false)
+            path.addLine(to: CGPoint(x: -0.14, y: 0.37))
+            line([(-0.36, 0.15), (-0.14, 0.37), (0.08, 0.15)])
+        case "arrow.triangle.merge":
+            line([(-0.26, -0.11), (0, -0.37), (0.26, -0.11)])
+            line([(0, -0.37), (0, 0.05)])
+            line([(-0.32, 0.37), (0, 0.05), (0.32, 0.37)])
+        default:
+            return nil
+        }
+        return path
     }
 }

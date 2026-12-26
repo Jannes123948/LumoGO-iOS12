@@ -23,6 +23,28 @@ final class MainViewController: UIViewController {
     /** Figur der Jahreszeit auf der Navi-Leiste (wackelt mit dem iPhone). */
     private let navMascot = SeasonalMascotView(fontSize: 26)
     private let column = PassThroughStackView()
+    private var columnTrailing: NSLayoutConstraint!
+
+    // Querformat in der Navigation (wie in der iOS-16-Version): `column` wird zur schmalen Navi-Spalte
+    // links, Hinweise und Knöpfe wandern in `sideColumn` rechts daneben über die freie Karte.
+    private let sideColumn = PassThroughStackView()
+    private let sideSpacer = Spacer()
+    private lazy var sideButtons = VStack([], spacing: 10, alignment: .trailing)
+    private lazy var sideRow = HStack([Spacer(), sideButtons], spacing: 8, alignment: .bottom)
+    private var columnWidth: NSLayoutConstraint!
+    private var sideConstraints: [NSLayoutConstraint] = []
+    private var landscapeApplied = false
+    /** Reihenfolge der Hauptspalte (zum Zurückbauen ins Hochformat). */
+    private lazy var columnOrder: [UIView] = [
+        wrongWayBanner, hud, hazardRow, jamBanner, parkingBanner, sunGlareRow, deadReckoningRow, motorwayRow, searchPanel,
+        miniPlayerRow, weatherPillRow, rainRow, offlineRow, pickingRow,
+        topSpacer, bottomRow, etaBanner, roadRow, navActions, navBottomBar, notePickCard, routePanel,
+    ]
+    /** Davon im Querformat rechts, von oben nach unten. */
+    private lazy var sideRows: [UIView] = [
+        wrongWayBanner, hazardRow, jamBanner, parkingBanner, etaBanner, sunGlareRow, deadReckoningRow, motorwayRow,
+        miniPlayerRow, weatherPillRow, rainRow, sideSpacer, sideRow, navActions,
+    ]
 
     // Oben
     private let hud = NavHudPanel()
@@ -103,6 +125,7 @@ final class MainViewController: UIViewController {
 
     // Schwebend
     private let floatingRoadPill = RoadNamePill()
+    private var floatingRoadX: NSLayoutConstraint!
     private var floatingRoadY: NSLayoutConstraint!
     private var floatingRoadWidth: NSLayoutConstraint!
     /** true = unter dem Pfeil (Navigation), false = unten zwischen den Knöpfen. */
@@ -222,7 +245,28 @@ final class MainViewController: UIViewController {
         column.axis = .vertical
         column.spacing = 8
         view.addSubview(column)
-        column.pin(to: view.safeAreaLayoutGuide, insets: UIEdgeInsets(top: 8, left: 12, bottom: 8, right: 12))
+        column.translatesAutoresizingMaskIntoConstraints = false
+        sideColumn.axis = .vertical
+        sideColumn.spacing = 8
+        sideColumn.isHidden = true
+        view.addSubview(sideColumn)
+        sideColumn.translatesAutoresizingMaskIntoConstraints = false
+        let safe = view.safeAreaLayoutGuide
+        columnTrailing = column.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -12)
+        columnWidth = column.widthAnchor.constraint(equalToConstant: 300)
+        sideConstraints = [
+            columnWidth,
+            sideColumn.leadingAnchor.constraint(equalTo: column.trailingAnchor, constant: 12),
+            sideColumn.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -12),
+            sideColumn.topAnchor.constraint(equalTo: safe.topAnchor, constant: 8),
+            sideColumn.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -8),
+        ]
+        NSLayoutConstraint.activate([
+            column.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 12),
+            column.topAnchor.constraint(equalTo: safe.topAnchor, constant: 8),
+            column.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -8),
+            columnTrailing,
+        ])
 
         leftButtons.axis = .vertical
         leftButtons.spacing = 10
@@ -245,8 +289,7 @@ final class MainViewController: UIViewController {
         parkingBanner.onAccept = { [weak self] in self?.model.acceptParkingOffer($0) }
         parkingBanner.onDecline = { [weak self] in self?.model.declineParkingOffer() }
         // Musik und Wetter immer unter der Suchleiste (in der Navigation unter dem Pfeil-Banner).
-        for view in [wrongWayBanner, hud, hazardRow, jamBanner, parkingBanner, sunGlareRow, deadReckoningRow, motorwayRow, searchPanel, miniPlayerRow, weatherPillRow, rainRow, offlineRow, pickingRow,
-                     topSpacer, bottomRow, etaBanner, roadRow, navActions, navBottomBar, notePickCard, routePanel] {
+        for view in columnOrder {
             column.addArrangedSubview(view)
         }
         navActions.isHidden = true
@@ -293,8 +336,9 @@ final class MainViewController: UIViewController {
         floatingRoadPill.translatesAutoresizingMaskIntoConstraints = false
         floatingRoadY = floatingRoadPill.centerYAnchor.constraint(equalTo: view.topAnchor)
         floatingRoadWidth = floatingRoadPill.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -120)
+        floatingRoadX = floatingRoadPill.centerXAnchor.constraint(equalTo: view.centerXAnchor)
         NSLayoutConstraint.activate([
-            floatingRoadPill.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            floatingRoadX,
             floatingRoadWidth,
             floatingRoadY,
         ])
@@ -320,7 +364,10 @@ final class MainViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        floatingRoadY.constant = floatingRoadCenterY
+        if columnWidth.constant != navColumnWidth { columnWidth.constant = navColumnWidth }
+        model.map.setLeftInset(landscapeInset)
+        model.map.layoutChanged()
+        placeFloatingRoad()
         toastBox.layer.cornerRadius = toastBox.bounds.height / 2
         // Breitenvorgabe für den mehrzeiligen Text (sonst unter iOS 12 ein Buchstabe je Zeile).
         let toastWidth = view.bounds.width - 40 - 32
@@ -328,6 +375,70 @@ final class MainViewController: UIViewController {
         fitButtons()
         reportRouteOverlay()
         GlassRenderer.shared.surfacesMoved()
+    }
+
+    // MARK: Querformat
+
+    /** iPhone quer während der Navigation. */
+    private var landscapeNav: Bool { traitCollection.verticalSizeClass == .compact && model.navigationActive }
+
+    private var safeWidth: CGFloat { view.bounds.width - view.safeAreaInsets.left - view.safeAreaInsets.right }
+
+    /** Breite der Navi-Spalte (gleiche Rechnung wie in der iOS-16-Version). */
+    private var navColumnWidth: CGFloat { min(400, max(300, safeWidth * 0.42)) }
+
+    /** So weit rückt die Kartenmitte nach rechts, damit der Pfeil neben der Navi-Spalte steht. */
+    private var landscapeInset: CGFloat { landscapeApplied ? navColumnWidth + 12 : 0 }
+
+    /** Zwischen Hoch- und Querformat-Aufteilung wechseln (nur bei Änderung). */
+    private func applyNavLayout() {
+        let on = landscapeNav
+        guard on != landscapeApplied else { return }
+        landscapeApplied = on
+        // Offenes Aktionsfeld schließen — es ist für das andere Format gebaut.
+        navActionsShown = false
+        navActions.isHidden = true
+        sideRow.isHidden = false
+        speedIndicator.sideBySide = on
+        if on {
+            for item in sideRows {
+                column.removeArrangedSubview(item)
+                sideColumn.addArrangedSubview(item)
+            }
+            for item in [restStopPanel, rightButtons] {
+                bottomRow.removeArrangedSubview(item)
+                sideButtons.addArrangedSubview(item)
+            }
+            columnTrailing.isActive = false
+            NSLayoutConstraint.activate(sideConstraints)
+        } else {
+            for (index, item) in columnOrder.enumerated() where !column.arrangedSubviews.contains(item) {
+                sideColumn.removeArrangedSubview(item)
+                column.insertArrangedSubview(item, at: index)
+            }
+            for item in [restStopPanel, rightButtons] {
+                sideButtons.removeArrangedSubview(item)
+                bottomRow.addArrangedSubview(item)
+            }
+            NSLayoutConstraint.deactivate(sideConstraints)
+            columnTrailing.isActive = true
+        }
+        sideColumn.isHidden = !on
+    }
+
+    /** Straßenname: Mitte und Breite des freien Kartenbereichs, unter dem Pfeil bzw. am unteren Rand. */
+    private func placeFloatingRoad() {
+        floatingRoadX.constant = landscapeInset / 2
+        floatingRoadY.constant = floatingRoadCenterY
+        guard landscapeApplied else {
+            floatingRoadWidth.constant = floatingRoadUnderPuck ? -120 : -180
+            return
+        }
+        // Zwischen Navi-Spalte links und Knöpfen (48 pt) rechts, mittig zum Pfeil.
+        let x = view.bounds.width / 2 + landscapeInset / 2
+        let left = x - (view.safeAreaInsets.left + 12 + navColumnWidth + 8)
+        let right = view.bounds.width - x - (view.safeAreaInsets.right + 12 + 48 + 8)
+        floatingRoadWidth.constant = max(100, 2 * min(left, right)) - view.bounds.width
     }
 
     /** Unterkante der oberen Karten und Oberkante des Routen-Panels → freier Bereich für das Einpassen der Route. */
@@ -348,28 +459,35 @@ final class MainViewController: UIViewController {
      * nur so viele der weniger wichtigen Knöpfe zeigen, wie Platz ist.
      */
     private func fitButtons() {
-        let width = column.bounds.width
+        // Im Querformat stehen die Knöpfe in der rechten Spalte.
+        let host = landscapeApplied ? sideColumn : column
+        let buttonRow = landscapeApplied ? sideRow : bottomRow
+        let spacer = landscapeApplied ? sideSpacer : topSpacer
+        let width = host.bounds.width
         guard width > 0 else { return }
         func height(_ view: UIView) -> CGFloat {
             view.systemLayoutSizeFitting(CGSize(width: width, height: 0),
                                          withHorizontalFittingPriority: .required,
                                          verticalFittingPriority: .fittingSizeLevel).height
         }
-        let others = column.arrangedSubviews.filter { !$0.isHidden && $0 !== bottomRow && $0 !== topSpacer }
+        let others = host.arrangedSubviews.filter { !$0.isHidden && $0 !== buttonRow && $0 !== spacer }
         // Abstände: zwischen allen sichtbaren Teilen der Spalte (inkl. Zwischenraum und unterer Reihe).
         // Das Routen-Panel ist auf 55 % begrenzt (Inhalt scrollt) — mit dieser Höhe rechnen.
-        let used = others.reduce(0) { $0 + ($1 === routePanel ? min(height($1), column.bounds.height * 0.55) : height($1)) }
-            + column.spacing * CGFloat(others.count + 1)
-        let rowHeight = column.bounds.height - used
+        let used = others.reduce(0) { $0 + ($1 === routePanel ? min(height($1), host.bounds.height * 0.55) : height($1)) }
+            + host.spacing * CGFloat(others.count + 1)
+        let rowHeight = host.bounds.height - used
         let slot: CGFloat = 48 + leftButtons.spacing
 
         // Rastanlagen unten rechts: so viele, wie in die Höhe passen.
-        restStopPanel.availableHeight = max(0, rowHeight)
+        // Im Querformat stehen sie über den Knöpfen — dort Platz für drei Knöpfe lassen.
+        restStopPanel.availableHeight = max(0, landscapeApplied ? rowHeight - 3 * slot : rowHeight)
+        var buttonHeight = rowHeight
+        if landscapeApplied, !restStopPanel.isHidden { buttonHeight -= height(restStopPanel) + sideButtons.spacing }
 
         // Rechts: Kompass + Standort immer, dann HUD (Navigation), 3D, zuletzt Wetter.
         let rightEssentials: [UIView] = [compassButton, moreButton, locateButton]
         let rightFixed = rightEssentials.filter { !$0.isHidden }.count
-        var rightRoom = Int(((rowHeight + rightButtons.spacing) / slot).rounded(.down)) - rightFixed
+        var rightRoom = Int(((buttonHeight + rightButtons.spacing) / slot).rounded(.down)) - rightFixed
         let showHeadUp = wantsHeadUpButton && rightRoom > 0
         if showHeadUp { rightRoom -= 1 }
         if headUpButton.isHidden == showHeadUp { headUpButton.isHidden = !showHeadUp }
@@ -472,8 +590,9 @@ final class MainViewController: UIViewController {
     }
 
     private func updateOverlay(nav: Bool) {
+        applyNavLayout()
         hud.isHidden = !nav
-        if nav { hud.update(model, settings) }
+        if nav { hud.update(model, settings, narrow: landscapeApplied) }
 
         if nav, let hazard = model.hazardAhead {
             hazardPill.update(hazard, settings: settings)
@@ -595,7 +714,8 @@ final class MainViewController: UIViewController {
         } else {
             etaBanner.setHidden(true, animated: true)
         }
-        if nav, !roadNameUnderPuck, let road = model.hud.roadName {
+        // Im Querformat steht der Name immer frei über der Karte (updateFloating).
+        if nav, !landscapeApplied, !roadNameUnderPuck, let road = model.hud.roadName {
             roadPill.update(name: road, settings: settings)
             roadRow.setVisible(true)
         } else {
@@ -611,9 +731,10 @@ final class MainViewController: UIViewController {
 
     private func updateFloating(nav: Bool) {
         var name: String?
-        if nav, roadNameUnderPuck, let road = model.hud.roadName {
+        // Offenes Aktionsfeld im Querformat: Name ausblenden, er läge sonst darüber.
+        if nav, roadNameUnderPuck || landscapeApplied, !(landscapeApplied && navActionsShown), let road = model.hud.roadName {
             name = road
-            floatingRoadUnderPuck = true
+            floatingRoadUnderPuck = roadNameUnderPuck
         } else if let road = freeRoadName {
             name = road
             // Ohne Navigation steht der Pfeil in der Bildmitte — das Schild dort störte (Nutzermeldung).
@@ -621,8 +742,7 @@ final class MainViewController: UIViewController {
         }
         if let name = name {
             floatingRoadPill.update(name: name, settings: settings)
-            floatingRoadY.constant = floatingRoadCenterY
-            floatingRoadWidth.constant = floatingRoadUnderPuck ? -120 : -180
+            placeFloatingRoad()
         }
         floatingRoadPill.setVisible(name != nil)
     }
@@ -688,10 +808,15 @@ final class MainViewController: UIViewController {
     /** Aktionsfeld über der Navi-Leiste (neues Design) auf- oder zuklappen. */
     private func setNavActions(_ open: Bool) {
         if open {
-            navActions.set(report: navReportActions(), more: navMoreActions(), settings: settings)
+            navActions.set(report: navReportActions(), more: navMoreActions(), settings: settings, landscape: landscapeApplied)
         }
         navActionsShown = open
         navActions.setHidden(!open, animated: true)
+        // Querformat: Das Feld braucht die ganze Höhe rechts, die Knöpfe weichen solange.
+        if landscapeApplied {
+            sideRow.isHidden = open
+            updateFloating(nav: model.navigationActive)
+        }
     }
 
     private func navReportActions() -> [NavActionsPanel.Action] {

@@ -343,7 +343,13 @@ final class NavActionsPanel: HudPanel {
 
     @objc private func swipedDown() { onAction?() }
 
-    func set(report: [Action], more: [Action], settings: AppSettings) {
+    /** Knöpfe je Reihe und ihre Größe — im Querformat fünf kleinere, damit alles in die Höhe passt. */
+    private var perRow = 4
+    private var circleSize: CGFloat = 48
+
+    func set(report: [Action], more: [Action], settings: AppSettings, landscape: Bool = false) {
+        perRow = landscape ? 5 : 4
+        circleSize = landscape ? 40 : 48
         applyHud(settings)
         actions = report + more
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
@@ -358,10 +364,10 @@ final class NavActionsPanel: HudPanel {
             for action in group {
                 row.append(button(action, tag: index, text: settings.hudText))
                 index += 1
-                if row.count == 4 { stack.addArrangedSubview(gridRow(row)); row = [] }
+                if row.count == perRow { stack.addArrangedSubview(gridRow(row)); row = [] }
             }
             if !row.isEmpty {
-                while row.count < 4 { row.append(UIView()) }
+                while row.count < perRow { row.append(UIView()) }
                 stack.addArrangedSubview(gridRow(row))
             }
         }
@@ -384,8 +390,8 @@ final class NavActionsPanel: HudPanel {
         circle.contentMode = .center
         circle.tintColor = .white
         circle.backgroundColor = action.tint
-        circle.layer.cornerRadius = 24
-        circle.size(width: 48, height: 48)
+        circle.layer.cornerRadius = circleSize / 2
+        circle.size(width: circleSize, height: circleSize)
         let label = UILabel()
         label.text = action.title
         label.font = Theme.font(.caption2, .semibold)

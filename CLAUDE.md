@@ -58,6 +58,10 @@ Beenden, Wie geht es weiter, Markieren).
 | Bildrate 30/60 (gilt für Karte, auch ohne Glas); iPhone 6/6s bei 60 ohne 3D-Gebäude | `AppSettings.glassFps`, `MapController.framesPerSecond`, Karte → Kartenstil |
 | Meiden über OpenRouteService (eigener Schlüssel) | `OpenRouteServiceClient` in `Routing/RouteAvoid.swift`, Endpunkt `api.heigit.org/openrouteservice/v2/…`, `AppSettings.orsKey`, `RouteFetcher.avoidFailureNote`, Seite „Route meiden“ |
 | Navigation auf dem Sperrbildschirm (Mitteilung / „Wie Musik-Player“) | `Services/LockScreenNav.swift`, Hook in `AppModel.updateHud/stopNavigation`, `SpeechService` (kein Mischen/Freigeben solange `playerActive`) |
+| Querformat in der Navigation | wie iOS 16: `MainViewController.applyNavLayout` baut um (Navi-Spalte links = `column`; Hinweise, Knöpfe und Aktionsfeld rechts = `sideColumn`). Neue Zeilen in `columnOrder` **und** ggf. `sideRows` eintragen; Pfeil über `MapController.setLeftInset/layoutChanged`, Straßenname über `placeFloatingRoad`, `NavBottomBar.fitEndButton` (✕ statt „Beenden“ bei wenig Breite) |
+| Lage der Manöver auf der Route | `RouteProgressTracker.starts`: Manöverpunkte werden auf der Linie gesucht. **Nie** die Schrittlängen von OSRM aufaddieren, sie sind ≈ 0,2 % länger als die Linie (Abbiegepfeil begann hinter der Ecke) |
+| Verspätete Routen-Antworten | `AppModel.routeRequestNumber`: jede Anfrage zählt hoch, ältere Antworten werden verworfen (sonst Route zum alten Ziel). Gescheiterte Neuberechnung: 15 s Pause, keine erneute Ansage (`rerouteFailed`) |
+| Dicke Abbiegepfeile | `BoldArrow` in `UI/Icon.swift`: Die Material-Schrift hat kein „fett“, deshalb werden die Manöverpfeile auf iOS 12 bei `weight: .bold` selbst gezeichnet (Maße nach den fetten SF-Symbolen der iOS-16-Version) |
 | Suche: Wortanfänge + Nähe zuerst | `Network/PhotonClient.swift`, `SearchFetcher.nearFirst` (75 km), `MapController.centerPoint` als Ersatz-Standort |
 | OSM-Wechsel bei „Komplett offline“ nur mit Rückfrage (OSM gibt es offline nicht) | `SettingsViewController.confirmOsmOnline` |
 | Hinweise nicht als Buchstaben-Säule / „…“ | `PillView.updateMaxWidth` (Fensterbreite), Toast `preferredMaxLayoutWidth` |

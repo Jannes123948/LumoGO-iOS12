@@ -237,14 +237,18 @@ final class NavHudPanel: HudPanel {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    func update(_ model: AppModel, _ settings: AppSettings) {
+    /** [narrow]: schmale Spalte im Querformat — wenig Höhe, deshalb höchstens zwei Zeilen Anweisung. */
+    func update(_ model: AppModel, _ settings: AppSettings, narrow: Bool = false) {
         applyHud(settings)
         let text = settings.hudText
         let large = settings.largeHud
+        instructionLabel.numberOfLines = narrow ? 2 : 3
+        instructionLabel.adjustsFontSizeToFitWidth = narrow
+        instructionLabel.minimumScaleFactor = narrow ? 0.7 : 0
         maneuver.set(model.hud.icon, size: large ? 58 : 44)
         maneuver.tintColor = text
         distanceLabel.text = model.hud.distanceText
-        distanceLabel.font = Theme.system(large ? 40 : 30, .bold)
+        distanceLabel.font = Theme.system(large ? (narrow ? 34 : 40) : 30, .bold)
         distanceLabel.textColor = text
         instructionLabel.text = model.hud.instruction
         instructionLabel.font = Theme.system(large ? 22 : 17, .medium)
@@ -270,6 +274,12 @@ final class NavBottomBar: HudPanel {
     private let shareButton = UIButton(type: .system)
     private let endButton = UIButton(type: .custom)
     private weak var model: AppModel?
+    private let endTitle = " " + L("Beenden")
+    private let endInsets = UIEdgeInsets(top: 10, left: 14, bottom: 10, right: 14)
+    /** Wenig Breite (Navi-Spalte im Querformat): „Beenden“ nur als ✕, Texte einzeilig. */
+    private var compact = false
+    private lazy var compactEndSize = [endButton.widthAnchor.constraint(equalToConstant: 42),
+                                       endButton.heightAnchor.constraint(equalToConstant: 42)]
 
     init(model: AppModel) {
         self.model = model
@@ -282,17 +292,22 @@ final class NavBottomBar: HudPanel {
         }
         searchButton.addTarget(self, action: #selector(searchTapped), for: .touchUpInside)
         shareButton.addTarget(self, action: #selector(shareTapped), for: .touchUpInside)
-        endButton.setTitle(" " + L("Beenden"), for: .normal)
+        endButton.setTitle(endTitle, for: .normal)
+        endButton.accessibilityLabel = L("Beenden")
         endButton.setImage(Icon.image("xmark", size: 15, weight: .bold), for: .normal)
         endButton.tintColor = .white
         endButton.setTitleColor(.white, for: .normal)
         endButton.titleLabel?.font = Theme.font(.headline)
         endButton.backgroundColor = Theme.red
-        endButton.contentEdgeInsets = UIEdgeInsets(top: 10, left: 14, bottom: 10, right: 14)
+        endButton.contentEdgeInsets = endInsets
         endButton.addTarget(self, action: #selector(endTapped), for: .touchUpInside)
         endButton.setContentHuggingPriority(.required, for: .horizontal)
         endButton.setContentCompressionResistancePriority(.required, for: .horizontal)
-        summaryLabel.numberOfLines = 2
+        for label in [etaLabel, summaryLabel] {
+            label.numberOfLines = 2
+            label.adjustsFontSizeToFitWidth = true
+            label.minimumScaleFactor = 0.6
+        }
         let texts = VStack([etaLabel, summaryLabel], spacing: 2)
         let row = HStack([texts, Spacer(), searchButton, shareButton, endButton], spacing: 8)
         content.addSubview(row)
@@ -302,12 +317,33 @@ final class NavBottomBar: HudPanel {
     required init?(coder: NSCoder) { fatalError() }
 
     override func layoutSubviews() {
+        fitEndButton()
         super.layoutSubviews()
         endButton.layer.cornerRadius = endButton.bounds.height / 2
     }
 
+    /** Passt das längste Wort („Ankunft“) nicht mehr neben die Knöpfe, „Beenden“ auf das ✕ kürzen —
+     *  sonst würde mitten im Wort umbrochen oder abgeschnitten. */
+    private func fitEndButton() {
+        guard bounds.width > 0, let etaFont = etaLabel.font, let endFont = endButton.titleLabel?.font else { return }
+        func width(_ text: String, _ font: UIFont) -> CGFloat {
+            (text as NSString).size(withAttributes: [.font: font]).width.rounded(.up)
+        }
+        let word = (etaLabel.text ?? "").split(separator: " ").map { width(String($0), etaFont) }.max() ?? 0
+        let end = width(endTitle, endFont) + (endButton.image(for: .normal)?.size.width ?? 15) + endInsets.left + endInsets.right
+        // Ränder 2 × 16, zwei runde Knöpfe je 42, vier Abstände je 8.
+        let needsCompact = word + end + 2 * 16 + 2 * 42 + 4 * 8 > bounds.width
+        guard needsCompact != compact else { return }
+        compact = needsCompact
+        endButton.setTitle(compact ? nil : endTitle, for: .normal)
+        endButton.contentEdgeInsets = compact ? .zero : endInsets
+        if compact { NSLayoutConstraint.activate(compactEndSize) } else { NSLayoutConstraint.deactivate(compactEndSize) }
+        for label in [etaLabel, summaryLabel] { label.numberOfLines = compact ? 1 : 2 }
+    }
+
     func update(_ model: AppModel, _ settings: AppSettings) {
         applyHud(settings)
+        setNeedsLayout()
         let text = settings.hudText
         etaLabel.text = L("Ankunft %@", model.hud.etaText)
         etaLabel.font = settings.largeHud ? Theme.font(.title2, .bold) : Theme.font(.title3, .bold)
@@ -534,6 +570,11 @@ final class SpeedIndicatorView: PassThroughView {
     }
 
     var hasContent: Bool { !sign.isHidden || !speedBox.isHidden }
+
+    /** Schild und Tempo nebeneinander (Querformat: wenig Höhe). */
+    var sideBySide = false {
+        didSet { if oldValue != sideBySide { stack.axis = sideBySide ? .horizontal : .vertical } }
+    }
 
     /** Tempolimit-Schild angetippt (OpenStreetMap: Tempolimit korrigieren). */
     var onSignTap: (() -> Void)? {
