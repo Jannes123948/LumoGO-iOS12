@@ -87,7 +87,7 @@ final class HeardStoriesViewController: FormViewController {
                 row = FormRow.plain(story.name, id: "story:" + story.id, subtitle: Fmt.smart(story.date), icon: icon)
             }
             return row.swipe([.delete { [weak self] in
-                GuideHistory.remove(story.id)
+                GuideHistory.remove(id: story.id)
                 self?.stories = GuideHistory.list()
                 self?.reload()
             }])

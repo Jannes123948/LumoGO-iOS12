@@ -220,7 +220,7 @@ final class PlateGameViewController: FormViewController {
             FormRow.plain(name(entry), id: "seen:" + entry.id, subtitle: L("%lld× gesehen, zuerst %@", entry.count, Fmt.smart(entry.firstSeen)))
                 .trailingView(key: entry.code) { PlateSignView(code: entry.code, country: entry.foreign ? "" : "D", height: 28) }
                 .swipe([.delete { [weak self] in
-                    PlateStore.remove(entry.id)
+                    PlateStore.remove(id: entry.id)
                     self?.seen = PlateStore.list()
                     self?.reload()
                 }])
