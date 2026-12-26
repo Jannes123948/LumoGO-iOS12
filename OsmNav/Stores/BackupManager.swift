@@ -2,17 +2,17 @@ import Foundation
 
 /**
  * Datensicherung als Datei (Ersatz für iCloud): Favoriten, gespeicherte Routen, Fahrtenbuch (ohne
- * aufgezeichnete Strecken), eigene Markierungen und der gemerkte Parkplatz in einer JSON-Datei.
+ * aufgezeichnete Strecken), eigene Markierungen, gehörte Geschichten und der gemerkte Parkplatz in einer JSON-Datei.
  * Beim Wiederherstellen wird **zusammengeführt** (nichts wird überschrieben oder gelöscht).
  */
 enum BackupManager {
     private static let formatVersion = 1
-    private static let listKeys = ["osmnav_favorites", "osmnav_saved_routes", "osmnav_trips", MarkerStore.key, PlaceListStore.key]
+    private static let listKeys = ["osmnav_favorites", "osmnav_saved_routes", "osmnav_trips", MarkerStore.key, PlaceListStore.key, GuideHistory.key, PlateStore.key]
     private static let parkingKey = "osmnav_parked_car"
 
     struct Summary {
-        var favorites = 0, routes = 0, trips = 0, markers = 0, lists = 0, parking = false
-        var isEmpty: Bool { favorites + routes + trips + markers + lists == 0 && !parking }
+        var favorites = 0, routes = 0, trips = 0, markers = 0, lists = 0, stories = 0, plates = 0, parking = false
+        var isEmpty: Bool { favorites + routes + trips + markers + lists + stories + plates == 0 && !parking }
         var text: String {
             var parts: [String] = []
             if favorites > 0 { parts.append(L("%lld Favoriten", Int(favorites))) }
@@ -20,6 +20,8 @@ enum BackupManager {
             if trips > 0 { parts.append(L("%lld Fahrten", Int(trips))) }
             if markers > 0 { parts.append(L("%lld Markierungen", Int(markers))) }
             if lists > 0 { parts.append(L("%lld Listen", Int(lists))) }
+            if stories > 0 { parts.append(L("%lld gehörte Geschichten", stories)) }
+            if plates > 0 { parts.append(L("%lld Kennzeichen", plates)) }
             if parking { parts.append(L("Parkplatz")) }
             return parts.joined(separator: ", ")
         }
@@ -70,6 +72,11 @@ enum BackupManager {
         }
         summary.markers = try merge(root, MarkerStore.key, MapMarker.self, id: \.id) { _ in }
         summary.lists = try merge(root, PlaceListStore.key, PlaceList.self, id: \.id) { _ in }
+        summary.stories = try merge(root, GuideHistory.key, HeardStory.self, id: \.id) { _ in }
+        GuideHistory.reload()
+        summary.plates = try merge(root, PlateStore.key, SeenPlate.self, id: \.id) { list in
+            list.sort { $0.firstSeen > $1.firstSeen }
+        }
 
         // Parkplatz: nur übernehmen, wenn er neuer ist als der gemerkte.
         if let json = root[parkingKey], let encoded = try? JSONSerialization.data(withJSONObject: json),

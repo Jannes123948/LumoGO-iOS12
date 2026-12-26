@@ -36,14 +36,14 @@ final class MainViewController: UIViewController {
     private var landscapeApplied = false
     /** Reihenfolge der Hauptspalte (zum Zurückbauen ins Hochformat). */
     private lazy var columnOrder: [UIView] = [
-        wrongWayBanner, hud, hazardRow, jamBanner, parkingBanner, sunGlareRow, deadReckoningRow, motorwayRow, searchPanel,
-        miniPlayerRow, weatherPillRow, rainRow, offlineRow, pickingRow,
+        wrongWayBanner, hud, demoBar, rescueBanner, hazardRow, weatherAheadRow, jamBanner, parkingBanner, sunGlareRow, deadReckoningRow, motorwayRow,
+        searchPanel, miniPlayerRow, weatherPillRow, borderBanner, guideBanner, arrivalCard, rainRow, offlineRow, pickingRow,
         topSpacer, bottomRow, etaBanner, roadRow, navActions, navBottomBar, notePickCard, routePanel,
     ]
     /** Davon im Querformat rechts, von oben nach unten. */
     private lazy var sideRows: [UIView] = [
-        wrongWayBanner, hazardRow, jamBanner, parkingBanner, etaBanner, sunGlareRow, deadReckoningRow, motorwayRow,
-        miniPlayerRow, weatherPillRow, rainRow, sideSpacer, sideRow, navActions,
+        wrongWayBanner, demoBar, rescueBanner, hazardRow, weatherAheadRow, jamBanner, parkingBanner, etaBanner, sunGlareRow, deadReckoningRow, motorwayRow,
+        miniPlayerRow, weatherPillRow, borderBanner, guideBanner, rainRow, sideSpacer, sideRow, navActions,
     ]
 
     // Oben
@@ -53,6 +53,15 @@ final class MainViewController: UIViewController {
     private let jamBanner = JamDetourBannerView()
     private let wrongWayBanner = WrongWayBannerView()
     private let parkingBanner = ParkingOfferBannerView()
+    // Probefahrt, Rettungsgasse, Unwetter, Grenzschild, Reiseführer, Ankunft
+    private lazy var demoBar = DemoDriveBarView(model: model)
+    private lazy var rescueBanner = RescueLaneBannerView { [weak self] in self?.model.dismissRescueLane() }
+    private lazy var weatherAheadPill = WeatherAheadPillView { [weak self] in self?.model.openWeatherWarnings() }
+    private lazy var weatherAheadRow = weatherAheadPill.centeredRow()
+    private lazy var borderBanner = BorderBannerView { [weak self] in self?.model.journey.dismissBorder() }
+    private lazy var guideBanner = GuideBannerView { [weak self] in self?.model.guide.stop() }
+    private let arrivalCard = ArrivalCardView()
+    private var lastGuideKey: String?
     private let rainPill = PillView(blur: false)
     private lazy var rainRow = rainPill.centeredRow()
     private let deadReckoningPill = PillView(blur: false)
@@ -77,6 +86,7 @@ final class MainViewController: UIViewController {
     private lazy var favoritesButton = MapButton(symbol: "star.fill", accessibility: L("Favoriten")) { [weak self] in self?.show(.favorites) }
     private lazy var markersButton = MapButton(symbol: "mappin.and.ellipse", accessibility: L("Markierungen")) { [weak self] in self?.show(.markers) }
     private lazy var offlineButton = MapButton(symbol: "icloud.and.arrow.down", accessibility: L("Offline-Karten")) { [weak self] in self?.show(.offline) }
+    private lazy var journeyButton = MapButton(symbol: "headphones", accessibility: L("Reiseführer & Fahrt")) { [weak self] in self?.showJourneyMenu() }
     private lazy var settingsButton = MapButton(symbol: "gearshape.fill", accessibility: L("Einstellungen")) { [weak self] in self?.show(.settings) }
     private lazy var osmButton = MapButton(symbol: "exclamationmark.bubble.fill", accessibility: "OpenStreetMap") { [weak self] in self?.show(.osm) }
     // OpenStreetMap: „Kartenfehler melden“ (Pin in der Bildmitte + Leiste unten), Hinweis-Blatt, Tempolimit-Formular.
@@ -282,12 +292,17 @@ final class MainViewController: UIViewController {
         compassButton.onTap = { [weak self] in self?.model.compassTapped() }
         rightButtons.axis = .vertical
         rightButtons.spacing = 10
-        for button in [compassButton, moreButton, headUpButton, musicButton, weatherButton, threeDButton, locateButton] { rightButtons.addArrangedSubview(button) }
+        for button in [compassButton, moreButton, journeyButton, headUpButton, musicButton, weatherButton, threeDButton, locateButton] { rightButtons.addArrangedSubview(button) }
 
         jamBanner.onAccept = { [weak self] in self?.model.acceptJamDetour() }
         jamBanner.onDecline = { [weak self] in self?.model.declineJamDetour() }
         parkingBanner.onAccept = { [weak self] in self?.model.acceptParkingOffer($0) }
         parkingBanner.onDecline = { [weak self] in self?.model.declineParkingOffer() }
+        arrivalCard.onClose = { [weak self] in self?.model.journey.arrival = nil }
+        arrivalCard.onPoster = { [weak self] trip in
+            self?.model.journey.arrival = nil
+            self?.presentSheet(PosterViewController(trip: trip))
+        }
         // Musik und Wetter immer unter der Suchleiste (in der Navigation unter dem Pfeil-Banner).
         for view in columnOrder {
             column.addArrangedSubview(view)
@@ -325,7 +340,7 @@ final class MainViewController: UIViewController {
         // Routen-Panel höchstens gut die Hälfte der Höhe, damit die Route auf der Karte sichtbar bleibt.
         routePanel.heightAnchor.constraint(lessThanOrEqualTo: column.heightAnchor, multiplier: 0.55).isActive = true
         // Alles, was nur zeitweise erscheint, startet unsichtbar — sonst stehen beim Start leere Balken da.
-        for view in [wrongWayBanner, parkingBanner, rainRow, hud, miniPlayerRow, weatherPillRow, hazardRow, jamBanner, sunGlareRow, deadReckoningRow, motorwayRow, offlineRow, pickingRow,
+        for view in [demoBar, rescueBanner, weatherAheadRow, borderBanner, guideBanner, arrivalCard, journeyButton, wrongWayBanner, parkingBanner, rainRow, hud, miniPlayerRow, weatherPillRow, hazardRow, jamBanner, sunGlareRow, deadReckoningRow, motorwayRow, offlineRow, pickingRow,
                      etaBanner, roadRow, navBottomBar, routePanel, speedIndicator, carButton, compassButton,
                      headUpButton, musicButton, restStopPanel, moreButton] {
             view.isHidden = true
@@ -485,7 +500,7 @@ final class MainViewController: UIViewController {
         if landscapeApplied, !restStopPanel.isHidden { buttonHeight -= height(restStopPanel) + sideButtons.spacing }
 
         // Rechts: Kompass + Standort immer, dann HUD (Navigation), 3D, zuletzt Wetter.
-        let rightEssentials: [UIView] = [compassButton, moreButton, locateButton]
+        let rightEssentials: [UIView] = [compassButton, moreButton, journeyButton, locateButton]
         let rightFixed = rightEssentials.filter { !$0.isHidden }.count
         var rightRoom = Int(((buttonHeight + rightButtons.spacing) / slot).rounded(.down)) - rightFixed
         let showHeadUp = wantsHeadUpButton && rightRoom > 0
@@ -607,6 +622,7 @@ final class MainViewController: UIViewController {
             jamBanner.setVisible(false)
         }
         wrongWayBanner.setVisible(model.wrongWay)
+        updateCompanions(nav: nav)
         if nav, let offer = model.parkingOffer {
             parkingBanner.update(offer)
             parkingBanner.setVisible(true)
@@ -729,6 +745,35 @@ final class MainViewController: UIViewController {
         if !routePanel.isHidden { routePanel.refresh() }
     }
 
+    private func updateCompanions(nav: Bool) {
+        if let demo = model.demoDrive { demoBar.update(demo) }
+        demoBar.setVisible(model.demoDrive != nil)
+        rescueBanner.setVisible(nav && model.rescueLane)
+        if nav, settings.weatherWarningsBanner, let ahead = model.weatherAhead {
+            weatherAheadPill.update(ahead)
+            weatherAheadRow.setVisible(true)
+        } else {
+            weatherAheadRow.setVisible(false)
+        }
+        if let sign = model.journey.border { borderBanner.update(sign, settings: settings) }
+        borderBanner.setVisible(model.journey.border != nil)
+        if let story = model.guide.current { guideBanner.update(story, speaking: model.guide.speaking) }
+        guideBanner.setVisible(model.guide.current != nil)
+        if !nav, let arrival = model.journey.arrival {
+            arrivalCard.update(arrival, showPoster: settings.tripPoster)
+            arrivalCard.setVisible(true)
+        } else {
+            arrivalCard.setVisible(false)
+        }
+        // Klassisches Design: eigener Knopf; im neuen stecken die Einträge im „Mehr“-Knopf und im Aktionsfeld.
+        let showJourney = !settings.newDesign && (nav || settings.travelGuide)
+        if journeyButton.isHidden == showJourney { journeyButton.isHidden = !showJourney }
+    }
+
+    private func showJourneyMenu() {
+        presentActionSheet(makeMenu(JourneyMenu.all(model)), from: journeyButton)
+    }
+
     private func updateFloating(nav: Bool) {
         var name: String?
         // Offenes Aktionsfeld im Querformat: Name ausblenden, er läge sonst darüber.
@@ -766,6 +811,9 @@ final class MainViewController: UIViewController {
         let rainArea = "\(settings.rainRadarGermany)|\(settings.rainRadarRadius)"
         if let last = lastRainArea, last != rainArea { model.rainRadarAreaChanged() }
         lastRainArea = rainArea
+        let guideKey = "\(settings.travelGuide)|\(settings.voiceEnabled)"
+        if let last = lastGuideKey, last != guideKey { model.guide.settingsChanged() }
+        lastGuideKey = guideKey
         let notesKey = "\(settings.osmNotesOnMap)"
         if let last = lastNotesKey, last != notesKey { model.reloadOsmNotes() }
         lastNotesKey = notesKey
@@ -784,6 +832,8 @@ final class MainViewController: UIViewController {
             settings.musicButton ? menuAction(miniPlayerShown ? L("Musik ausblenden") : L("Musik")) { [weak self] in self?.toggleMiniPlayer() } : nil,
             menuAction(settings.rainRadar ? L("Regenradar ausblenden") : L("Regenradar")) { [weak self] in self?.settings.rainRadar.toggle() },
             settings.weatherButton ? menuAction(weatherPillShown ? L("Wetter ausblenden") : L("Wetter")) { [weak self] in self?.toggleWeatherPill() } : nil,
+            menuAction(L("Reiseführer")) { [weak self] in self?.show(.guide) },
+            settings.plateGame ? menuAction(L("Kennzeichen-Spiel")) { [weak self] in self?.show(.plates) } : nil,
             menuAction(L("Offline-Karten")) { [weak self] in self?.show(.offline) },
             settings.osmReport || settings.osmNotesOnMap || settings.osmSpeedFix
                 ? menuAction("OpenStreetMap") { [weak self] in self?.show(.osm) } : nil,
@@ -820,6 +870,8 @@ final class MainViewController: UIViewController {
     }
 
     private func navReportActions() -> [NavActionsPanel.Action] {
+        // In der Probefahrt gibt es nichts zu melden, die Orte wären falsch.
+        guard model.demoDrive == nil else { return [] }
         var list = [
             NavActionsPanel.Action(title: L("Blitzer"), symbol: "camera.fill", tint: Theme.red) { [weak self] in _ = self?.model.addMarker(.speedCamera) },
             NavActionsPanel.Action(title: L("Baustelle"), symbol: "hammer.fill", tint: SysColor.orange) { [weak self] in _ = self?.model.addMarker(.roadworks) },
@@ -852,6 +904,23 @@ final class MainViewController: UIViewController {
         }
         if settings.weatherButton {
             list.append(NavActionsPanel.Action(title: L("Wetter"), symbol: "cloud.sun.fill", tint: SysColor.cyan) { [weak self] in self?.toggleWeatherPill() })
+        }
+        if settings.travelGuide {
+            list.append(NavActionsPanel.Action(title: L("Geschichte"), symbol: "headphones", tint: SysColor.orange) { [weak self] in self?.model.tellSomething() })
+        }
+        if settings.kidsView {
+            list.append(NavActionsPanel.Action(title: L("Wann da?"), symbol: "face.smiling", tint: SysColor.yellow) { [weak self] in self?.show(.kids) })
+        }
+        if settings.plateGame {
+            list.append(NavActionsPanel.Action(title: L("Kennzeichen"), symbol: "rectangle.and.text.magnifyingglass", tint: SysColor.indigo) { [weak self] in
+                self?.show(.plates)
+            })
+        }
+        if settings.fuelPlanner, settings.routingProfile == .car {
+            list.append(NavActionsPanel.Action(title: L("Tankplaner"), symbol: "fuelpump.fill", tint: SysColor.blue) { [weak self] in self?.show(.fuelPlan) })
+        }
+        if settings.breakPlanner, model.activeTour == nil {
+            list.append(NavActionsPanel.Action(title: L("Pausenplaner"), symbol: "cup.and.saucer.fill", tint: SysColor.brown) { [weak self] in self?.show(.breakPlan) })
         }
         return list
     }
@@ -1036,6 +1105,12 @@ final class MainViewController: UIViewController {
         case .music: controller = MusicViewController(model: model); detents = [.medium, .large]
         case .traffic: controller = TrafficViewController(model: model); detents = [.medium, .large]
         case .osm: controller = OsmViewController(model: model)
+        case .guide: controller = GuideViewController(model: model)
+        case .kids: controller = KidsViewController(model: model)
+        case .fuelPlan: controller = FuelPlanViewController(model: model)
+        case .breakPlan: controller = BreakPlanViewController(model: model)
+        case .warnings: controller = WeatherWarningsViewController(model: model)
+        case .plates: controller = PlateGameViewController(model: model)
         }
         activeSheet = sheet
         let nav = presentSheet(controller, detents: detents) { [weak self] in

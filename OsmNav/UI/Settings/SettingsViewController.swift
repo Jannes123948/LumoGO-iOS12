@@ -60,7 +60,7 @@ final class SettingsViewController: SettingsPage {
                 link(L("Datensicherung"), "externaldrive.fill", SysColor.cyan) { BackupSettingsPage(model: $0) },
                 link(L("Über LumoGo"), "info.circle.fill", SysColor.blue) { AboutViewController(model: $0) },
             ]),
-            FormSection(id: "reset", footer: L("Favoriten, Suchverlauf, Fahrtenbuch und Offline-Karten bleiben erhalten.\n\nKartendaten © OpenStreetMap-Mitwirkende (ODbL) · Kacheln: OpenFreeMap © OpenMapTiles · Routing: OSRM · Meiden: © openrouteservice.org by HeiGIT, Valhalla (FOSSGIS) · Suche: Photon, Nominatim, Overpass · Höhen: Open-Elevation · Wetter: Weather data by Open-Meteo.com (CC BY 4.0) · Regenradar: Deutscher Wetterdienst (CC BY 4.0) · Spritpreise: Tankerkönig / MTS-K (CC BY 4.0) · Verkehr: Autobahn GmbH des Bundes"), [
+            FormSection(id: "reset", footer: L("Favoriten, Suchverlauf, Fahrtenbuch und Offline-Karten bleiben erhalten.\n\nKartendaten © OpenStreetMap-Mitwirkende (ODbL) · Kacheln: OpenFreeMap © OpenMapTiles · Routing: OSRM · Meiden: © openrouteservice.org by HeiGIT, Valhalla (FOSSGIS) · Suche: Photon, Nominatim, Overpass · Höhen: Open-Elevation · Wetter: Weather data by Open-Meteo.com (CC BY 4.0) · Regenradar und Unwetterwarnungen: Deutscher Wetterdienst (CC BY 4.0) · Kennzeichen: Wikipedia (CC BY-SA 4.0) · Spritpreise: Tankerkönig / MTS-K (CC BY 4.0) · Verkehr: Autobahn GmbH des Bundes"), [
                 FormRow.button(L("Alle Einstellungen zurücksetzen"), icon: FormIcon("arrow.counterclockwise", SysColor.gray), role: .destructive) { [weak self] in
                     self?.confirm(L("Alle Einstellungen auf Standard zurücksetzen?"), action: L("Zurücksetzen")) {
                         self?.settings.resetAll()
@@ -412,7 +412,12 @@ final class SettingsViewController: SettingsPage {
                     page.link(L("Verkehrslage"), "car.2.fill", SysColor.red, value: s.trafficAnyEnabled ? L("An") : L("Aus")) { trafficPage($0) },
                     page.link(L("Siri & Teilen"), "mic.fill", SysColor.purple) { SiriSettingsPage(model: $0) },
                 ]),
+                FormSection(id: "longTrip", header: L("Lange Fahrt"), [
+                    page.link(L("Reiseführer"), "headphones", SysColor.orange, value: s.travelGuide ? L("An") : L("Aus")) { guidePage($0) },
+                    page.link(L("Grenzen, Planer & Andenken"), "suitcase.fill", SysColor.teal) { longTripPage($0) },
+                ]),
                 FormSection(id: "more", header: L("Mehr"), [
+                    page.link(L("Probefahrt"), "play.rectangle.fill", SysColor.purple, value: s.demoDrive ? L("An") : L("Aus")) { demoPage($0) },
                     page.link(L("Parken & Fahrtenbuch"), "car.fill", SysColor.brown) { parkingTripsPage($0) },
                     page.link(L("Offline-Routing"), "point.3.connected.trianglepath.dotted", SysColor.gray, value: s.offlineRoadSource.label) { offlineRoutingPage($0) },
                 ]),
@@ -557,44 +562,7 @@ final class SettingsViewController: SettingsPage {
         }
     }
 
-    static func fuelCostPage(_ model: AppModel) -> UIViewController {
-        SettingsPage(L("Spritkosten"), model: model) { page in
-            let s = page.settings
-            var rows = [page.toggle(L("Spritkosten anzeigen"), "eurosign.circle.fill", SysColor.green, \.fuelCostEnabled)]
-            if s.fuelCostEnabled {
-                rows.append(FormRow.stepper(L("Verbrauch"), id: "consumption", icon: FormIcon("drop.fill", SysColor.orange),
-                                            value: s.bind(\.fuelConsumption), in: 2...25, step: 0.5).with {
-                    $0.value = L("%@ l/100 km", FormatUtils.decimal(s.fuelConsumption, digits: 1))
-                })
-                rows.append(FormRow.stepper(L("Literpreis"), id: "price", icon: FormIcon("fuelpump.fill", SysColor.blue),
-                                            value: s.bind(\.fuelPriceManual), in: 0.5...4, step: 0.05).with {
-                    $0.value = FormatUtils.decimal(s.fuelPriceManual, digits: 2) + " €"
-                })
-            }
-            return [FormSection(id: "fuel", header: L("Spritkosten"), footer: L("Geschätzte Kosten je Route (Profil Auto) und im Fahrtenbuch: Strecke × Verbrauch × Literpreis. Mit Tankerkönig-Schlüssel (unten bei „Spritpreise“) wird der aktuelle Durchschnittspreis der Tankstellen in der Nähe genommen, sonst der eigene Literpreis."), rows)] + fuelPriceSections(page)
-        }
-    }
-
-    static func navDisplayPage(_ model: AppModel) -> UIViewController {
-        SettingsPage(L("Anzeige"), model: model) { page in
-            [FormSection(id: "display", header: L("Während der Navigation"), footer: L("Pfeil flüssig: gleitet zwischen den GPS-Punkten, statt zu springen; die Karte fährt gleichmäßig mit. Pfeil unten: mehr Strecke voraus im Blick (wie Google Maps). Straßenname ohne Navigation: unten zwischen den Knöpfen, solange die Karte dir folgt (kommt mit dem Einrasten auf die Straße, offline aus den Routing-Daten). Abbiegepfeil: weißer Pfeil auf der Straße am nächsten Manöver. Autobahn-Leiste: auf der Autobahn die nächsten Ausfahrten und Rastanlagen mit Entfernung, deine Ausfahrt hervorgehoben (OpenStreetMap, nur online berechnete Auto-Routen)."), [
-                page.toggle(L("Display bleibt an"), "sun.max.fill", SysColor.yellow, \.keepScreenOn),
-                page.toggle(L("Zoom passt sich dem Tempo an"), "plus.magnifyingglass", SysColor.green, \.autoZoom),
-                page.toggle(L("Pfeil flüssig bewegen"), "hare.fill", SysColor.mint, \.smoothPuck),
-                page.toggle(L("Pfeil unten im Bild"), "arrow.down.to.line", SysColor.cyan, \.navPuckLow),
-                page.toggle(L("Straßenname unten anzeigen"), "signpost.right.fill", SysColor.green, \.showRoadName),
-                page.toggle(L("Straßenname auch ohne Navigation"), "signpost.right", SysColor.green, \.roadNameFreeMode),
-                page.toggle(L("Abbiegepfeil auf der Karte"), "arrow.turn.up.right", SysColor.gray, \.maneuverArrow),
-                page.toggle(L("Autobahn-Leiste"), "road.lanes", SysColor.blue, \.motorwayBar),
-            ]),
-            FormSection(id: "reststops", header: L("Rastanlagen"), footer: L("Auf der Autobahn stehen unten rechts die nächsten Rastanlagen und Parkplätze mit Entfernung und Symbolen für Tankstelle, Ladesäule, Restaurant, Café und WC (OpenStreetMap, nur online berechnete Auto-Routen). Die Autobahn-Leiste oben zeigt dann nur Ausfahrten und Kreuze."), [
-                page.toggle(L("Rastanlagen unten rechts"), "fuelpump.fill", SysColor.blue, \.restAreaPanel),
-            ]),
-            FormSection(id: "headup", header: L("Head-up-Anzeige"), footer: L("Während der Navigation öffnet der Knopf rechts eine schwarze Anzeige mit Pfeil, Entfernung und Tempo. Nachts das iPhone flach aufs Armaturenbrett legen (Oberkante zur Scheibe): Gespiegelt ist die Spiegelung in der Windschutzscheibe richtig herum lesbar. Antippen zeigt die Knöpfe."), [
-                page.toggle(L("Head-up-Anzeige spiegeln"), "arrow.up.and.down.righttriangle.up.righttriangle.down", SysColor.indigo, \.headUpMirror),
-            ])]
-        }
-    }
+    static func fuelCostPage(_ model: AppModel) -> UIViewController { FuelCostPage(model: model) }
 
     static func navGuidancePage(_ model: AppModel) -> UIViewController {
         SettingsPage(L("Führung"), model: model) { page in
@@ -623,6 +591,10 @@ final class SettingsViewController: SettingsPage {
                     page.toggle(L("Gefahrenstellen"), "exclamationmark.triangle.fill", SysColor.yellow, \.hazardWarnings),
                     page.toggle(L("Blitzer-Warnung"), "camera.fill", SysColor.gray, \.speedCameraWarnings),
                     page.toggle(L("Scharfe Kurven ansagen"), "arrow.turn.up.right", SysColor.red, \.curveWarnings),
+                ]),
+                rescueLaneSection(page),
+                FormSection(id: "weatherWarnings", [
+                    page.link(L("Unwetter"), "cloud.bolt.rain.fill", SysColor.indigo, value: page.settings.weatherWarnings ? L("An") : L("Aus")) { weatherWarningsPage($0) },
                 ]),
                 FormSection(id: "wrongWay", footer: L("Fährst du auf einer Autobahn oder Einbahnstraße gegen die Richtung, warnt LumoGo groß und laut, auch ohne Navigation und bei ausgeschalteter Sprache. Braucht Internet und gutes GPS. Nur Profil Auto. Die Daten aus OpenStreetMap können falsch oder veraltet sein: Eine Warnung kann ausbleiben oder unnötig kommen."), [
                     page.toggle(L("Falschfahrer-Warnung"), "minus.circle.fill", SysColor.red, \.wrongWayWarning),
@@ -662,6 +634,7 @@ final class SettingsViewController: SettingsPage {
                     page.toggle(L("Tempo-Verlauf"), "chart.xyaxis.line", SysColor.red, \.tripSpeedChart),
                     page.toggle(L("Jahresrückblick"), "sparkles", SysColor.purple, \.yearReview),
                 ]),
+                drivingStyleSection(page),
             ]
         }
     }
@@ -1017,7 +990,7 @@ final class BackupSettingsPage: SettingsPage {
         rows.append(FormRow.button(L("Sicherung wiederherstellen"), icon: FormIcon("square.and.arrow.down.fill", SysColor.green), role: .plain) { [weak self] in
             self?.restore()
         })
-        return [FormSection(id: "backup", header: L("Sichern & wiederherstellen"), footer: L("Eine Datei mit Favoriten, gespeicherten Routen, Fahrtenbuch (ohne aufgezeichnete Strecken), eigenen Markierungen und dem Parkplatz — z. B. in „Dateien“, per AirDrop oder Mail an dich selbst. Beim Wiederherstellen wird zusammengeführt: Vorhandenes bleibt, Fehlendes kommt dazu. GPX-Touren und Einstellungen sind nicht enthalten."), rows)]
+        return [FormSection(id: "backup", header: L("Sichern & wiederherstellen"), footer: L("Eine Datei mit Favoriten, gespeicherten Routen, Fahrtenbuch (ohne aufgezeichnete Strecken), eigenen Markierungen, gesammelten Kennzeichen und dem Parkplatz — z. B. in „Dateien“, per AirDrop oder Mail an dich selbst. Beim Wiederherstellen wird zusammengeführt: Vorhandenes bleibt, Fehlendes kommt dazu. GPX-Touren und Einstellungen sind nicht enthalten."), rows)]
     }
 
     private func restore() {

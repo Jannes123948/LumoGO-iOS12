@@ -36,6 +36,7 @@ final class SpeechService: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerD
     override init() {
         super.init()
         synthesizer.delegate = self
+        storySynthesizer.delegate = self
     }
 
     /** Bevorzugte Sprachvariante: Deutsch = de-DE; Englisch = die des iPhones, falls englisch, sonst en-US. */
@@ -98,6 +99,7 @@ final class SpeechService: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerD
     func speak(_ text: String, voiceIdentifier: String? = nil, rate: Float = SpeechService.defaultRate,
                volume: Float = 1, duckOthers: Bool = true, interrupt: Bool = false) {
         releaseGeneration += 1
+        holdStory()
         if interrupt && synthesizer.isSpeaking {
             synthesizer.stopSpeaking(at: .immediate)
         }
@@ -106,7 +108,17 @@ final class SpeechService: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerD
             clipPlayer?.stop()
             clipPlayer = nil
         }
-        // [duckOthers] = Musik während der Ansage leiser, sonst nur darüber mischen.
+        activateSession(duckOthers: duckOthers)
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.voice = Self.resolveVoice(voiceIdentifier)
+        utterance.rate = rate
+        utterance.volume = volume
+        if #available(iOS 14.0, *) { utterance.prefersAssistiveTechnologySettings = false }
+        synthesizer.speak(utterance)
+    }
+
+    /** [duckOthers] = Musik während der Ansage leiser, sonst nur darüber mischen. */
+    private func activateSession(duckOthers: Bool) {
         let options: AVAudioSession.CategoryOptions = duckOthers
             ? [.duckOthers, .interruptSpokenAudioAndMixWithOthers]
             : [.mixWithOthers, .interruptSpokenAudioAndMixWithOthers]
@@ -116,12 +128,102 @@ final class SpeechService: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerD
             try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .voicePrompt, options: options)
         }
         try? AVAudioSession.sharedInstance().setActive(true)
-        let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = Self.resolveVoice(voiceIdentifier)
-        utterance.rate = rate
-        utterance.volume = volume
+    }
+
+    // MARK: - Geschichten (Reiseführer)
+
+    /** Eigene Stimme für Geschichten: Navi-Ansagen gehen immer vor, die Geschichte wartet und macht mit dem
+     *  unterbrochenen Satz weiter. */
+    private let storySynthesizer = AVSpeechSynthesizer()
+
+    private struct Story {
+        let sentences: [String]
+        let voiceIdentifier: String?
+        let rate: Float
+        let volume: Float
+        let duckOthers: Bool
+        let completion: (Bool) -> Void
+        var index = 0
+    }
+    private var story: Story?
+    private var storyHeld = false
+    /** Gerade gesprochener Satz; Rückmeldungen älterer Sätze zählen nicht. */
+    private var storyUtterance: AVSpeechUtterance?
+
+    /** [completion] meldet true, wenn bis zum Ende erzählt wurde. */
+    func tellStory(_ sentences: [String], voiceIdentifier: String?, rate: Float, volume: Float, duckOthers: Bool,
+                   completion: @escaping (Bool) -> Void) {
+        stopStory()
+        guard !sentences.isEmpty else { return completion(false) }
+        story = Story(sentences: sentences, voiceIdentifier: voiceIdentifier, rate: rate, volume: volume, duckOthers: duckOthers, completion: completion)
+        if synthesizer.isSpeaking || clipPlayer != nil {
+            storyHeld = true
+            scheduleStoryResume()
+        } else {
+            speakStorySentence()
+        }
+    }
+
+    func stopStory() {
+        guard let stopped = story else { return }
+        story = nil
+        storyHeld = false
+        storyUtterance = nil
+        storySynthesizer.stopSpeaking(at: .immediate)
+        scheduleRelease()
+        stopped.completion(false)
+    }
+
+    private func speakStorySentence() {
+        guard let current = story, current.index < current.sentences.count else { return }
+        activateSession(duckOthers: current.duckOthers)
+        let utterance = AVSpeechUtterance(string: Self.polished(current.sentences[current.index]))
+        utterance.voice = Self.resolveVoice(current.voiceIdentifier)
+        utterance.rate = current.rate
+        utterance.volume = current.volume
         if #available(iOS 14.0, *) { utterance.prefersAssistiveTechnologySettings = false }
-        synthesizer.speak(utterance)
+        utterance.postUtteranceDelay = 0.15
+        storyUtterance = utterance
+        storySynthesizer.speak(utterance)
+    }
+
+    /** Navi-Ansage beginnt: Geschichte sofort anhalten. */
+    private func holdStory() {
+        guard story != nil, !storyHeld else { return }
+        storyHeld = true
+        storyUtterance = nil
+        storySynthesizer.stopSpeaking(at: .immediate)
+    }
+
+    private func storySentenceDone(_ utterance: ObjectIdentifier) {
+        guard let spoken = storyUtterance, ObjectIdentifier(spoken) == utterance, var current = story else { return }
+        current.index += 1
+        story = current
+        if current.index < current.sentences.count {
+            speakStorySentence()
+        } else {
+            story = nil
+            storyUtterance = nil
+            scheduleRelease()
+            current.completion(true)
+        }
+    }
+
+    /** Nach einer Navi-Ansage weitererzählen, sobald wirklich Ruhe ist (`isSpeaking` hinkt hinterher). */
+    private func scheduleStoryResume(attempt: Int = 0) {
+        guard storyHeld else { return }
+        guard attempt < 60 else { return stopStory() }
+        let generation = releaseGeneration
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+            // Neue Ansage: deren Ende plant selbst neu.
+            guard self.storyHeld, self.story != nil, generation == self.releaseGeneration else { return }
+            if !self.synthesizer.isSpeaking, self.clipPlayer == nil {
+                self.storyHeld = false
+                self.speakStorySentence()
+            } else {
+                self.scheduleStoryResume(attempt: attempt + 1)
+            }
+        }
     }
 
     // MARK: - Eigene Stimme (aufgenommene Bausteine)
@@ -133,19 +235,14 @@ final class SpeechService: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerD
     /** Spielt aufgenommene Bausteine nacheinander ab (statt der Computerstimme); gleiche Audio-Session-Regeln wie [speak]. */
     func speakClips(_ urls: [URL], volume: Float = 1, duckOthers: Bool = true, interrupt: Bool = false) {
         releaseGeneration += 1
+        holdStory()
         if interrupt {
             if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
             clipQueue.removeAll()
             clipPlayer?.stop()
             clipPlayer = nil
         }
-        let options: AVAudioSession.CategoryOptions = duckOthers
-            ? [.duckOthers, .interruptSpokenAudioAndMixWithOthers]
-            : [.mixWithOthers, .interruptSpokenAudioAndMixWithOthers]
-        if !LockScreenNav.shared.playerActive {
-            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .voicePrompt, options: options)
-        }
-        try? AVAudioSession.sharedInstance().setActive(true)
+        activateSession(duckOthers: duckOthers)
         clipVolume = volume
         clipQueue.append(contentsOf: urls)
         if clipPlayer == nil { playNextClip() }
@@ -164,6 +261,7 @@ final class SpeechService: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerD
         }
         clipPlayer = nil
         scheduleRelease()
+        scheduleStoryResume()
     }
 
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
@@ -174,11 +272,23 @@ final class SpeechService: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerD
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        DispatchQueue.main.async { self.scheduleRelease() }
+        let source = ObjectIdentifier(synthesizer), spoken = ObjectIdentifier(utterance)
+        DispatchQueue.main.async {
+            if source == ObjectIdentifier(self.storySynthesizer) {
+                self.storySentenceDone(spoken)
+            } else {
+                self.scheduleRelease()
+                self.scheduleStoryResume()
+            }
+        }
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
-        DispatchQueue.main.async { self.scheduleRelease() }
+        let source = ObjectIdentifier(synthesizer)
+        DispatchQueue.main.async {
+            self.scheduleRelease()
+            if source != ObjectIdentifier(self.storySynthesizer) { self.scheduleStoryResume() }
+        }
     }
 
     // MARK: - Musik wieder lauter
@@ -195,7 +305,7 @@ final class SpeechService: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerD
     private func scheduleRelease(attempt: Int = 0) {
         let generation = releaseGeneration
         DispatchQueue.main.asyncAfter(deadline: .now() + (attempt == 0 ? 0.3 : 0.7)) {
-            guard generation == self.releaseGeneration, !self.synthesizer.isSpeaking, self.clipPlayer == nil,
+            guard generation == self.releaseGeneration, !self.synthesizer.isSpeaking, self.clipPlayer == nil, self.story == nil,
                   !LockScreenNav.shared.playerActive else { return }
             do {
                 try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)

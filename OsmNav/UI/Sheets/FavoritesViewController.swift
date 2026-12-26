@@ -631,6 +631,20 @@ final class TripHistoryViewController: FormViewController {
                 ]))
             }
         }
+        let s = model.settings
+        var extras: [FormRow] = []
+        if !trips.isEmpty, s.badges { extras.append(FormRow.link(L("Reise-Abzeichen"), icon: FormIcon("rosette", SysColor.orange)) { BadgesViewController() }) }
+        if !trips.isEmpty, s.drivingStyle, s.drivingStyleWeeks {
+            extras.append(FormRow.link(L("Fahrstil"), icon: FormIcon("gauge.medium", SysColor.green)) { [weak self] in
+                self.map { DrivingStyleWeeksViewController(trips: $0.trips) }
+            })
+        }
+        if s.plateGame {
+            extras.append(FormRow.link(L("Kennzeichen-Spiel"), icon: FormIcon("rectangle.and.text.magnifyingglass", SysColor.blue)) { [weak self] in
+                self.map { PlateGameViewController(model: $0.model) }
+            })
+        }
+        if !extras.isEmpty { sections.append(FormSection(id: "extras", extras)) }
         if trips.isEmpty {
             sections.append(FormSection(id: "empty", [FormRow.plain(L("Noch keine Fahrten. Fahrten werden nur bei tatsächlicher Ankunft gespeichert — mit Strecke, wenn „Strecke aufzeichnen“ an ist (Einstellungen → Navigation)."), id: "none").with { $0.titleColor = Theme.secondaryLabel }]))
             return sections

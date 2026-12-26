@@ -589,7 +589,7 @@ final class AboutViewController: FormViewController {
                 FormRow.plain(L("Design & Tests"), id: "design", value: "Jannes Lars Horst", icon: FormIcon("paintbrush.pointed.fill", SysColor.orange)),
                 FormRow.plain(L("Programmierung"), id: "code", value: "Claude (Anthropic)", icon: FormIcon("chevron.left.forwardslash.chevron.right", SysColor.indigo)),
             ]),
-            FormSection(id: "data", header: L("Daten"), footer: L("Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Kacheln: OpenFreeMap © OpenMapTiles · Routing: OSRM · Meiden: © openrouteservice.org by HeiGIT, Valhalla (FOSSGIS) · Suche: Photon, Nominatim, Overpass · Höhen: Open-Elevation · Wetter: Weather data by Open-Meteo.com (CC BY 4.0) · Regenradar: Deutscher Wetterdienst (CC BY 4.0) · Spritpreise: Tankerkönig / MTS-K (CC BY 4.0) · Verkehr: Autobahn GmbH des Bundes"), []),
+            FormSection(id: "data", header: L("Daten"), footer: L("Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Kacheln: OpenFreeMap © OpenMapTiles · Routing: OSRM · Meiden: © openrouteservice.org by HeiGIT, Valhalla (FOSSGIS) · Suche: Photon, Nominatim, Overpass · Höhen: Open-Elevation · Wetter: Weather data by Open-Meteo.com (CC BY 4.0) · Regenradar und Unwetterwarnungen: Deutscher Wetterdienst (CC BY 4.0) · Kennzeichen: Wikipedia (CC BY-SA 4.0) · Spritpreise: Tankerkönig / MTS-K (CC BY 4.0) · Verkehr: Autobahn GmbH des Bundes"), []),
             FormSection(id: "licenses", header: L("Lizenzen"), footer: Licenses.text, []),
         ]
     }
