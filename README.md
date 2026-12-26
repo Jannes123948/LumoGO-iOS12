@@ -25,6 +25,11 @@ It is a hobby project: there is no App Store release, no tracking, no ads and no
 - Wrong-way warning: a large red banner and a spoken alert if you drive against a motorway or one-way street (online, OpenStreetMap data)
 - Parking at the destination: suggests car parks shortly before you arrive, then guides you on foot
 - Sun glare warning when the sun is low in the direction of travel (calculated on the device)
+- Severe weather warnings along your route for the time you will be there (Germany, Deutscher Wetterdienst)
+- Emergency corridor reminder before a reported jam or in slow motorway traffic
+- Travel guide: tells short stories about villages, rivers, castles and more as you pass them, each one only once
+- Border greetings for states and countries, with the most important traffic rules abroad
+- Test drive: plays a calculated route while you are parked, with arrows, lanes and announcements
 - Tunnel mode: the position keeps moving along the route when GPS drops out
 - Head-up display: a simplified, mirrored view for reflecting the screen in the windscreen at night
 - Navigation on the lock screen (as a notification or in the media player area): just the turn arrow and the distance, updated every few metres
@@ -48,6 +53,8 @@ It is a hobby project: there is no App Store release, no tracking, no ads and no
 - Rain radar on the map (Germany, Deutscher Wetterdienst)
 - Weather along the route at the time you will be there (Open-Meteo)
 - Elevation profile, search along the route, parking near the destination, arrival planner
+- Fuel planner (is the detour to the cheaper station worth it?) and break planner
+- Estimated fuel cost with the Tankerkönig price of the nearest open station (needs your own free key)
 - Search with Photon and Nominatim (nearby results first) and points of interest from Overpass
 
 **Offline**
@@ -61,6 +68,8 @@ It is a hobby project: there is no App Store release, no tracking, no ads and no
 **Places and trips**
 - Favourites, custom map markers with warnings, search history
 - Trip log with statistics, a speed chart per trip and a shareable year in review
+- Travel badges, a shareable trip poster and an optional driving style score
+- “Are we there yet?” view for children and a number plate game that works offline
 - Lists such as “Holiday 2027” with one route through all places
 - Optional contact search: the address book stays on the device, only the chosen address is looked up
 - Backup and restore as a file
@@ -109,7 +118,8 @@ LumoGo would not exist without these open projects and services. Thank you!
 | Search | [Photon](https://photon.komoot.io), [Nominatim](https://nominatim.org) |
 | Points of interest, speed limits, rest areas | [Overpass API](https://overpass-api.de) |
 | Weather | [Open-Meteo](https://open-meteo.com) |
-| Rain radar (Germany) | [Deutscher Wetterdienst](https://www.dwd.de) (CC BY 4.0) |
+| Travel guide texts, number plate codes | [Wikipedia](https://de.wikipedia.org) (CC BY-SA 4.0), [Wikidata](https://www.wikidata.org) (CC0) |
+| Rain radar and severe weather warnings (Germany) | [Deutscher Wetterdienst](https://www.dwd.de) (CC BY 4.0) |
 | Traffic (German motorways) | [Autobahn GmbH des Bundes](https://verkehr.autobahn.de) |
 | Fuel prices (Germany) | [Tankerkönig](https://creativecommons.tankerkoenig.de) |
 | Icons on iOS 12 | [Material Icons](https://fonts.google.com/icons) (Apache 2.0); SF Symbols on iOS 13+ |

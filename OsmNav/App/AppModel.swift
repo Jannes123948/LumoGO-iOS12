@@ -33,6 +33,13 @@ final class AppModel {
     let map = MapController()
     let location = LocationService()
     private let speech = SpeechService()
+    /** Reiseführer (Geschichten unterwegs) und Begleiter der Fahrt (Grenzen, Fortschritt, Abzeichen). */
+    private(set) lazy var guide = TravelGuide(settings: settings, speak: { [weak self] sentences, done in
+        guard let self else { return done(false) }
+        self.speech.tellStory(sentences, voiceIdentifier: self.settings.voiceIdentifier.isEmpty ? nil : self.settings.voiceIdentifier,
+                              rate: self.settings.speechRate, volume: self.settings.speechVolume, duckOthers: self.settings.duckMusic, completion: done)
+    }, silence: { [weak self] in self?.speech.stopStory() })
+    private(set) lazy var journey = JourneyTracker(settings: settings) { [weak self] text in self?.say(text) }
     private let roadSnapper = RoadSnapper()
     private let announcer = AnnouncementPlanner()
     private let speedLimits = SpeedLimitMap()
@@ -112,10 +119,51 @@ final class AppModel {
     /** Geteilte Ankunftszeit hat sich um > 5 min verschoben → Knopf „Neue Ankunftszeit teilen“. */
     @Live private(set) var etaShiftedTo: String?
 
-    /** Literpreis für die Spritkosten: Durchschnitt der Tankstellen am Start (Tankerkönig) oder eigener Preis. */
-    @Live private(set) var fuelPrice: (price: Double, live: Bool)?
-    private var fuelPriceFetchedAt = Date.distantPast
+    /** Literpreis von Tankerkönig für die Spritkosten (nächste offene Tankstelle oder Durchschnitt). */
+    @Live private(set) var fuelPrice: FuelPriceInfo? = FuelPriceInfo.load()
+    private var fuelPriceTriedAt = Date.distantPast
     private var fuelPriceTask: Job?
+    // Probefahrt
+    struct DemoDrive: Equatable {
+        var factor = 1
+        var paused = false
+    }
+    /** Läuft gerade eine Probefahrt (Route ohne Fahren abspielen)? */
+    @Live private(set) var demoDrive: DemoDrive?
+    private var demoDriver: DemoDriver?
+    private var demoTimer: Timer?
+    /** Echte Position, solange die Probefahrt eine andere vorgibt. */
+    private var demoRealLocation: CLLocation?
+    private var demoSaved: (tourProgress: Int, tourStop: Waypoint?, waypointOffset: Int, routeId: UUID)?
+
+    // Rettungsgasse
+    @Live private(set) var rescueLane = false
+    private var rescueDetector = RescueLaneDetector()
+    private var rescueLaneNumber = 0
+
+    // Unwetterwarnungen (DWD)
+    struct RouteWeatherWarnings {
+        let routeId: UUID
+        let items: [WeatherWarningOnRoute]
+    }
+    struct WeatherAhead: Equatable {
+        let id: String
+        let kind: WeatherWarningKind
+        let level: Int
+        let title: String
+        /** nil = mittendrin */
+        let distanceText: String?
+    }
+    /** Warnungen auf der aktuellen Route; nil = noch nicht geladen oder aus. */
+    @Live private(set) var weatherOnRoute: RouteWeatherWarnings?
+    @Live private(set) var weatherAhead: WeatherAhead?
+    private var dwdWarnings: (list: [WeatherWarning], loadedAt: Date)?
+    private var weatherWarningTask: Job?
+    private var weatherCheckedAt = Date.distantPast
+    private var announcedWeather: [WeatherWarningKind: (level: Int, date: Date)] = [:]
+
+    /** Fahrstil der laufenden Fahrt. */
+    private var styleMonitor = DrivingStyleMonitor()
 
     // Kreuzungsansicht + Abbiegepfeil
     @Live private(set) var junction: JunctionState?
@@ -879,6 +927,8 @@ final class AppModel {
             showToast(L("Bitte zuerst ein Ziel wählen."))
             return
         }
+        // Aus der Probefahrt heraus: erst zurück an den echten Standort.
+        if demoDrive != nil { stopNavigation() }
         guard let start = currentPosition else {
             showToast(L("Standort noch nicht verfügbar."))
             return
@@ -960,6 +1010,7 @@ final class AppModel {
         updateRouteWeather(route)
         updateFuelPrice()
         loadTraffic(route)
+        loadWeatherWarnings(route)
     }
 
     // MARK: - Route offline sichern
@@ -1043,31 +1094,50 @@ final class AppModel {
 
     // MARK: - Spritkosten
 
-    /** Geschätzte Kosten für [meters] Fahrstrecke; nil = aus, kein Auto-Profil oder kein Preis. */
+    /** Eigener Tankerkönig-Schlüssel hinterlegt? Dann kommt der Literpreis nur von dort. */
+    var usesTankerkoenig: Bool {
+        let key = settings.tankerkoenigKey.trimmingCharacters(in: .whitespaces)
+        return !key.isEmpty && !TankerkoenigClient.isDemo(key)
+    }
+
+    /** Literpreis für die Rechnung: Tankerkönig; der eigene Preis gilt nur ohne Schlüssel. */
+    private var literPrice: Double? {
+        guard usesTankerkoenig else { return settings.fuelPriceManual }
+        guard let price = fuelPrice, price.fuel == settings.fuelType else { return nil }
+        return price.price
+    }
+
+    /** Geschätzte Kosten für [meters] Fahrstrecke; nil = aus, kein Auto-Profil oder (noch) kein Preis. */
     func fuelCost(meters: Double) -> Double? {
-        guard settings.fuelCostEnabled, settings.routingProfile == .car else { return nil }
-        let price = fuelPrice?.price ?? settings.fuelPriceManual
+        guard settings.fuelCostEnabled, settings.routingProfile == .car, let price = literPrice else { return nil }
         return meters / 1000 * settings.fuelConsumption / 100 * price
     }
 
     /**
-     * Mit Tankerkönig-Schlüssel: mittlerer Preis der offenen Tankstellen im Umkreis von 5 km (gewählte
-     * Sorte), höchstens alle 30 Minuten neu. Ohne Schlüssel bzw. bei Fehlern: eigener Preis.
+     * Preis der nächsten offenen Tankstelle (Tankerkönig, gewählte Sorte), auf Wunsch der Durchschnitt im
+     * Umkreis von 5 km. Neu nach 30 Minuten, nach 2 km Weg oder bei anderer Sorte; ohne Netz gilt der letzte Preis.
      */
-    private func updateFuelPrice() {
+    func updateFuelPrice() {
+        guard settings.fuelCostEnabled, usesTankerkoenig, let center = demoRealLocation.map({ LatLon($0.coordinate) }) ?? currentPosition else { return }
+        let fuel = settings.fuelType, nearest = settings.fuelPriceNearest
+        if let price = fuelPrice, price.fuel == fuel, price.nearest == nearest, Date().timeIntervalSince(price.date) < 30 * 60,
+           GeoUtils.distanceMeters(price.requestedAt, center) < 2000 { return }
+        // Auch bei Fehlern den Dienst nicht im Sekundentakt fragen.
+        guard Date().timeIntervalSince(fuelPriceTriedAt) > 20 else { return }
+        fuelPriceTriedAt = Date()
         let key = settings.tankerkoenigKey.trimmingCharacters(in: .whitespaces)
-        guard settings.fuelCostEnabled, !key.isEmpty, !TankerkoenigClient.isDemo(key),
-              Date().timeIntervalSince(fuelPriceFetchedAt) > 30 * 60, let center = currentPosition else { return }
         fuelPriceTask?.cancel()
-        let fuelType = settings.fuelType
         fuelPriceTask = Job.run { [weak self] in
-            guard let stations = try? TankerkoenigClient.stations(near: center, radiusKm: 5, fuel: fuelType,
-                                                                        sortByPrice: false, apiKey: key) else { return }
-            let prices = stations.compactMap(\.price).filter { $0 > 0.5 && $0 < 4 }
-            onMain {
-                guard let self, !prices.isEmpty, !Job.isCancelled else { return }
-                self.fuelPrice = (prices.reduce(0, +) / Double(prices.count), true)
-                self.fuelPriceFetchedAt = Date()
+            for radius in nearest ? [8.0, 25.0] : [5.0, 15.0] {
+                guard let stations = try? TankerkoenigClient.stations(near: center, radiusKm: radius, fuel: fuel,
+                                                                      sortByPrice: false, apiKey: key), !Job.isCancelled else { return }
+                if let info = FuelPriceInfo(stations: stations, near: center, fuel: fuel, nearest: nearest) {
+                    onMain {
+                        self?.fuelPrice = info
+                        info.save()
+                    }
+                    return
+                }
             }
         }
     }
@@ -1165,17 +1235,24 @@ final class AppModel {
         showSearchResults = false
         // Display während der Navigation anlassen + Standort im Hintergrund weiterlaufen lassen.
         UIApplication.shared.isIdleTimerDisabled = settings.keepScreenOn
-        location.setNavigating(true)
+        if demoDrive == nil { location.setNavigating(true) }
         map.setPuckLow(settings.navPuckLow)
         resetGuidanceExtras()
         startTunnelWatch()
         // Losfahren am geparkten Auto: der gemerkte Parkplatz ist erledigt.
-        if profileBeforeWalk == nil, settings.routingProfile == .car, let car = parkedCar, let pos = currentPosition,
+        if demoDrive == nil, profileBeforeWalk == nil, settings.routingProfile == .car, let car = parkedCar, let pos = currentPosition,
            GeoUtils.distanceMeters(pos, car.point) < 150 {
             forgetParking()
         }
 
-        rememberTripStart()
+        if demoDrive == nil { rememberTripStart() } else { journey.beginDemo() }
+        if profileBeforeWalk == nil {
+            journey.start(totalMeters: route.distance, seconds: route.duration)
+            if demoDrive == nil { guide.tripStarted() }
+        }
+        styleMonitor = DrivingStyleMonitor()
+        rescueDetector = RescueLaneDetector()
+        announcedWeather = [:]
         jamDetourOffer = nil
         evaluatedJams = [:]
         announcer.reset()
@@ -1208,7 +1285,7 @@ final class AppModel {
             reroutingInProgress = false
         }
         freeRoadName = nil
-        if wasNavigating {
+        if wasNavigating, demoDrive == nil {
             if profileBeforeWalk != nil {
                 if arrived, !walkingToDestination {
                     forgetParking()
@@ -1227,6 +1304,7 @@ final class AppModel {
             ReturnTripStore.clear()
         }
         navigatingBackToStart = false
+        if wasNavigating { guide.stop() }
         parkingOffer = nil
         parkingAsked = false
         walkTarget = nil
@@ -1253,8 +1331,10 @@ final class AppModel {
         speedLimits.replace([])
         speedLimit = nil
         isSpeeding = false
+        weatherAhead = nil
         UIApplication.shared.isIdleTimerDisabled = false
         location.setNavigating(false)
+        finishDemoDrive(recalculate: arrived || userEnded)
         map.setPuckLow(false)
         map.ease(center: idleFollowCenter, pitch: currentTilt(), heading: 0)
         if wasNavigating, let shared = pendingSharedPlace {
@@ -1284,7 +1364,17 @@ final class AppModel {
             TripTrackStore.save(tripId: trip.id, points: trackPoints)
         }
         trip.fuelCost = fuelCost(meters: trip.drivenMeters ?? route.distance)
+        journey.complete(&trip, stories: guide.storiesThisTrip)
+        if settings.drivingStyle, settings.routingProfile == .car { trip.style = styleMonitor.result }
         TripHistoryStore.add(trip)
+        let badges = settings.badges ? BadgeStore.evaluate() : []
+        if !badges.isEmpty {
+            say(badges.count == 1 ? L("Neues Abzeichen: %@!", badges[0].title) : L("%lld neue Abzeichen!", badges.count))
+        }
+        // Poster nur für echte Fahrten anbieten, nicht für den Weg zum Bäcker.
+        if !badges.isEmpty || (settings.tripPoster && (trip.drivenMeters ?? trip.distanceMeters) >= 20_000) {
+            journey.arrival = JourneyTracker.Arrival(trip: trip, badges: badges)
+        }
         // Strecke merken (nur ein Ziel, Auto, keine Tour): beim nächsten Mal gleich als erste Route.
         if settings.learnRoutes, settings.routingProfile == .car, activeTour == nil, waypoints.count == 1,
            let destination = waypoints.last?.point, trackPoints.count >= 8 {
@@ -1319,6 +1409,10 @@ final class AppModel {
 
     /** [synthetic] = vom Tunnel-Modus geschätzte Position (kein echter GPS-Fix). */
     private func onLocationUpdate(_ loc: CLLocation, synthetic: Bool = false) {
+        if demoDrive != nil, !synthetic {
+            demoRealFix(loc)
+            return
+        }
         if !synthetic {
             lastRawFixAt = Date()
             lastRawAccuracy = loc.horizontalAccuracy
@@ -1379,11 +1473,17 @@ final class AppModel {
             // Freier Modus: nur die eigene Geschwindigkeit (ohne Route gibt es keine Tempolimits).
             updateCurrentSpeed(loc)
             updateFreeRoadName(raw)
+            updateCompanions(display, speedMps: Double(speedKmh ?? 0) / 3.6, tracker: nil)
             if followEnabled { map.followPuck(pitch: currentTilt()) }
             return
         }
 
-        if !synthetic { recordTrackPoint(loc) }
+        if !synthetic {
+            recordTrackPoint(loc)
+            if settings.drivingStyle, settings.routingProfile == .car {
+                styleMonitor.add(speed: loc.speed, course: loc.course, accuracy: loc.horizontalAccuracy, time: loc.timestamp.timeIntervalSince1970)
+            }
+        }
         updateTourProgress(display, tracker)
         announcer.chainEnabled = settings.chainAnnouncements
         announcer.shortMode = settings.shortAnnouncements
@@ -1393,7 +1493,8 @@ final class AppModel {
         updateHud(display, tracker)
         updateSpeed(display, loc)
         updateGuidanceExtras(display, tracker, speedMps: max(loc.speed, 0))
-        updateDestinationParking(display, tracker)
+        if demoDrive == nil { updateDestinationParking(display, tracker) }
+        updateCompanions(display, speedMps: Double(speedKmh ?? 0) / 3.6, tracker: tracker)
         if !synthetic, loc.horizontalAccuracy >= 0, loc.horizontalAccuracy <= 35 {
             // Grundlage für den Tunnel-Modus: nur genaue Fixes auf der Route.
             lastGoodFix = tracker.distanceFromRoute(raw) <= 30
@@ -1413,7 +1514,7 @@ final class AppModel {
             } else {
                 say(atCar ? L("Sie sind an Ihrem Auto.") : L("Sie haben Ihr Ziel erreicht."), clips: atCar ? nil : ["msg.arrived"])
             }
-            if profileBeforeWalk == nil { logCompletedTrip() }
+            if profileBeforeWalk == nil, demoDrive == nil { logCompletedTrip() }
             stopNavigation(arrived: true)
             if let target { walkToDestination(target) }
             return
@@ -1431,6 +1532,63 @@ final class AppModel {
         if followEnabled {
             map.followPuck(zoom: navZoom(loc.speed), pitch: currentTilt(), heading: cameraHeading())
         }
+    }
+
+    /** Reiseführer, Grenzen, Meilensteine. [tracker] = laufende Navigation. */
+    private func updateCompanions(_ position: LatLon, speedMps: Double, tracker: RouteProgressTracker?) {
+        // Zu Fuß zum Auto/vom Parkplatz ist keine Reise.
+        guard profileBeforeWalk == nil else { return }
+        journey.update(position, speedMps: speedMps,
+                       remaining: tracker.map { ($0.remainingDistance(position), arrivalDate?.timeIntervalSinceNow ?? $0.remainingDuration(position)) })
+        // In der Probefahrt keine Geschichten: sie gälten danach als erzählt.
+        guard settings.travelGuide, demoDrive == nil else { return }
+        let toManeuver = tracker.map { $0.isFinished ? 0 : $0.distanceToNextManeuver(position) / max(speedMps, 3) } ?? .infinity
+        let ahead = tracker?.geometryAround(position, behindMeters: 0, aheadMeters: 900)
+            ?? [position, TravelGuide.move(position, bearing: navBearing, meters: 500)]
+        guide.update(TravelGuide.Situation(position: position, heading: navBearing, speedMps: speedMps, navigating: tracker != nil,
+                                           secondsToManeuver: toManeuver, ahead: ahead))
+    }
+
+    // MARK: - Reiseführer & Planer
+
+    /** „Erzähl mir was“ aus Navi-Leiste oder Menü. */
+    func tellSomething() {
+        if !settings.travelGuide { settings.travelGuide = true }
+        if !settings.voiceEnabled { settings.voiceEnabled = true }
+        if let position = lastDisplayPosition ?? currentPosition { updateCompanions(position, speedMps: Double(speedKmh ?? 0) / 3.6, tracker: tracker) }
+        showToast(guide.tellSomething() ? L("Geschichte wird geladen …") : L("Hier gibt es gerade keine neue Geschichte."))
+    }
+
+    /** Reiseführer-Blatt geöffnet: Umgebung auch im Stand laden. */
+    func prepareGuide() {
+        guard settings.travelGuide, let position = lastDisplayPosition ?? currentPosition else { return }
+        updateCompanions(position, speedMps: Double(speedKmh ?? 0) / 3.6, tracker: tracker)
+        guide.refresh()
+    }
+
+    func answerKids() { say(JourneyTracker.kidsAnswer(seconds: journey.remainingSeconds), interrupt: false, force: true) }
+
+    /** Mehrere Halte auf einmal einfügen (Pausenplaner): `alongMeters` ab aktueller Position bzw. Routenstart. */
+    func addStopsOnRoute(_ places: [AlongRoutePlace]) {
+        guard !places.isEmpty, activeTour == nil, let route = lastRoute else { return }
+        let navigating = navigationActive
+        let measure = navigating ? tracker : RouteProgressTracker(route: route)
+        guard let measure, let position = navigating ? lastDisplayPosition : route.geometry.first else { return }
+        var updated = waypoints
+        // Von hinten nach vorn, dann verschieben sich die Plätze davor nicht.
+        for place in places.sorted(by: { $0.alongMeters > $1.alongMeters }) {
+            let index = (navigating ? waypointOffset : 0) + measure.legIndex(aheadMeters: place.alongMeters, from: position)
+            updated.insert(Waypoint(point: place.point, label: place.name), at: min(index, max(waypoints.count - 1, 0)))
+        }
+        waypoints = updated
+        if navigating, let raw = lastLocation.map({ LatLon($0.coordinate) }) {
+            refreshDestinationMarkers()
+            reroute(from: raw, legIndex: measure.currentLegIndex(), announce: false)
+        } else {
+            waypointsChanged()
+            calculateRoute()
+        }
+        showToast(places.count == 1 ? L("1 Pause eingeplant.") : L("%lld Pausen eingeplant.", places.count))
     }
 
     /** Antwort des Einrastens da: Straßenname und eingerasteten Pfeil sofort zeigen (auch im Stand). */
@@ -1476,6 +1634,7 @@ final class AppModel {
         updateMarkerHazards(route)
         updateCurveHazards(route)
         loadTraffic(route)
+        loadWeatherWarnings(route)
         guard !route.nodeLegs.isEmpty else { return }
         let routeId = route.id
         let includeHazards = settings.hazardWarnings || settings.speedCameraWarnings
@@ -1598,7 +1757,7 @@ final class AppModel {
     private var trafficServices: Set<AutobahnClient.Service> {
         var services: Set<AutobahnClient.Service> = []
         let overview = settings.trafficOnMap || settings.trafficRoutePanel
-        if settings.trafficJams || settings.trafficDelayEta || settings.trafficJamDetour || overview { services.insert(.warning) }
+        if settings.trafficJams || settings.trafficDelayEta || settings.trafficJamDetour || settings.rescueLane || overview { services.insert(.warning) }
         if settings.trafficClosures || settings.trafficDetour || overview { services.insert(.closure) }
         if settings.trafficRoadworks || overview { services.insert(.roadworks) }
         if settings.trafficChargers { services.insert(.charger) }
@@ -1646,7 +1805,7 @@ final class AppModel {
 
     /** Während der Navigation alle 5 Minuten neu laden (Staus ändern sich schnell). */
     private func refreshTrafficIfDue() {
-        guard navigationActive, settings.trafficAnyEnabled, let route = lastRoute,
+        guard navigationActive, settings.trafficAnyEnabled || settings.rescueLane, let route = lastRoute,
               Date().timeIntervalSince(trafficLoadStartedAt) > 5 * 60 else { return }
         loadTraffic(route, force: true)
     }
@@ -1883,6 +2042,7 @@ final class AppModel {
         if !restStopsAhead.isEmpty { restStopsAhead = [] }
         if sunGlare { sunGlare = false }
         sunGlareCheckedAt = .distantPast
+        if rescueLane { rescueLane = false }
     }
 
     /** Kreuzungsansicht, Abbiegepfeil und Autobahn-Leiste für die aktuelle Position. */
@@ -1903,6 +2063,8 @@ final class AppModel {
         }
 
         updateHazards(current, tracker, speedMps: speedMps)
+        updateRescueLane(current, tracker, speedMps: speedMps)
+        updateWeatherWarnings(current, tracker, speedMps: speedMps)
 
         var ahead: [MotorwayAheadItem] = []
         var restStops: [RestStopAhead] = []
@@ -1974,7 +2136,7 @@ final class AppModel {
 
     /** Pausen-Erinnerung: nach [AppSettings.breakReminderMinutes] reiner Fahrzeit (Stillstand > 15 min setzt zurück). */
     private func updateBreakReminder() {
-        guard navigationActive, settings.breakReminderMinutes > 0 else {
+        guard navigationActive, demoDrive == nil, settings.breakReminderMinutes > 0 else {
             lastBreakTick = nil
             return
         }
@@ -2177,7 +2339,9 @@ final class AppModel {
         routeOptions = [route]
         selectedRouteIndex = 0
         map.setRoutes([route.geometry], selected: 0)
-        tracker = RouteProgressTracker(route: route)
+        let newTracker = RouteProgressTracker(route: route)
+        tracker = newTracker
+        if let driver = demoDriver { demoDriver = DemoDriver(tracker: newTracker, startSpeed: driver.speed) }
         resetGuidanceExtras()
         lastGoodFix = nil
         instructions = RouteProgressTracker.previewInstructions(route)
@@ -2208,6 +2372,7 @@ final class AppModel {
             roadName: settings.showRoadName ? tracker.currentRoadName(current) : nil,
             distanceMeters: distanceToNext
         )
+        guard demoDrive == nil else { return }
         LockScreenNav.shared.update(mode: settings.lockScreenMode, hud: hud, arrival: arrival)
     }
 
@@ -2226,7 +2391,7 @@ final class AppModel {
 
     /** Teilen-Menü; nur wenn wirklich geteilt wurde, gilt die Zeit als „geteilt“ (für den Verschiebe-Hinweis). */
     func shareEta() {
-        guard let text = etaShareText() else { return }
+        guard !blockedInDemo(), let text = etaShareText() else { return }
         let arrival = arrivalDate
         ShareSheet.present(items: [text]) { [weak self] completed in
             guard let self, completed else { return }
@@ -2246,6 +2411,7 @@ final class AppModel {
     /** [clips] = dieselbe Ansage aus aufgenommenen Bausteinen (eigene Stimme); fehlt einer, spricht die normale Stimme. */
     private func say(_ text: String, interrupt: Bool = false, force: Bool = false, clips: [String]? = nil) {
         guard settings.voiceEnabled || force else { return }
+        if demoDrive != nil, !settings.demoDriveVoice, !force { return }
         if settings.customVoice, let clips, let urls = CustomVoiceStore.urls(clips) {
             speech.speakClips(urls, volume: settings.speechVolume * (force ? 1 : speedVolumeFactor),
                               duckOthers: settings.duckMusic, interrupt: interrupt)
@@ -2487,6 +2653,7 @@ final class AppModel {
 
     func noteUpdated(_ note: OsmNote) {
         if let index = osmNotes.firstIndex(where: { $0.id == note.id }) { osmNotes[index] = note }
+        if blockedInDemo() { return }
     }
 
     /** „Kartenfehler melden“: Suche schließen, Pin in die Kartenmitte. */
@@ -2517,6 +2684,7 @@ final class AppModel {
 
     /** Tempolimit-Schild angetippt: im Stand gleich korrigieren, während der Fahrt nur merken. */
     func speedSignTapped() {
+        if blockedInDemo() { return }
         guard let segment = currentSpeedSegment, let wayId = segment.wayId else {
             showToast(L("Für diese Stelle ist kein OSM-Weg bekannt."))
             return
@@ -2538,6 +2706,7 @@ final class AppModel {
     /** Markierung setzen — Standard: am aktuellen Standort (z.B. „Blitzer hier“ während der Fahrt). */
     @discardableResult
     func addMarker(_ kind: MarkerKind, note: String = "", at point: LatLon? = nil) -> Bool {
+        if point == nil, blockedInDemo() { return false }
         guard let point = point ?? currentPosition else {
             showToast(L("Standort noch nicht verfügbar."))
             return false
@@ -2589,6 +2758,8 @@ final class AppModel {
     func openWeather() { requestedSheet = .some(.weather) }
 
     func openTraffic() { requestedSheet = .some(.traffic) }
+
+    func openWeatherWarnings() { requestedSheet = .some(.warnings) }
 
     /** Für das Wetter-Blatt: Strecke, die noch vor einem liegt, + Fahrzeit dafür; nil = keine Route. */
     func weatherRoute() -> (line: [LatLon], duration: Double)? {
@@ -3034,6 +3205,7 @@ final class AppModel {
     }
 
     func rememberParkingHere() {
+        if blockedInDemo() { return }
         guard let pos = currentPosition else {
             showToast(L("Standort noch nicht verfügbar."))
             return
@@ -3142,6 +3314,248 @@ final class AppModel {
             searchFocused = true
             submitSearch()
         }
+    }
+
+    // MARK: - Probefahrt
+
+    /**
+     * Route ohne Fahren abspielen: [DemoDriver] liefert die Positionen, alles andere (Ansagen, Spuren, Kamera,
+     * Schilder) läuft wie in der echten Navigation. Echte GPS-Positionen werden solange nur gemerkt. Nichts davon
+     * landet im Fahrtenbuch, beim Parkplatz, bei „Zurück zum Start“ oder in den gewohnten Strecken.
+     */
+    func startDemoDrive() {
+        guard settings.demoDrive, !navigationActive, let route = lastRoute, let real = lastLocation else {
+            if lastRoute == nil { showToast(L("Bitte zuerst eine Route berechnen.")) }
+            return
+        }
+        guard (speedKmh ?? 0) < 10 else {
+            showToast(L("Die Probefahrt geht nur im Stand."))
+            return
+        }
+        demoRealLocation = real
+        demoSaved = (tourProgress, tourStop, waypointOffset, route.id)
+        demoDrive = DemoDrive()
+        startNavigation()
+        guard navigationActive, let tracker = tracker else {
+            demoDrive = nil
+            return
+        }
+        demoDriver = DemoDriver(tracker: tracker)
+        scheduleDemoTimer()
+        showToast(L("Probefahrt gestartet. Nichts davon wird gespeichert."))
+    }
+
+    func toggleDemoPause() {
+        demoDrive?.paused.toggle()
+        scheduleDemoTimer()
+    }
+
+    /** 1× → 2× → 4× → 1× */
+    func cycleDemoSpeed() {
+        guard let demo = demoDrive else { return }
+        demoDrive?.factor = demo.factor >= 4 ? 1 : demo.factor * 2
+        scheduleDemoTimer()
+    }
+
+    /** Kurz vor die nächste Abbiegung springen. */
+    func skipDemoToNextManeuver() {
+        guard let driver = demoDriver else { return }
+        guard driver.skipToNextManeuver() else {
+            showToast(L("Danach kommt nur noch das Ziel."))
+            return
+        }
+        announcer.reset()
+        demoTick()
+    }
+
+    /** Eine Sekunde Fahrt je Takt; schneller = kürzerer Takt, so bleiben die Abstände der Positionen echt. */
+    private func scheduleDemoTimer() {
+        demoTimer?.invalidate()
+        demoTimer = nil
+        guard let demo = demoDrive, !demo.paused else { return }
+        demoTimer = Timer.scheduledTimer(withTimeInterval: 1 / Double(demo.factor), repeats: true) { [weak self] _ in
+            self?.demoTick()
+        }
+    }
+
+    private func demoTick() {
+        guard demoDrive != nil, navigationActive, let driver = demoDriver else { return }
+        let limit = speedLimit?.kmhValue.map { Double($0) / 3.6 }
+        guard let position = driver.advance(seconds: 1, limit: limit) else { return }
+        onLocationUpdate(CLLocation(coordinate: position.point.coordinate, altitude: 0, horizontalAccuracy: 5, verticalAccuracy: -1,
+                                    course: position.bearing, speed: position.speed, timestamp: Date()), synthetic: true)
+    }
+
+    /** Echte Position während der Probefahrt: nur merken; wer wirklich losfährt, bekommt die Karte zurück. */
+    private func demoRealFix(_ loc: CLLocation) {
+        demoRealLocation = loc
+        if loc.speed > 7, loc.horizontalAccuracy >= 0, loc.horizontalAccuracy < 30 {
+            showToast(L("Du fährst los, die Probefahrt ist beendet."))
+            stopNavigation()
+        }
+    }
+
+    /** Alles wie vor der Probefahrt; [recalculate] = Route neu, falls unterwegs umgeplant wurde. */
+    private func finishDemoDrive(recalculate: Bool) {
+        guard demoDrive != nil else { return }
+        demoTimer?.invalidate()
+        demoTimer = nil
+        demoDriver = nil
+        demoDrive = nil
+        journey.endDemo()
+        var changed = false
+        if let saved = demoSaved {
+            tourProgress = saved.tourProgress
+            tourStop = saved.tourStop
+            waypointOffset = saved.waypointOffset
+            changed = lastRoute?.id != saved.routeId
+        }
+        demoSaved = nil
+        refreshDestinationMarkers()
+        if let real = demoRealLocation { onLocationUpdate(real, synthetic: true) }
+        demoRealLocation = nil
+        if recalculate, changed, !waypoints.isEmpty { calculateRoute() }
+    }
+
+    /** Aktionen, die in der Probefahrt falsche Orte speichern oder teilen würden. */
+    private func blockedInDemo() -> Bool {
+        guard demoDrive != nil else { return false }
+        showToast(L("In der Probefahrt nicht möglich."))
+        return true
+    }
+
+    // MARK: - Rettungsgasse
+
+    /** Land der aktuellen Position („DE“), nil = noch unbekannt. */
+    private var currentCountry: String? { journey.regionId.map { Region(id: $0).country } }
+
+    private func updateRescueLane(_ current: LatLon, _ tracker: RouteProgressTracker, speedMps: Double) {
+        guard settings.rescueLane, settings.routingProfile == .car else {
+            if rescueLane { rescueLane = false }
+            return
+        }
+        var jams: [(id: String, distance: Double)] = []
+        if let traffic = routeTraffic, traffic.routeId == lastRoute?.id {
+            let traveled = tracker.traveled(current)
+            jams = traffic.onRoute
+                .filter { [.jam, .slow, .accident].contains($0.event.kind) && $0.alongEnd > traveled }
+                .map { (id: $0.id, distance: $0.along - traveled) }
+        }
+        let motorway = speedLimits.peekSegment(at: current)?.motorway
+        guard rescueDetector.update(kmh: speedMps * 3.6, motorway: motorway, jams: jams, country: currentCountry,
+                                    slowTraffic: settings.rescueLaneSlow) != nil else { return }
+        rescueLane = true
+        rescueLaneNumber += 1
+        let number = rescueLaneNumber
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
+            guard let self = self, self.rescueLaneNumber == number else { return }
+            self.rescueLane = false
+        }
+        if settings.rescueLaneVoice {
+            say(L("Bitte Rettungsgasse bilden. Linke Spur nach links, alle anderen nach rechts."))
+        }
+    }
+
+    func dismissRescueLane() { rescueLane = false }
+
+    // MARK: - Unwetterwarnungen
+
+    /**
+     * Warnungen des DWD für die Route. Geladen wird immer ganz Deutschland, verglichen wird auf dem iPhone:
+     * Der Dienst erfährt weder Route noch Standort. [force] = Einstellungen geändert.
+     */
+    private func loadWeatherWarnings(_ route: OsrmRoute, force: Bool = false) {
+        weatherWarningTask?.cancel()
+        guard settings.weatherWarnings,
+              stride(from: 0, to: route.geometry.count, by: max(1, route.geometry.count / 50)).contains(where: { RainRadarClient.covers(route.geometry[$0]) }) else {
+            weatherOnRoute = nil
+            weatherAhead = nil
+            return
+        }
+        if weatherOnRoute?.routeId != route.id { weatherOnRoute = nil }
+        weatherCheckedAt = Date()
+        let maxAge = navigationActive ? WeatherWarningClient.refresh * 2 : WeatherWarningClient.refresh
+        if let cached = dwdWarnings, Date().timeIntervalSince(cached.loadedAt) < maxAge {
+            matchWeatherWarnings(cached.list, route)
+            return
+        }
+        weatherWarningTask = Job.run { [weak self] in
+            guard let list = try? WeatherWarningClient.load(), !Job.isCancelled else { return }
+            onMain {
+                guard let self else { return }
+                self.dwdWarnings = (list, Date())
+                guard let current = self.lastRoute, current.id == route.id else { return }
+                self.matchWeatherWarnings(list, current)
+            }
+        }
+    }
+
+    /** Welche Warnungen gelten zur Durchfahrtszeit? (im Hintergrund, lange Routen haben viele Punkte) */
+    private func matchWeatherWarnings(_ list: [WeatherWarning], _ route: OsrmRoute) {
+        let enabled = list.filter { warning in
+            // Glätte, Schnee und Nebel stuft der DWD oft nur als „Wetterwarnung“ ein, zum Fahren zählen sie trotzdem.
+            settings.weatherWarningEnabled(warning.kind)
+                && (warning.level >= settings.weatherWarningLevel || warning.kind == .ice || warning.kind == .fog)
+        }
+        let line = route.geometry
+        var start = 0.0, duration = route.duration
+        if navigationActive, let tracker = tracker, let position = lastDisplayPosition {
+            start = tracker.traveled(position)
+            duration = tracker.remainingDuration(position)
+        }
+        let from = start, seconds = duration
+        Job.run(qos: .utility) { [weak self] in
+            let result = WeatherWarningMatcher.match(enabled, line: line, duration: seconds, departure: Date(), startAlong: from)
+            onMain {
+                guard let self, self.lastRoute?.id == route.id, self.settings.weatherWarnings else { return }
+                self.weatherOnRoute = RouteWeatherWarnings(routeId: route.id, items: result)
+            }
+        }
+    }
+
+    func weatherWarningSettingsChanged() {
+        guard let route = lastRoute else { return }
+        loadWeatherWarnings(route)
+    }
+
+    /** Nächstes Warngebiet voraus: Hinweis ab 10 km, Ansage einmal je Art rund 2 Minuten vorher. */
+    private func updateWeatherWarnings(_ current: LatLon, _ tracker: RouteProgressTracker, speedMps: Double) {
+        guard settings.weatherWarnings, let route = lastRoute else {
+            if weatherAhead != nil { weatherAhead = nil }
+            return
+        }
+        // Alle 10 Minuten neu vergleichen: Warnungen ändern sich, und die Ankunftszeit auch.
+        if Date().timeIntervalSince(weatherCheckedAt) > 600 { loadWeatherWarnings(route) }
+        guard let warnings = weatherOnRoute, warnings.routeId == route.id else {
+            if weatherAhead != nil { weatherAhead = nil }
+            return
+        }
+        let traveled = tracker.traveled(current)
+        let next = warnings.items
+            .filter { !$0.onlyHighGround && $0.to > traveled && $0.from - traveled <= 10_000 && traveled - $0.from < 3000 }
+            .max { ($0.warning.level, -$0.from) < ($1.warning.level, -$1.from) }
+        guard let next = next else {
+            if weatherAhead != nil { weatherAhead = nil }
+            return
+        }
+        let distance = next.from - traveled
+        let ahead = WeatherAhead(id: next.id, kind: next.warning.kind, level: next.warning.level, title: next.warning.title,
+                                 distanceText: distance > 300 ? FormatUtils.formatDistance(distance) : nil)
+        if weatherAhead != ahead { weatherAhead = ahead }
+        guard settings.weatherWarningsVoice, distance <= max(3000, speedMps * 120) else { return }
+        if let last = announcedWeather[next.warning.kind], last.level >= next.warning.level,
+           Date().timeIntervalSince(last.date) < 45 * 60 { return }
+        announcedWeather[next.warning.kind] = (next.warning.level, Date())
+        say(distance > 300 ? L("Achtung, in %@ gilt eine Wetterwarnung: %@.", FormatUtils.formatDistance(distance), next.warning.title)
+                           : L("Achtung, hier gilt eine Wetterwarnung: %@.", next.warning.title))
+    }
+
+    // MARK: - Kennzeichen-Spiel
+
+    /** Vorlesen, woher das Kennzeichen kommt. */
+    func speakPlate(_ text: String) {
+        guard settings.plateVoice else { return }
+        say(text, force: true)
     }
 }
 

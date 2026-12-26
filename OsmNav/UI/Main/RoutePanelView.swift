@@ -17,6 +17,7 @@ final class RoutePanelView: CardView {
     private let tourLabel = IconLabel("", icon: "point.topleft.down.curvedto.point.bottomright.up", font: Theme.font(.caption1, .semibold))
     private let weatherRow = RouteWeatherRow()
     private let trafficRow = RouteTrafficRow()
+    private let warningsRow = RouteWarningsRowView()
     private let alongButton = FilledButton(L("Auf der Route"), icon: "magnifyingglass", style: .bordered, font: Theme.font(.subheadline))
     private let moreButton = FilledButton(L("Mehr"), icon: "ellipsis.circle", style: .bordered, font: Theme.font(.subheadline))
     private let actionsRow: UIStackView
@@ -77,6 +78,7 @@ final class RoutePanelView: CardView {
         attributionLabel.minimumScaleFactor = 0.7
 
         trafficRow.onTap = { [weak model] in model?.openTraffic() }
+        warningsRow.onTap = { [weak model] in model?.openWeatherWarnings() }
         alongButton.onTap = { [weak model] in model?.openAlongRoute() }
         moreButton.onTap = { [weak self] in self?.showMoreMenu() }
         actionsRow.distribution = .fillEqually
@@ -124,7 +126,7 @@ final class RoutePanelView: CardView {
         // Inhalt in einer Scroll-Ansicht: reicht der Platz nicht (Ziel-Liste, Musik, große Schrift), scrollt er,
         // und „Route berechnen“/„Starten“ bleiben unten sichtbar (früher ragte das Panel aus dem Bildschirm).
         let details = VStack([headerRow, profilePicker, avoidButton.wrapLeading(), optionsScroll, summaryRow, chipsScroll, attributionLabel,
-                              tourLabel, weatherRow, trafficRow, actionsRow, elevation, instructionsButton.wrapLeading()], spacing: 10)
+                              tourLabel, weatherRow, trafficRow, warningsRow, actionsRow, elevation, instructionsButton.wrapLeading()], spacing: 10)
         detailsScroll.alwaysBounceVertical = false
         detailsScroll.addSubview(details)
         details.translatesAutoresizingMaskIntoConstraints = false
@@ -210,6 +212,10 @@ final class RoutePanelView: CardView {
             trafficRow.isHidden = true
         }
 
+        let warnings = routeWarnings
+        warningsRow.isHidden = warnings.isEmpty
+        if !warnings.isEmpty { warningsRow.set(warnings) }
+
         actionsRow.isHidden = model.lastRoute == nil
         let preview = settings.routePreviewEnabled && model.lastRoute != nil
         if preview, let profile = model.elevationProfile {
@@ -245,6 +251,7 @@ final class RoutePanelView: CardView {
         tourLabel.isHidden = true
         weatherRow.isHidden = true
         trafficRow.isHidden = true
+        warningsRow.isHidden = true
         actionsRow.isHidden = true
         instructionsButton.superview?.isHidden = true
         if showElevation, settings.routePreviewEnabled, let profile = model.elevationProfile {
@@ -279,6 +286,12 @@ final class RoutePanelView: CardView {
         profileButton.backgroundColor = Theme.secondaryLabel.withAlphaComponent(0.15)
         profileButton.accessibilityLabel = settings.routingProfile.label
         rebuildChips()
+    }
+
+    /** Unwetterwarnungen der aktuellen Route (leer, wenn ausgeschaltet oder noch nicht geladen). */
+    private var routeWarnings: [WeatherWarningOnRoute] {
+        guard settings.weatherWarningsPanel, let warnings = model.weatherOnRoute, warnings.routeId == model.lastRoute?.id else { return [] }
+        return warnings.items
     }
 
     private struct Chip {
@@ -317,6 +330,10 @@ final class RoutePanelView: CardView {
             } else {
                 chips.append(Chip(icon: "exclamationmark.triangle.fill", text: L("%lld Meldungen", traffic.onRoute.count), tint: Theme.orange, action: open))
             }
+        }
+        if let worst = routeWarnings.max(by: { $0.warning.level < $1.warning.level }) {
+            chips.append(Chip(icon: worst.warning.kind.symbol, text: worst.warning.title, tint: worst.warning.level >= 3 ? Theme.red : Theme.orange,
+                              action: { [weak model] in model?.openWeatherWarnings() }))
         }
         if let tour = model.activeTour {
             chips.append(Chip(icon: "point.topleft.down.curvedto.point.bottomright.up", text: tour.name, tint: nil, action: nil))
@@ -371,7 +388,7 @@ final class RoutePanelView: CardView {
             },
             settings.arrivalPlanner ? menuAction(L("Ankommen um …")) { [weak self] in self?.model.openArrivalPlanner() } : nil,
             settings.routeOffline ? menuAction(L("Route offline sichern")) { [weak self] in self?.model.saveRouteOffline() } : nil,
-        ])
+        ] + JourneyMenu.planners(model))
         host.presentActionSheet(menu, from: compactMoreButton)
     }
 
@@ -445,7 +462,7 @@ final class RoutePanelView: CardView {
             },
             settings.arrivalPlanner ? menuAction(L("Ankommen um …")) { [weak self] in self?.model.openArrivalPlanner() } : nil,
             settings.routeOffline ? menuAction(L("Route offline sichern")) { [weak self] in self?.model.saveRouteOffline() } : nil,
-        ])
+        ] + JourneyMenu.planners(model))
         host.presentActionSheet(menu, from: moreButton)
     }
 }

@@ -239,6 +239,81 @@ final class AppSettings {
     @Live var snapToRoad: Bool { didSet { defaults.set(snapToRoad, forKey: "snap_to_road") } }
     @Live var compassWhenIdle: Bool { didSet { defaults.set(compassWhenIdle, forKey: "compass_idle") } }
     @Live var showCompassButton: Bool { didSet { defaults.set(showCompassButton, forKey: "show_compass_button") } }
+
+    // 0.21.0: Probefahrt, Rettungsgasse, Unwetter, Kennzeichen-Spiel, Fahrstil
+    /** Spritkosten: Tankerkönig-Preis der nächsten offenen Tankstelle (aus = Durchschnitt im Umkreis). */
+    @Live var fuelPriceNearest: Bool { didSet { defaults.set(fuelPriceNearest, forKey: "fuel_price_nearest") } }
+    /** Probefahrt: Route zu Hause abspielen, mit Ansagen. */
+    @Live var demoDrive: Bool { didSet { defaults.set(demoDrive, forKey: "demo_drive") } }
+    @Live var demoDriveVoice: Bool { didSet { defaults.set(demoDriveVoice, forKey: "demo_drive_voice") } }
+    /** Rettungsgasse: Erinnerung vor gemeldetem Stau, mit Ansage, auch bei zähem Verkehr ohne Meldung. */
+    @Live var rescueLane: Bool { didSet { defaults.set(rescueLane, forKey: "rescue_lane") } }
+    @Live var rescueLaneVoice: Bool { didSet { defaults.set(rescueLaneVoice, forKey: "rescue_lane_voice") } }
+    @Live var rescueLaneSlow: Bool { didSet { defaults.set(rescueLaneSlow, forKey: "rescue_lane_slow") } }
+    /** Unwetterwarnungen des DWD auf der Route: Ansage, Hinweis in der Navigation, Zeile vor dem Start. */
+    @Live var weatherWarnings: Bool { didSet { defaults.set(weatherWarnings, forKey: "weather_warnings") } }
+    @Live var weatherWarningsVoice: Bool { didSet { defaults.set(weatherWarningsVoice, forKey: "weather_warnings_voice") } }
+    @Live var weatherWarningsBanner: Bool { didSet { defaults.set(weatherWarningsBanner, forKey: "weather_warnings_banner") } }
+    @Live var weatherWarningsPanel: Bool { didSet { defaults.set(weatherWarningsPanel, forKey: "weather_warnings_panel") } }
+    /** Ab dieser Stufe (1–4); Glätte, Schnee und Nebel zählen immer. */
+    @Live var weatherWarningLevel: Int { didSet { defaults.set(weatherWarningLevel, forKey: "weather_warning_level") } }
+    /** Kennzeichen-Spiel, mit ausländischen Kennzeichen, mit Vorlesen. */
+    @Live var plateGame: Bool { didSet { defaults.set(plateGame, forKey: "plate_game") } }
+    @Live var plateForeign: Bool { didSet { defaults.set(plateForeign, forKey: "plate_foreign") } }
+    @Live var plateVoice: Bool { didSet { defaults.set(plateVoice, forKey: "plate_voice") } }
+    /** Fahrstil-Auswertung je Fahrt, auf der Karte der Fahrt, als Wochenübersicht. */
+    @Live var drivingStyle: Bool { didSet { defaults.set(drivingStyle, forKey: "driving_style") } }
+    @Live var drivingStyleMap: Bool { didSet { defaults.set(drivingStyleMap, forKey: "driving_style_map") } }
+    @Live var drivingStyleWeeks: Bool { didSet { defaults.set(drivingStyleWeeks, forKey: "driving_style_weeks") } }
+    /** Ausgeschaltete Arten (`WeatherWarningKind`). */
+    @Live var weatherWarningsDisabled: [String] { didSet { defaults.set(weatherWarningsDisabled, forKey: "weather_warnings_disabled") } }
+
+    func weatherWarningEnabled(_ kind: WeatherWarningKind) -> Bool { !weatherWarningsDisabled.contains(kind.rawValue) }
+    func setWeatherWarning(_ kind: WeatherWarningKind, _ on: Bool) {
+        weatherWarningsDisabled = weatherWarningsDisabled.filter { $0 != kind.rawValue } + (on ? [] : [kind.rawValue])
+    }
+
+    // Lange Fahrt (0.20.0)
+    /** Reiseführer: Geschichten zu Orten unterwegs (lädt Umgebung und Texte aus dem Internet). */
+    @Live var travelGuide: Bool { didSet { defaults.set(travelGuide, forKey: "travel_guide") } }
+    /** Schon erzählte Orte weglassen. */
+    @Live var guideSkipHeard: Bool { didSet { defaults.set(guideSkipHeard, forKey: "guide_skip_heard") } }
+    /** Reiseführer auch ohne Navigation. */
+    @Live var guideFreeDrive: Bool { didSet { defaults.set(guideFreeDrive, forKey: "guide_free_drive") } }
+    /** Begrüßung an der Landesgrenze, am Bundesland, mit Regeln, mit Ansage. */
+    @Live var borderCountries: Bool { didSet { defaults.set(borderCountries, forKey: "border_countries") } }
+    @Live var borderStates: Bool { didSet { defaults.set(borderStates, forKey: "border_states") } }
+    @Live var borderRules: Bool { didSet { defaults.set(borderRules, forKey: "border_rules") } }
+    @Live var borderVoice: Bool { didSet { defaults.set(borderVoice, forKey: "border_voice") } }
+    /** Tank- und Pausenplaner im Routen-Menü. */
+    @Live var fuelPlanner: Bool { didSet { defaults.set(fuelPlanner, forKey: "fuel_planner") } }
+    @Live var breakPlanner: Bool { didSet { defaults.set(breakPlanner, forKey: "break_planner") } }
+    /** „Halbzeit!“, „Noch 100 Kilometer“ auf langen Fahrten. */
+    @Live var journeyMilestones: Bool { didSet { defaults.set(journeyMilestones, forKey: "journey_milestones") } }
+    /** Kinder-Ansicht „Wann sind wir da?“ in der Navigation. */
+    @Live var kidsView: Bool { didSet { defaults.set(kidsView, forKey: "kids_view") } }
+    /** Reise-Abzeichen im Fahrtenbuch. */
+    @Live var badges: Bool { didSet { defaults.set(badges, forKey: "journey_badges") } }
+    /** Reise-Poster nach der Ankunft und im Fahrtenbuch. */
+    @Live var tripPoster: Bool { didSet { defaults.set(tripPoster, forKey: "trip_poster") } }
+    /** Tankplaner (km bzw. Liter). */
+    @Live var fuelRangeKm: Double { didSet { defaults.set(fuelRangeKm, forKey: "fuel_range_km") } }
+    @Live var fuelReserveKm: Double { didSet { defaults.set(fuelReserveKm, forKey: "fuel_reserve_km") } }
+    @Live var fuelTankLiters: Double { didSet { defaults.set(fuelTankLiters, forKey: "fuel_tank_liters") } }
+    /** Pausenplaner: Abstand und Wünsche (`RestAmenity`). */
+    @Live var breakPlanMinutes: Int { didSet { defaults.set(breakPlanMinutes, forKey: "break_plan_minutes") } }
+    @Live var breakWishes: [String] { didSet { defaults.set(breakWishes, forKey: "break_wishes") } }
+    /** Figur der Kinder-Ansicht. */
+    @Live var kidsFigure: String { didSet { defaults.set(kidsFigure, forKey: "kids_figure") } }
+    @Live var guideFrequency: GuideFrequency { didSet { defaults.set(guideFrequency.rawValue, forKey: "guide_frequency") } }
+    @Live var guideLength: GuideLength { didSet { defaults.set(guideLength.rawValue, forKey: "guide_length") } }
+    /** Abgeschaltete Themen des Reiseführers (`GuideCategory`). */
+    @Live var guideDisabled: [String] { didSet { defaults.set(guideDisabled, forKey: "guide_disabled") } }
+
+    func guideEnabled(_ category: GuideCategory) -> Bool { !guideDisabled.contains(category.rawValue) }
+    func setGuide(_ category: GuideCategory, _ on: Bool) {
+        guideDisabled = guideDisabled.filter { $0 != category.rawValue } + (on ? [] : [category.rawValue])
+    }
     @Live var osmRotatable: Bool { didSet { defaults.set(osmRotatable, forKey: "osm_rotatable") } }
 
     // Design
@@ -517,6 +592,46 @@ final class AppSettings {
         placeListsEnabled = defaults.object(forKey: "place_lists") as? Bool ?? true
         tripSpeedChart = defaults.object(forKey: "trip_speed_chart") as? Bool ?? true
         yearReview = defaults.object(forKey: "year_review") as? Bool ?? true
+        fuelPriceNearest = defaults.object(forKey: "fuel_price_nearest") as? Bool ?? true
+        demoDrive = defaults.object(forKey: "demo_drive") as? Bool ?? true
+        demoDriveVoice = defaults.object(forKey: "demo_drive_voice") as? Bool ?? true
+        rescueLane = defaults.object(forKey: "rescue_lane") as? Bool ?? true
+        rescueLaneVoice = defaults.object(forKey: "rescue_lane_voice") as? Bool ?? true
+        rescueLaneSlow = defaults.object(forKey: "rescue_lane_slow") as? Bool ?? true
+        weatherWarnings = defaults.object(forKey: "weather_warnings") as? Bool ?? true
+        weatherWarningsVoice = defaults.object(forKey: "weather_warnings_voice") as? Bool ?? true
+        weatherWarningsBanner = defaults.object(forKey: "weather_warnings_banner") as? Bool ?? true
+        weatherWarningsPanel = defaults.object(forKey: "weather_warnings_panel") as? Bool ?? true
+        weatherWarningLevel = defaults.object(forKey: "weather_warning_level") as? Int ?? 2
+        plateGame = defaults.object(forKey: "plate_game") as? Bool ?? true
+        plateForeign = defaults.object(forKey: "plate_foreign") as? Bool ?? true
+        plateVoice = defaults.object(forKey: "plate_voice") as? Bool ?? true
+        drivingStyle = defaults.object(forKey: "driving_style") as? Bool ?? true
+        drivingStyleMap = defaults.object(forKey: "driving_style_map") as? Bool ?? true
+        drivingStyleWeeks = defaults.object(forKey: "driving_style_weeks") as? Bool ?? true
+        weatherWarningsDisabled = defaults.stringArray(forKey: "weather_warnings_disabled") ?? []
+        travelGuide = defaults.object(forKey: "travel_guide") as? Bool ?? false
+        guideSkipHeard = defaults.object(forKey: "guide_skip_heard") as? Bool ?? true
+        guideFreeDrive = defaults.object(forKey: "guide_free_drive") as? Bool ?? true
+        borderCountries = defaults.object(forKey: "border_countries") as? Bool ?? true
+        borderStates = defaults.object(forKey: "border_states") as? Bool ?? true
+        borderRules = defaults.object(forKey: "border_rules") as? Bool ?? true
+        borderVoice = defaults.object(forKey: "border_voice") as? Bool ?? true
+        fuelPlanner = defaults.object(forKey: "fuel_planner") as? Bool ?? true
+        breakPlanner = defaults.object(forKey: "break_planner") as? Bool ?? true
+        journeyMilestones = defaults.object(forKey: "journey_milestones") as? Bool ?? true
+        kidsView = defaults.object(forKey: "kids_view") as? Bool ?? true
+        badges = defaults.object(forKey: "journey_badges") as? Bool ?? true
+        tripPoster = defaults.object(forKey: "trip_poster") as? Bool ?? true
+        fuelRangeKm = defaults.object(forKey: "fuel_range_km") as? Double ?? 400
+        fuelReserveKm = defaults.object(forKey: "fuel_reserve_km") as? Double ?? 50
+        fuelTankLiters = defaults.object(forKey: "fuel_tank_liters") as? Double ?? 45
+        breakPlanMinutes = defaults.object(forKey: "break_plan_minutes") as? Int ?? 120
+        breakWishes = defaults.stringArray(forKey: "break_wishes") ?? ["toilets"]
+        kidsFigure = defaults.string(forKey: "kids_figure") ?? "🦊"
+        guideFrequency = GuideFrequency(rawValue: defaults.string(forKey: "guide_frequency") ?? "") ?? .normal
+        guideLength = GuideLength(rawValue: defaults.string(forKey: "guide_length") ?? "") ?? .medium
+        guideDisabled = defaults.stringArray(forKey: "guide_disabled") ?? []
         widerMotorways = defaults.object(forKey: "wider_motorways") as? Bool ?? true
         poiTapEnabled = defaults.object(forKey: "poi_tap") as? Bool ?? true
         favoritesOnMap = defaults.object(forKey: "favorites_on_map") as? Bool ?? true
@@ -718,6 +833,46 @@ final class AppSettings {
         placeListsEnabled = true
         tripSpeedChart = true
         yearReview = true
+        fuelPriceNearest = true
+        demoDrive = true
+        demoDriveVoice = true
+        rescueLane = true
+        rescueLaneVoice = true
+        rescueLaneSlow = true
+        weatherWarnings = true
+        weatherWarningsVoice = true
+        weatherWarningsBanner = true
+        weatherWarningsPanel = true
+        weatherWarningLevel = 2
+        plateGame = true
+        plateForeign = true
+        plateVoice = true
+        drivingStyle = true
+        drivingStyleMap = true
+        drivingStyleWeeks = true
+        weatherWarningsDisabled = []
+        travelGuide = false
+        guideSkipHeard = true
+        guideFreeDrive = true
+        borderCountries = true
+        borderStates = true
+        borderRules = true
+        borderVoice = true
+        fuelPlanner = true
+        breakPlanner = true
+        journeyMilestones = true
+        kidsView = true
+        badges = true
+        tripPoster = true
+        fuelRangeKm = 400
+        fuelReserveKm = 50
+        fuelTankLiters = 45
+        breakPlanMinutes = 120
+        breakWishes = ["toilets"]
+        kidsFigure = "🦊"
+        guideFrequency = .normal
+        guideLength = .medium
+        guideDisabled = []
         widerMotorways = true
         poiTapEnabled = true
         favoritesOnMap = true

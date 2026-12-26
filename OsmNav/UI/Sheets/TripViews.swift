@@ -161,8 +161,9 @@ final class TripDetailViewController: FormViewController {
         if points.count >= 2 {
             let points = self.points
             let lineHex = model.settings.routeHex
+            let events = model.settings.drivingStyle && model.settings.drivingStyleMap ? DriveEventOnMap.place(trip.style?.events ?? [], on: points) : []
             sections.append(FormSection(id: "map", [FormRow.custom(id: "map", bare: true, make: {
-                let map = TripMapView(points: points, dark: Theme.isDark, lineHex: lineHex)
+                let map = TripMapView(points: points, dark: Theme.isDark, lineHex: lineHex, events: events)
                 map.size(height: 260)
                 return map
             })]))
@@ -207,6 +208,12 @@ final class TripDetailViewController: FormViewController {
                                             : L("Für diese Fahrt sind keine Tempolimits gespeichert. Das geht erst bei neuen Fahrten."), chartRows))
         }
 
+        if model.settings.tripPoster {
+            let trip = self.trip
+            sections.append(FormSection(id: "poster", [FormRow.link(L("Reise-Poster"), icon: FormIcon("photo.artframe", SysColor.pink)) { PosterViewController(trip: trip) }]))
+        }
+        if model.settings.drivingStyle, let style = trip.style { sections.append(style.formSection()) }
+
         if let file = gpxFile {
             sections.append(FormSection(id: "gpx", footer: L("GPX lässt sich in Komoot, Strava, Google Earth & Co. öffnen."), [
                 FormRow.button(L("Strecke als GPX teilen")) { [weak self] in self?.share([file]) }.labelIcon("square.and.arrow.up"),
@@ -224,8 +231,10 @@ final class TripMapView: UIView, MLNMapViewDelegate {
     private let points: [TrackPoint]
     private let lineHex: UInt32
     private let mapView: MLNMapView
+    private let events: [DriveEventOnMap]
 
-    init(points: [TrackPoint], dark: Bool, lineHex: UInt32) {
+    init(points: [TrackPoint], dark: Bool, lineHex: UInt32, events: [DriveEventOnMap] = []) {
+        self.events = events
         self.points = points
         self.lineHex = lineHex
         mapView = MLNMapView(frame: .zero, styleURL: MapController.styleURL(engine: .vector, dark: dark))
@@ -253,6 +262,23 @@ final class TripMapView: UIView, MLNMapViewDelegate {
         layer.lineCap = NSExpression(forConstantValue: "round")
         layer.lineJoin = NSExpression(forConstantValue: "round")
         style.addLayer(layer)
+
+        if !events.isEmpty {
+            let marks = events.map { event -> MLNPointFeature in
+                let feature = MLNPointFeature()
+                feature.coordinate = event.point.coordinate
+                feature.attributes = ["color": UIColor(hex: event.kind.colorHex)]
+                return feature
+            }
+            let eventSource = MLNShapeSource(identifier: "trip-events", shape: MLNShapeCollectionFeature(shapes: marks), options: nil)
+            style.addSource(eventSource)
+            let eventLayer = MLNCircleStyleLayer(identifier: "trip-events-layer", source: eventSource)
+            eventLayer.circleRadius = NSExpression(forConstantValue: 5)
+            eventLayer.circleColor = NSExpression(forKeyPath: "color")
+            eventLayer.circleStrokeColor = NSExpression(forConstantValue: UIColor.white)
+            eventLayer.circleStrokeWidth = NSExpression(forConstantValue: 1.5)
+            style.addLayer(eventLayer)
+        }
 
         let ends = [(coords.first!, Theme.green), (coords.last!, Theme.red)].map { coordinate, color -> MLNPointFeature in
             let feature = MLNPointFeature()

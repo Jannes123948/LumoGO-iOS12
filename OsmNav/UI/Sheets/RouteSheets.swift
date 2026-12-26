@@ -224,6 +224,16 @@ final class WeatherViewController: FormViewController, SheetSizing {
             sections.append(FormSection(id: "route", header: model.navigationActive ? L("Auf der restlichen Strecke") : L("Auf der Strecke"),
                                         footer: L("Jeweils zur voraussichtlichen Durchfahrtszeit. Daten: Open-Meteo."), rows))
         }
+        if let warnings = model.weatherOnRoute, warnings.routeId == model.lastRoute?.id, !warnings.items.isEmpty {
+            let model = self.model
+            sections.append(FormSection(id: "warnings", header: L("Unwetter auf der Route"), footer: L("Quelle: Deutscher Wetterdienst"), warnings.items.map { item in
+                FormRow.custom(id: "warning:" + item.id, make: {
+                    let row = RouteWarningsRowView()
+                    row.onTap = { model.openWeatherWarnings() }
+                    return row
+                }, update: { ($0 as? RouteWarningsRowView)?.set([item]) })
+            }))
+        }
         return sections
     }
 
