@@ -746,7 +746,9 @@ private final class PlateAlbumViewController: UIViewController, UICollectionView
         switch mode {
         case .state(let id):
             let known = Dictionary(seen.filter { !$0.foreign }.map { ($0.code, $0) }, uniquingKeysWith: { first, _ in first })
-            items = Plates.plates(in: id).map { Item(code: $0.code, entry: known[$0.code]) }
+            let all = Plates.plates(in: id).map { Item(code: $0.code, entry: known[$0.code]) }
+            // Gesammelte zuerst, sonst gehen sie zwischen den vielen blassen unter.
+            items = all.filter { $0.entry != nil } + all.filter { $0.entry == nil }
             let count = items.filter { $0.entry != nil }.count, total = items.count
             header.set("\(count)|\(Theme.isDark)") {
                 let tile = stateTileContent(id, count: count, total: total).padded(UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12))
