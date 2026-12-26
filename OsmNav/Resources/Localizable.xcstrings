@@ -1281,6 +1281,22 @@
         }
       }
     },
+    "Abbiegepfeil auf der Karte": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abbiegepfeil auf der Karte"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn arrow on the map"
+          }
+        }
+      }
+    },
     "Abbrechen": {
       "localizations": {
         "de": {
@@ -2721,6 +2737,22 @@
         }
       }
     },
+    "Auf der Autobahn stehen unten rechts die nächsten Rastanlagen und Parkplätze mit Entfernung und Symbolen für Tankstelle, Ladesäule, Restaurant, Café und WC (OpenStreetMap, nur online berechnete Auto-Routen). Die Autobahn-Leiste oben zeigt dann nur Ausfahrten und Kreuze.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf der Autobahn stehen unten rechts die nächsten Rastanlagen und Parkplätze mit Entfernung und Symbolen für Tankstelle, Ladesäule, Restaurant, Café und WC (OpenStreetMap, nur online berechnete Auto-Routen). Die Autobahn-Leiste oben zeigt dann nur Ausfahrten und Kreuze."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the motorway, the next service areas and rest stops appear at the bottom right with distance and symbols for fuel, charging, restaurant, café and toilets (OpenStreetMap, car routes calculated online only). The motorway bar at the top then shows only exits and interchanges."
+          }
+        }
+      }
+    },
     "Auf der Karte wählen": {
       "localizations": {
         "de": {
@@ -3213,6 +3245,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Avoid motorways"
+          }
+        }
+      }
+    },
+    "Autobahn-Leiste": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autobahn-Leiste"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Motorway bar"
           }
         }
       }
@@ -4973,6 +5021,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "This favorite no longer exists."
+          }
+        }
+      }
+    },
+    "Display bleibt an": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Display bleibt an"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep display on"
           }
         }
       }
@@ -7566,6 +7630,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Head-up display"
+          }
+        }
+      }
+    },
+    "Head-up-Anzeige spiegeln": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Head-up-Anzeige spiegeln"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirror head-up display"
           }
         }
       }
@@ -13060,6 +13140,54 @@
         }
       }
     },
+    "Pfeil flüssig bewegen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pfeil flüssig bewegen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smooth arrow movement"
+          }
+        }
+      }
+    },
+    "Pfeil flüssig: gleitet zwischen den GPS-Punkten, statt zu springen; die Karte fährt gleichmäßig mit. Pfeil unten: mehr Strecke voraus im Blick (wie Google Maps). Straßenname ohne Navigation: unten zwischen den Knöpfen, solange die Karte dir folgt (kommt mit dem Einrasten auf die Straße, offline aus den Routing-Daten). Abbiegepfeil: weißer Pfeil auf der Straße am nächsten Manöver. Autobahn-Leiste: auf der Autobahn die nächsten Ausfahrten und Rastanlagen mit Entfernung, deine Ausfahrt hervorgehoben (OpenStreetMap, nur online berechnete Auto-Routen).": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pfeil flüssig: gleitet zwischen den GPS-Punkten, statt zu springen; die Karte fährt gleichmäßig mit. Pfeil unten: mehr Strecke voraus im Blick (wie Google Maps). Straßenname ohne Navigation: unten zwischen den Knöpfen, solange die Karte dir folgt (kommt mit dem Einrasten auf die Straße, offline aus den Routing-Daten). Abbiegepfeil: weißer Pfeil auf der Straße am nächsten Manöver. Autobahn-Leiste: auf der Autobahn die nächsten Ausfahrten und Rastanlagen mit Entfernung, deine Ausfahrt hervorgehoben (OpenStreetMap, nur online berechnete Auto-Routen)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smooth arrow: glides between GPS points instead of jumping; the map follows evenly. Arrow at the bottom: more of the road ahead in view (like Google Maps). Street name without navigation: at the bottom between the buttons while the map follows you (comes with snapping to the road, offline from the routing data). Turn arrow: white arrow on the road at the next maneuver. Motorway bar: on the motorway, the next exits and rest areas with distance, your exit highlighted (OpenStreetMap, only for car routes calculated online)."
+          }
+        }
+      }
+    },
+    "Pfeil unten im Bild": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pfeil unten im Bild"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrow at the bottom"
+          }
+        }
+      }
+    },
     "Pink": {
       "localizations": {
         "de": {
@@ -13360,6 +13488,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Service area"
+          }
+        }
+      }
+    },
+    "Rastanlagen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rastanlagen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rest areas"
+          }
+        }
+      }
+    },
+    "Rastanlagen unten rechts": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rastanlagen unten rechts"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rest areas at bottom right"
           }
         }
       }
@@ -15728,6 +15888,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tram stop"
+          }
+        }
+      }
+    },
+    "Straßenname auch ohne Navigation": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Straßenname auch ohne Navigation"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Street name without navigation too"
+          }
+        }
+      }
+    },
+    "Straßenname unten anzeigen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Straßenname unten anzeigen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show street name at the bottom"
           }
         }
       }
@@ -18212,6 +18404,38 @@
         }
       }
     },
+    "Während der Navigation": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Während der Navigation"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "During navigation"
+          }
+        }
+      }
+    },
+    "Während der Navigation öffnet der Knopf rechts eine schwarze Anzeige mit Pfeil, Entfernung und Tempo. Nachts das iPhone flach aufs Armaturenbrett legen (Oberkante zur Scheibe): Gespiegelt ist die Spiegelung in der Windschutzscheibe richtig herum lesbar. Antippen zeigt die Knöpfe.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Während der Navigation öffnet der Knopf rechts eine schwarze Anzeige mit Pfeil, Entfernung und Tempo. Nachts das iPhone flach aufs Armaturenbrett legen (Oberkante zur Scheibe): Gespiegelt ist die Spiegelung in der Windschutzscheibe richtig herum lesbar. Antippen zeigt die Knöpfe."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "During navigation, the HUD button on the right opens a black display with arrow, distance and speed. At night, lay the iPhone flat on the dashboard (top edge towards the windscreen): when mirrored, the reflection in the windscreen reads the right way round. Tap to show the buttons."
+          }
+        }
+      }
+    },
     "Während einer Ansage wird die Musik leiser und danach wieder laut. Auf dem Sperrbildschirm gehört das Player-Feld der Musik; die Navigation erscheint dort als Mitteilung (Einstellungen → Navigation → Sperrbildschirm).": {
       "localizations": {
         "de": {
@@ -18448,6 +18672,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zoom %lld–%lld · %@ · %@ places & addresses searchable offline"
+          }
+        }
+      }
+    },
+    "Zoom passt sich dem Tempo an": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoom passt sich dem Tempo an"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoom adapts to speed"
           }
         }
       }

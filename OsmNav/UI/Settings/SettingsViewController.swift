@@ -564,6 +564,27 @@ final class SettingsViewController: SettingsPage {
 
     static func fuelCostPage(_ model: AppModel) -> UIViewController { FuelCostPage(model: model) }
 
+    static func navDisplayPage(_ model: AppModel) -> UIViewController {
+        SettingsPage(L("Anzeige"), model: model) { page in
+            [FormSection(id: "display", header: L("Während der Navigation"), footer: L("Pfeil flüssig: gleitet zwischen den GPS-Punkten, statt zu springen; die Karte fährt gleichmäßig mit. Pfeil unten: mehr Strecke voraus im Blick (wie Google Maps). Straßenname ohne Navigation: unten zwischen den Knöpfen, solange die Karte dir folgt (kommt mit dem Einrasten auf die Straße, offline aus den Routing-Daten). Abbiegepfeil: weißer Pfeil auf der Straße am nächsten Manöver. Autobahn-Leiste: auf der Autobahn die nächsten Ausfahrten und Rastanlagen mit Entfernung, deine Ausfahrt hervorgehoben (OpenStreetMap, nur online berechnete Auto-Routen)."), [
+                page.toggle(L("Display bleibt an"), "sun.max.fill", SysColor.yellow, \.keepScreenOn),
+                page.toggle(L("Zoom passt sich dem Tempo an"), "plus.magnifyingglass", SysColor.green, \.autoZoom),
+                page.toggle(L("Pfeil flüssig bewegen"), "hare.fill", SysColor.mint, \.smoothPuck),
+                page.toggle(L("Pfeil unten im Bild"), "arrow.down.to.line", SysColor.cyan, \.navPuckLow),
+                page.toggle(L("Straßenname unten anzeigen"), "signpost.right.fill", SysColor.green, \.showRoadName),
+                page.toggle(L("Straßenname auch ohne Navigation"), "signpost.right", SysColor.green, \.roadNameFreeMode),
+                page.toggle(L("Abbiegepfeil auf der Karte"), "arrow.turn.up.right", SysColor.gray, \.maneuverArrow),
+                page.toggle(L("Autobahn-Leiste"), "road.lanes", SysColor.blue, \.motorwayBar),
+            ]),
+            FormSection(id: "reststops", header: L("Rastanlagen"), footer: L("Auf der Autobahn stehen unten rechts die nächsten Rastanlagen und Parkplätze mit Entfernung und Symbolen für Tankstelle, Ladesäule, Restaurant, Café und WC (OpenStreetMap, nur online berechnete Auto-Routen). Die Autobahn-Leiste oben zeigt dann nur Ausfahrten und Kreuze."), [
+                page.toggle(L("Rastanlagen unten rechts"), "fuelpump.fill", SysColor.blue, \.restAreaPanel),
+            ]),
+            FormSection(id: "headup", header: L("Head-up-Anzeige"), footer: L("Während der Navigation öffnet der Knopf rechts eine schwarze Anzeige mit Pfeil, Entfernung und Tempo. Nachts das iPhone flach aufs Armaturenbrett legen (Oberkante zur Scheibe): Gespiegelt ist die Spiegelung in der Windschutzscheibe richtig herum lesbar. Antippen zeigt die Knöpfe."), [
+                page.toggle(L("Head-up-Anzeige spiegeln"), "arrow.up.and.down.righttriangle.up.righttriangle.down", SysColor.indigo, \.headUpMirror),
+            ])]
+        }
+    }
+
     static func navGuidancePage(_ model: AppModel) -> UIViewController {
         SettingsPage(L("Führung"), model: model) { page in
             [
