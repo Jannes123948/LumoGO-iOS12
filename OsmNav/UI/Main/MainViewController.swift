@@ -738,13 +738,12 @@ final class MainViewController: UIViewController {
         let inBar = widgetsInBar
         // Mit Musikzeile ist die Leiste höher.
         toastBottom.constant = inBar ? -165 : -140
-        wantsWeatherButton = settings.weatherButton && !compactDesign && !navActionsShown && !inBar
+        wantsWeatherButton = settings.weatherButton && !compactDesign && !navActionsShown
         wantsThreeDButton = settings.mapEngine.supports3D
         // Offenes Aktionsfeld: HUD, Musik und Wetter stehen dort, rechts bleibt die Karte frei.
         wantsHeadUpButton = nav && !navActionsShown
-        // Neues Widget-Design: beides sitzt in der Leiste. Im klassischen Design (ohne Aktionsfeld) bleibt der
-        // Musik-Knopf, sonst ließe sich unterwegs keine Musik starten.
-        wantsMusicButton = settings.musicButton && !compactDesign && !navActionsShown && !(inBar && settings.newDesign)
+        // Auch im Neuen Widget-Design: Die Knöpfe blenden Musik und Wetter in der Leiste aus und ein (Nutzerwunsch).
+        wantsMusicButton = settings.musicButton && !compactDesign && !navActionsShown
         if miniPlayerShown, !settings.musicButton { miniPlayerShown = false }
         if miniPlayerShown {
             miniPlayer.update(MusicControl.shared.nowPlaying, skipSeconds: settings.musicSkipSeconds,
@@ -753,7 +752,8 @@ final class MainViewController: UIViewController {
         let showMiniPlayer = miniPlayerShown && !inBar
         if miniPlayerRow.isHidden == showMiniPlayer { miniPlayerRow.setVisible(showMiniPlayer) }
         if weatherPillShown, !settings.weatherButton { weatherPillShown = false }
-        if weatherPillShown || inBar && settings.weatherButton { updateWeatherPill() }
+        let barWeather = inBar && settings.weatherButton && settings.barWeatherShown
+        if weatherPillShown || barWeather { updateWeatherPill() }
         let showWeatherPill = weatherPillShown && !inBar
         if weatherPillRow.isHidden == showWeatherPill { weatherPillRow.setVisible(showWeatherPill) }
         if nav, !model.restStopsAhead.isEmpty {
@@ -782,9 +782,9 @@ final class MainViewController: UIViewController {
         if nav {
             navBottomBar.update(model, settings)
             // Nicht mitten in der Fahrt nach dem Zugriff fragen (das macht der Schalter bzw. der große Player).
-            let showMusic = inBar && settings.musicButton && MusicControl.shared.accessStatus == .authorized
+            let showMusic = inBar && settings.musicButton && settings.barMusicShown && MusicControl.shared.accessStatus == .authorized
             if showMusic { MusicControl.shared.startObserving() }
-            navBottomBar.updateWidgets(weather: weatherNow?.now, showWeather: inBar && settings.weatherButton,
+            navBottomBar.updateWidgets(weather: weatherNow?.now, showWeather: barWeather,
                                        music: showMusic ? MusicControl.shared.nowPlaying : nil, settings: settings)
         }
         navBottomBar.setGrip(nav && settings.newDesign, color: settings.hudText)
@@ -947,7 +947,7 @@ final class MainViewController: UIViewController {
         if settings.musicButton {
             list.append(NavActionsPanel.Action(title: L("Musik"), symbol: "music.note", tint: SysColor.pink) { [weak self] in self?.toggleMiniPlayer() })
         }
-        if settings.weatherButton, !settings.barWidgets {
+        if settings.weatherButton {
             list.append(NavActionsPanel.Action(title: L("Wetter"), symbol: "cloud.sun.fill", tint: SysColor.cyan) { [weak self] in self?.toggleWeatherPill() })
         }
         if settings.travelGuide {
@@ -971,6 +971,11 @@ final class MainViewController: UIViewController {
     }
 
     private func toggleWeatherPill() {
+        if widgetsInBar {
+            settings.barWeatherShown.toggle()
+            refresh()
+            return
+        }
         weatherPillShown.toggle()
         if weatherPillShown {
             weatherPill.onOpen = { [weak self] in self?.show(.weather) }
@@ -1006,8 +1011,12 @@ final class MainViewController: UIViewController {
 
     /** Musik-Knopf: Mini-Player unter der Navigationsleiste ein-/ausblenden (Route bleibt sichtbar). */
     private func toggleMiniPlayer() {
-        // Neues Widget-Design: Die Musik steht in der Leiste, der Knopf öffnet gleich den großen Player.
-        if widgetsInBar { show(.music); return }
+        // Neues Widget-Design: Zeile in der Leiste aus-/einblenden; läuft nichts, gleich den großen Player öffnen.
+        if widgetsInBar {
+            if MusicControl.shared.toggleBarRow(settings) { show(.music) }
+            refresh()
+            return
+        }
         miniPlayerShown.toggle()
         if miniPlayerShown {
             miniPlayer.onOpen = { [weak self] in self?.show(.music) }

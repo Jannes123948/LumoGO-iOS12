@@ -246,7 +246,7 @@ final class SettingsViewController: SettingsPage {
                     page.link(L("Glas-Optik (Beta)"), "drop.fill", SysColor.cyan,
                               value: s.glassEffect ? "\(s.glassFps) fps" : L("Aus")) { glassPage($0) },
                 ]),
-                FormSection(id: "barWidgets", footer: L("Musik und Wetter sitzen während der Navigation in der unteren Leiste statt als Karten oben: links das Wetter-Symbol mit der Temperatur, darüber eine Musikzeile, solange ein Lied läuft oder pausiert ist. Antippen öffnet das Wetter bzw. den großen Player."), [
+                FormSection(id: "barWidgets", footer: L("Musik und Wetter sitzen während der Navigation in der unteren Leiste statt als Karten oben: links das Wetter-Symbol mit der Temperatur, darüber eine Musikzeile, solange ein Lied läuft oder pausiert ist. Antippen öffnet das Wetter bzw. den großen Player. Die Knöpfe rechts auf der Karte blenden beides aus und wieder ein."), [
                     FormRow.toggle(L("Neues Widget-Design (Beta)"), id: "toggle:barWidgets", icon: FormIcon("rectangle.fill", SysColor.purple), isOn: barWidgets),
                 ]),
                 FormSection(id: "season", footer: L("Schnee im Winter und im Advent, Feuerwerk an Silvester, Ostereier zu Ostern, Blüten im Frühling, Schmetterlinge im Sommer, Laub im Herbst und Kürbisse zu Halloween – über der Karte (ohne Navigation) und im Banner der Einstellungen. Die Figur der Jahreszeit (Schneemann, Strandkorb, Kürbis …) sitzt während der Navigation klein auf der unteren Leiste und wackelt mit den Bewegungen des iPhones. Das Logo ist im Winter verschneit (Schalter aus = immer das normale Logo). Das Symbol auf dem Homescreen wechselt mit der Jahreszeit (verschneit, Weihnachtsbaum, Ostereier, Blüten, Sonne, Laub, Kürbis); iOS zeigt dabei kurz einen Hinweis. Dazu ein Gruß an Feiertagen."), [
@@ -906,9 +906,9 @@ final class VoiceSettingsPage: SettingsPage {
     override func makeSections() -> [FormSection] {
         let s = settings
         let off = !s.voiceEnabled
-        func slider(_ title: String, _ symbol: String, _ color: UIColor, _ keyPath: ReferenceWritableKeyPath<AppSettings, Float>,
+        func slider(_ title: String, id: String? = nil, _ symbol: String, _ color: UIColor, _ keyPath: ReferenceWritableKeyPath<AppSettings, Float>,
                     _ range: ClosedRange<Double>, _ minIcon: String, _ maxIcon: String) -> FormRow {
-            FormRow.custom(id: "slider:" + title, make: {
+            FormRow.custom(id: id ?? "slider:" + title, make: {
                 let box = UIView()
                 box.backgroundColor = color
                 box.layer.cornerRadius = 7
@@ -945,12 +945,23 @@ final class VoiceSettingsPage: SettingsPage {
         if s.speechRate != SpeechService.defaultRate {
             voiceRows.append(FormRow.button(L("Tempo zurücksetzen")) { s.speechRate = SpeechService.defaultRate }.disabled(off))
         }
+        let storyOptions: [(String, String)] = [(L("Wie Navigation"), "")] + voices.map { ("\($0.name) · \($0.qualityLabel)", $0.id) }
+        var storyRows: [FormRow] = [
+            picker(L("Stimme"), "headphones", SysColor.orange, options: storyOptions, \.storyVoiceIdentifier).disabled(off),
+            slider(L("Tempo"), id: "slider:story", "speedometer", SysColor.blue, \.storyRate, 0.4...0.62, "tortoise", "hare"),
+            FormRow.button(L("Probe anhören"), id: "button:storyPreview") { [weak self] in self?.model.previewStoryVoice() }
+                .labelIcon("play.circle.fill").disabled(off),
+        ]
+        if s.storyRate != SpeechService.defaultStoryRate {
+            storyRows.append(FormRow.button(L("Tempo zurücksetzen"), id: "button:storyRate") { s.storyRate = SpeechService.defaultStoryRate }.disabled(off))
+        }
         let hasPremium = voices.contains { $0.quality.rawValue >= 3 }
         return [
             FormSection(id: "enabled", [toggle(L("Sprachansagen"), "speaker.wave.2.fill", SysColor.orange, \.voiceEnabled)]),
-            FormSection(id: "voice", header: L("Stimme"), footer: hasPremium
+            FormSection(id: "voice", header: L("Stimme für die Navigation"), footer: hasPremium
                 ? L("Tipp: Premium-Stimmen klingen am natürlichsten.")
                 : L("Viel bessere Stimmen gibt es kostenlos: iPhone-Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Deutsch → z.B. „Anna (Premium)“ oder „Helena (Premium)“ laden. Danach erscheinen sie hier."), voiceRows),
+            FormSection(id: "storyVoice", header: L("Stimme für Geschichten"), footer: L("Geschichten aus dem Reiseführer können eine eigene Stimme und ein eigenes Tempo haben. Kommt eine Navi-Ansage, macht die Geschichte Pause und erzählt danach weiter."), storyRows),
             FormSection(id: "ownVoice", header: L("Eigene Stimme"), footer: L("Sprich die Ansagen selbst ein. Die Aufnahmen bleiben nur in der App gespeichert."), [
                 link(L("Eigene Stimme aufnehmen"), "mic.fill", SysColor.red, value: s.customVoice ? L("An") : L("Aus")) { CustomVoicePage(model: $0) },
             ]),

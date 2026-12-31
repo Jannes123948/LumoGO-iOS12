@@ -193,6 +193,9 @@ final class AppSettings {
     /** Gewählte Navigationsstimme; leer = automatisch die beste installierte deutsche Stimme. */
     @Live var voiceIdentifier: String { didSet { defaults.set(voiceIdentifier, forKey: "voice_identifier") } }
     @Live var speechRate: Float { didSet { defaults.set(speechRate, forKey: "speech_rate") } }
+    /** Geschichten des Reiseführers: eigene Stimme ("" = wie die Navigation) und eigenes Tempo. */
+    @Live var storyVoiceIdentifier: String { didSet { defaults.set(storyVoiceIdentifier, forKey: "story_voice_identifier") } }
+    @Live var storyRate: Float { didSet { defaults.set(storyRate, forKey: "story_rate") } }
     /** Tempolimit-Schild + aktuelle Geschwindigkeit während der Navigation. */
     @Live var showSpeedLimit: Bool { didSet { defaults.set(showSpeedLimit, forKey: "show_speed_limit") } }
     /** Ansage „Tempolimit 50“ bei Überschreitung. */
@@ -495,6 +498,9 @@ final class AppSettings {
     @Live var newDesign: Bool { didSet { defaults.set(newDesign, forKey: "new_design") } }
     /** „Neues Widget-Design (Beta)“: Musik und Wetter während der Navigation in der unteren Leiste statt oben. */
     @Live var barWidgets: Bool { didSet { defaults.set(barWidgets, forKey: "bar_widgets") } }
+    /** Musikzeile und Wetter in der Leiste, mit den Knöpfen rechts auf der Karte ein- und ausgeblendet. */
+    @Live var barMusicShown: Bool { didSet { defaults.set(barMusicShown, forKey: "bar_music_shown") } }
+    @Live var barWeatherShown: Bool { didSet { defaults.set(barWeatherShown, forKey: "bar_weather_shown") } }
     /** Jahreszeiten-Deko über der Karte (`Map/SeasonalDecor.swift`). */
     @Live var seasonalDecor: Bool { didSet { defaults.set(seasonalDecor, forKey: "seasonal_decor") } }
     /** Teile der Jahreszeiten-Deko: fallender Schnee & Co., Figur auf der Navi-Leiste, Logo im Jahreszeiten-Look. */
@@ -571,6 +577,8 @@ final class AppSettings {
         emphasizeStreetNames = defaults.object(forKey: "emphasize_street_names") as? Bool ?? true
         voiceIdentifier = defaults.string(forKey: "voice_identifier") ?? ""
         speechRate = defaults.object(forKey: "speech_rate") as? Float ?? SpeechService.defaultRate
+        storyVoiceIdentifier = defaults.string(forKey: "story_voice_identifier") ?? ""
+        storyRate = defaults.object(forKey: "story_rate") as? Float ?? SpeechService.defaultStoryRate
         showSpeedLimit = defaults.object(forKey: "show_speed_limit") as? Bool ?? true
         speedWarning = defaults.object(forKey: "speed_warning") as? Bool ?? true
         showCurrentSpeed = defaults.object(forKey: "show_current_speed") as? Bool ?? true
@@ -732,6 +740,8 @@ final class AppSettings {
         optimizeStopsButton = defaults.object(forKey: "optimize_stops") as? Bool ?? true
         newDesign = defaults.object(forKey: "new_design") as? Bool ?? false
         barWidgets = defaults.object(forKey: "bar_widgets") as? Bool ?? false
+        barMusicShown = defaults.object(forKey: "bar_music_shown") as? Bool ?? true
+        barWeatherShown = defaults.object(forKey: "bar_weather_shown") as? Bool ?? true
         seasonalDecor = defaults.object(forKey: "seasonal_decor") as? Bool ?? true
         seasonalParticles = defaults.object(forKey: "seasonal_particles") as? Bool ?? true
         seasonalMapParticles = defaults.object(forKey: "seasonal_map_particles") as? Bool ?? true
@@ -813,6 +823,8 @@ final class AppSettings {
         emphasizeStreetNames = true
         voiceIdentifier = ""
         speechRate = SpeechService.defaultRate
+        storyVoiceIdentifier = ""
+        storyRate = SpeechService.defaultStoryRate
         showSpeedLimit = true
         speedWarning = true
         showCurrentSpeed = true
@@ -959,6 +971,8 @@ final class AppSettings {
         optimizeStopsButton = true
         newDesign = false
         barWidgets = false
+        barMusicShown = true
+        barWeatherShown = true
         seasonalDecor = true
         seasonalParticles = true
         seasonalMapParticles = true
