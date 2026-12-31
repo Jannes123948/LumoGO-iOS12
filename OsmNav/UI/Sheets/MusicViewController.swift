@@ -370,6 +370,105 @@ final class MiniPlayerView: CardView {
 }
 
 /**
+ * Musikzeile in der Navi-Leiste (Neues Widget-Design): Cover, Titel, Zurück, Play/Pause, Weiter und ein feiner
+ * Fortschritt. Tippen auf den Titel öffnet den großen Player.
+ */
+final class BarMusicView: UIView {
+    var onOpen: (() -> Void)?
+
+    private let cover = UIImageView()
+    private let titleLabel = makeLabel(font: Theme.font(.subheadline, .bold))
+    private let artistLabel = makeLabel(font: Theme.font(.caption1))
+    private let previousButton = UIButton(type: .system)
+    private let playButton = UIButton(type: .system)
+    private let nextButton = UIButton(type: .system)
+    private let progress = UIProgressView(progressViewStyle: .bar)
+    private var shownId: MPMediaEntityPersistentID?
+    private var duration = 0.0
+    private var timer: Timer?
+
+    init() {
+        super.init(frame: .zero)
+        cover.clipsToBounds = true
+        cover.layer.cornerRadius = 9
+        cover.tintColor = .white
+        cover.size(width: 38, height: 38)
+        for label in [titleLabel, artistLabel] {
+            label.lineBreakMode = .byTruncatingTail
+            label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            label.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        }
+        let info = HStack([cover, VStack([titleLabel, artistLabel], spacing: 0)], spacing: 10)
+        // Eigene Tippfläche: `HStack` lässt Berührungen neben Knöpfen durch (PassThroughStackView).
+        info.isUserInteractionEnabled = false
+        let openArea = UIControl()
+        openArea.addSubview(info)
+        info.pin(to: openArea)
+        openArea.addTarget(self, action: #selector(openTapped), for: .touchUpInside)
+        openArea.isAccessibilityElement = true
+        openArea.accessibilityTraits = .button
+        openArea.accessibilityLabel = L("Musik")
+        for (button, symbol, label) in [(previousButton, "backward.end.fill", L("Voriges Lied")), (playButton, "play.fill", L("Abspielen")),
+                                        (nextButton, "forward.end.fill", L("Nächstes Lied"))] {
+            button.setImage(Icon.image(symbol, size: 16, weight: .semibold), for: .normal)
+            button.size(width: 42, height: 42)
+            button.layer.cornerRadius = 21
+            button.accessibilityLabel = label
+        }
+        previousButton.addTarget(self, action: #selector(previousTapped), for: .touchUpInside)
+        playButton.addTarget(self, action: #selector(playTapped), for: .touchUpInside)
+        nextButton.addTarget(self, action: #selector(nextTapped), for: .touchUpInside)
+        progress.size(height: 3)
+        progress.isAccessibilityElement = false
+        let stack = VStack([HStack([openArea, previousButton, playButton, nextButton], spacing: 0), progress], spacing: 8)
+        addSubview(stack)
+        stack.pin(to: self)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func update(_ now: MusicNowPlaying, color: UIColor) {
+        if now.id != shownId {
+            shownId = now.id
+            cover.image = now.artwork ?? Icon.image("music.note", size: 18, weight: .semibold)
+            cover.contentMode = now.artwork == nil ? .center : .scaleAspectFill
+            cover.backgroundColor = now.artwork == nil ? UIColor(red: 0.98, green: 0.24, blue: 0.35, alpha: 1) : .clear
+        }
+        titleLabel.text = now.title
+        artistLabel.text = now.artist
+        artistLabel.isHidden = now.artist.isEmpty
+        titleLabel.textColor = color
+        artistLabel.textColor = color.withAlphaComponent(0.85)
+        for button in [previousButton, playButton, nextButton] { button.tintColor = color }
+        playButton.backgroundColor = color.withAlphaComponent(0.18)
+        playButton.setImage(Icon.image(now.isPlaying ? "pause.fill" : "play.fill", size: 18, weight: .semibold), for: .normal)
+        playButton.accessibilityLabel = now.isPlaying ? L("Pause") : L("Abspielen")
+        progress.progressTintColor = color
+        progress.trackTintColor = color.withAlphaComponent(0.25)
+        duration = now.duration
+        updateProgress()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        timer?.invalidate()
+        timer = nil
+        guard window != nil else { return }
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.updateProgress() }
+    }
+
+    private func updateProgress() {
+        guard !isHidden, duration > 0 else { progress.progress = 0; return }
+        progress.progress = Float(min(MusicControl.shared.currentTime / duration, 1))
+    }
+
+    @objc private func openTapped() { onOpen?() }
+    @objc private func previousTapped() { MusicControl.shared.previous() }
+    @objc private func playTapped() { MusicControl.shared.togglePlay() }
+    @objc private func nextTapped() { MusicControl.shared.next() }
+}
+
+/**
  * Dropdown am Zahnrad des Mini-Players (Popover, auch auf dem iPhone): Sekunden fürs Spulen wählen
  * (wie in Einstellungen → Musik) und das große Musik-Blatt öffnen.
  */

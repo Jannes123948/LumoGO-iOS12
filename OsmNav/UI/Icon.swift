@@ -148,3 +148,22 @@ private enum BoldArrow {
         return path
     }
 }
+
+/** Parkbank von vorn (dafür gibt es weder SF-Symbol noch passendes Material-Icon): zwei Lehnenbretter, Sitz, Beine. */
+enum BenchIcon {
+    /** x, y, Breite, Höhe in Anteilen der Kantenlänge; gleich in der iOS-16-Fassung (`BenchShape`). */
+    private static let bars: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [
+        (0.06, 0.14, 0.88, 0.15), (0.06, 0.35, 0.88, 0.15), (0, 0.58, 1, 0.14),
+        (0.17, 0.14, 0.09, 0.5), (0.74, 0.14, 0.09, 0.5), (0.1, 0.65, 0.1, 0.25), (0.8, 0.65, 0.1, 0.25),
+    ]
+
+    static func image(size: CGFloat) -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { _ in
+            UIColor.black.setFill()
+            for bar in bars {
+                let rect = CGRect(x: bar.0 * size, y: bar.1 * size, width: bar.2 * size, height: bar.3 * size)
+                UIBezierPath(roundedRect: rect, cornerRadius: size * 0.04).fill()
+            }
+        }.withRenderingMode(.alwaysTemplate)
+    }
+}

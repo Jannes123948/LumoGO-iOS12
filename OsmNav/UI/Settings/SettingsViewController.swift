@@ -230,6 +230,11 @@ final class SettingsViewController: SettingsPage {
     static func designPage(_ model: AppModel) -> UIViewController {
         SettingsPage(L("Design & Farben"), model: model) { page in
             let s = page.settings
+            // Beim Einschalten gleich nach dem Zugriff auf Musik fragen, nicht erst während der Fahrt.
+            let barWidgets = Bind<Bool>(get: { s.barWidgets }, set: { on in
+                s.barWidgets = on
+                if on, s.musicButton { MusicControl.shared.requestAccess { _ in } }
+            })
             return [
                 FormSection(id: "preview", [page.previewRow()]),
                 FormSection(id: "areas", [
@@ -240,6 +245,9 @@ final class SettingsViewController: SettingsPage {
                 FormSection(id: "glass", [
                     page.link(L("Glas-Optik (Beta)"), "drop.fill", SysColor.cyan,
                               value: s.glassEffect ? "\(s.glassFps) fps" : L("Aus")) { glassPage($0) },
+                ]),
+                FormSection(id: "barWidgets", footer: L("Musik und Wetter sitzen während der Navigation in der unteren Leiste statt als Karten oben: links das Wetter-Symbol mit der Temperatur, darüber eine Musikzeile, solange ein Lied läuft oder pausiert ist. Antippen öffnet das Wetter bzw. den großen Player."), [
+                    FormRow.toggle(L("Neues Widget-Design (Beta)"), id: "toggle:barWidgets", icon: FormIcon("rectangle.fill", SysColor.purple), isOn: barWidgets),
                 ]),
                 FormSection(id: "season", footer: L("Schnee im Winter und im Advent, Feuerwerk an Silvester, Ostereier zu Ostern, Blüten im Frühling, Schmetterlinge im Sommer, Laub im Herbst und Kürbisse zu Halloween – über der Karte (ohne Navigation) und im Banner der Einstellungen. Die Figur der Jahreszeit (Schneemann, Strandkorb, Kürbis …) sitzt während der Navigation klein auf der unteren Leiste und wackelt mit den Bewegungen des iPhones. Das Logo ist im Winter verschneit (Schalter aus = immer das normale Logo). Das Symbol auf dem Homescreen wechselt mit der Jahreszeit (verschneit, Weihnachtsbaum, Ostereier, Blüten, Sonne, Laub, Kürbis); iOS zeigt dabei kurz einen Hinweis. Dazu ein Gruß an Feiertagen."), [
                     page.toggle(L("Jahreszeiten-Deko"), "snowflake", SysColor.cyan, \.seasonalDecor),
@@ -576,8 +584,8 @@ final class SettingsViewController: SettingsPage {
                 page.toggle(L("Abbiegepfeil auf der Karte"), "arrow.turn.up.right", SysColor.gray, \.maneuverArrow),
                 page.toggle(L("Autobahn-Leiste"), "road.lanes", SysColor.blue, \.motorwayBar),
             ]),
-            FormSection(id: "reststops", header: L("Rastanlagen"), footer: L("Auf der Autobahn stehen unten rechts die nächsten Rastanlagen und Parkplätze mit Entfernung und Symbolen für Tankstelle, Ladesäule, Restaurant, Café und WC (OpenStreetMap, nur online berechnete Auto-Routen). Die Autobahn-Leiste oben zeigt dann nur Ausfahrten und Kreuze."), [
-                page.toggle(L("Rastanlagen unten rechts"), "fuelpump.fill", SysColor.blue, \.restAreaPanel),
+            FormSection(id: "reststops", header: L("Rasten & Tanken"), footer: L("Links über dem Tempo stehen kleine Symbole, darunter die Entfernung: auf der Autobahn eine Bank für die nächsten Raststätten und Parkplätze, auf allen anderen Straßen eine Zapfsäule für die nächste Tankstelle an der Route (OpenStreetMap, nur online berechnete Auto-Routen). Die Autobahn-Leiste oben zeigt dann nur Ausfahrten und Kreuze."), [
+                page.toggle(L("Rast- und Tanksymbole links"), "fuelpump.fill", SysColor.blue, \.restAreaPanel),
             ]),
             FormSection(id: "headup", header: L("Head-up-Anzeige"), footer: L("Während der Navigation öffnet der Knopf rechts eine schwarze Anzeige mit Pfeil, Entfernung und Tempo. Nachts das iPhone flach aufs Armaturenbrett legen (Oberkante zur Scheibe): Gespiegelt ist die Spiegelung in der Windschutzscheibe richtig herum lesbar. Antippen zeigt die Knöpfe."), [
                 page.toggle(L("Head-up-Anzeige spiegeln"), "arrow.up.and.down.righttriangle.up.righttriangle.down", SysColor.indigo, \.headUpMirror),

@@ -315,26 +315,42 @@ final class NotePickCard: CardView {
     @objc private func nextTapped() { onNext?() }
 }
 
-/** Ausklappbares Feld über der Navi-Leiste (neues Design): Melden + Aktionen als große Knöpfe. */
+/** Ausklappbares, flaches Feld über der Navi-Leiste (neues Design). „Auf der Route“ und „Ankunft teilen“ stehen schon in der Leiste. */
 final class NavActionsPanel: HudPanel {
     struct Action {
+        /** Kurz (eine Zeile); VoiceOver liest [spoken]. */
         let title: String
+        var spoken: String?
         let symbol: String
         let tint: UIColor
         let run: () -> Void
+
+        init(title: String, spoken: String? = nil, symbol: String, tint: UIColor, run: @escaping () -> Void) {
+            self.title = title
+            self.spoken = spoken
+            self.symbol = symbol
+            self.tint = tint
+            self.run = run
+        }
+    }
+
+    /** Rollt auch, wenn der Finger auf einem Knopf beginnt (`UIControl` hält die Berührung sonst fest). */
+    private final class RowScrollView: UIScrollView {
+        override func touchesShouldCancel(in view: UIView) -> Bool { true }
     }
 
     private let stack = UIStackView()
+    private let swipe = UISwipeGestureRecognizer()
     private var actions: [Action] = []
     var onAction: (() -> Void)?
 
     init() {
         super.init(cornerRadius: 18)
         stack.axis = .vertical
-        stack.spacing = 10
+        stack.spacing = 8
         content.addSubview(stack)
-        stack.pin(to: content, insets: UIEdgeInsets(top: 14, left: 12, bottom: 14, right: 12))
-        let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swipedDown))
+        stack.pin(to: content, insets: UIEdgeInsets(top: 10, left: 0, bottom: 10, right: 0))
+        swipe.addTarget(self, action: #selector(swipedDown))
         swipe.direction = .down
         addGestureRecognizer(swipe)
     }
@@ -343,67 +359,72 @@ final class NavActionsPanel: HudPanel {
 
     @objc private func swipedDown() { onAction?() }
 
-    /** Knöpfe je Reihe und ihre Größe — im Querformat fünf kleinere, damit alles in die Höhe passt. */
-    private var perRow = 4
-    private var circleSize: CGFloat = 48
-
-    func set(report: [Action], more: [Action], settings: AppSettings, landscape: Bool = false) {
-        perRow = landscape ? 5 : 4
-        circleSize = landscape ? 40 : 48
+    /** Je eine seitlich wischbare Reihe zum Melden und für Aktionen, damit viel Karte frei bleibt (Nutzerwunsch). */
+    func set(report: [Action], more: [Action], settings: AppSettings) {
         applyHud(settings)
         actions = report + more
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        var index = 0
-        for (title, group) in [(L("Melden"), report), (L("Mehr"), more)] where !group.isEmpty {
-            let header = UILabel()
-            header.text = title
-            header.font = Theme.font(.caption1, .semibold)
-            header.textColor = settings.hudText.withAlphaComponent(0.8)
-            stack.addArrangedSubview(header)
-            var row: [UIView] = []
-            for action in group {
-                row.append(button(action, tag: index, text: settings.hudText))
-                index += 1
-                if row.count == perRow { stack.addArrangedSubview(gridRow(row)); row = [] }
-            }
-            if !row.isEmpty {
-                while row.count < perRow { row.append(UIView()) }
-                stack.addArrangedSubview(gridRow(row))
-            }
+        if !report.isEmpty {
+            let header = makeLabel(L("Melden"), font: Theme.font(.caption1, .semibold), color: settings.hudText.withAlphaComponent(0.8))
+            stack.addArrangedSubview(inset(header))
+            stack.addArrangedSubview(row(report, firstTag: 0, text: settings.hudText))
+            let line = UIView()
+            line.backgroundColor = settings.hudText.withAlphaComponent(0.2)
+            line.size(height: 1)
+            stack.addArrangedSubview(inset(line))
         }
+        stack.addArrangedSubview(row(more, firstTag: report.count, text: settings.hudText))
     }
 
-    private func gridRow(_ views: [UIView]) -> UIStackView {
-        let row = HStack(views, spacing: 8)
-        row.distribution = .fillEqually
-        row.alignment = .top
-        return row
+    private func inset(_ view: UIView) -> UIView {
+        let box = UIView()
+        box.addSubview(view)
+        view.pin(to: box, insets: UIEdgeInsets(top: 0, left: 14, bottom: 0, right: 14))
+        return box
+    }
+
+    private func row(_ group: [Action], firstTag: Int, text: UIColor) -> UIView {
+        let buttons = group.enumerated().map { button($0.element, tag: firstTag + $0.offset, text: text) }
+        let line = HStack(buttons, spacing: 6, alignment: .top)
+        let scroll = RowScrollView()
+        scroll.showsHorizontalScrollIndicator = false
+        // Runterwischen schließt das Feld auch, wenn es auf einer Reihe beginnt.
+        scroll.panGestureRecognizer.require(toFail: swipe)
+        scroll.addSubview(line)
+        line.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            line.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 10),
+            line.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -10),
+            line.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            line.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            line.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor),
+        ])
+        return scroll
     }
 
     private func button(_ action: Action, tag: Int, text: UIColor) -> UIView {
         let control = UIControl()
         control.tag = tag
         control.addTarget(self, action: #selector(tapped(_:)), for: .touchUpInside)
-        control.accessibilityLabel = action.title
+        control.accessibilityLabel = action.spoken ?? action.title
         control.isAccessibilityElement = true
-        let circle = UIImageView(image: Icon.image(action.symbol, size: 20, weight: .semibold))
+        let circle = UIImageView(image: Icon.image(action.symbol, size: 19, weight: .semibold))
         circle.contentMode = .center
         circle.tintColor = .white
         circle.backgroundColor = action.tint
-        circle.layer.cornerRadius = circleSize / 2
-        circle.size(width: circleSize, height: circleSize)
-        let label = UILabel()
-        label.text = action.title
-        label.font = Theme.font(.caption2, .semibold)
-        label.textColor = text
-        label.numberOfLines = 2
+        circle.layer.cornerRadius = 22
+        circle.size(width: 44, height: 44)
+        // Feste Schriftgröße: Sehr große Schrift ließe das Feld wieder über die Karte wachsen.
+        let label = makeLabel(action.title, font: Theme.system(11, .semibold), color: text)
         label.textAlignment = .center
         label.adjustsFontSizeToFitWidth = true
-        label.minimumScaleFactor = 0.8
-        let column = VStack([circle, label], spacing: 5, alignment: .center)
+        label.minimumScaleFactor = 0.7
+        let column = VStack([circle, label], spacing: 4, alignment: .center)
         column.isUserInteractionEnabled = false
         control.addSubview(column)
         column.pin(to: control)
+        control.widthAnchor.constraint(equalToConstant: 62).isActive = true
+        label.widthAnchor.constraint(lessThanOrEqualToConstant: 62).isActive = true
         return control
     }
 

@@ -16,7 +16,7 @@ It is a hobby project: there is no App Store release, no tracking, no ads and no
 - Rerouting without a U-turn (switchable) and learned routes: a route you always drive is suggested first
 - Weather pill below the navigation bar (like the music mini player)
 - Lane arrows, motorway exit hints and a motorway bar with upcoming exits and junctions
-- Rest areas ahead in the bottom right corner, with symbols for fuel, charging, food, café, toilets and parking
+- Small symbols with the distance above the speed: a bench for rest areas ahead on motorways, a fuel pump for the next petrol station on other roads
 - Warnings for sharp curves, speed limits (with a tolerance per road type), hazards and a break reminder
 - Traffic on German motorways (Autobahn GmbH): jams, closures and roadworks on your route with warnings and
   announcements, the reported delay added to the arrival time, coloured lines on the map, chargers and truck parking

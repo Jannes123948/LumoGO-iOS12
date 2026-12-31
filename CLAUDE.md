@@ -68,7 +68,9 @@ Beenden, Wie geht es weiter, Markieren).
 | Keine stehenden Lade-Kreise in Knöpfen | `FilledButton` (nur start/stop, `hidesWhenStopped = true`) |
 | Head-up-Anzeige (HUD-Knopf rechts, nur Navigation; gespiegelt, quer kompakt) | `UI/Main/HeadUpViewController.swift`, `AppSettings.headUpMirror` |
 | Blendwarnung (Sonne < 15° in Fahrtrichtung, nicht bei Bewölkung laut Routen-Wetter) | `Util/SunPosition.swift`, `AppModel.updateSunGlare`, Pille `sunGlareRow` |
-| Rastanlagen unten rechts mit Symbolen (Tanken/Laden/Essen/Café/WC/P) | `MotorwayInfo.fetchAmenities/upcomingRestStops`, `RestStopPanelView` (NavViews), `AppSettings.restAreaPanel`; Autobahn-Leiste zeigt dann nur Ausfahrten |
+| Neues Widget-Design (Beta), Schalter `barWidgets` (Design & Farben, Standard aus): Musik und Wetter in der Navigation in der unteren Leiste statt als Karten oben | `BarMusicView` (`UI/Sheets/MusicViewController.swift`), `BarWeatherView` (`UI/Main/WeatherPillView.swift`), `NavBottomBar.updateWidgets`, `MainViewController.widgetsInBar` |
+| Hochwisch-Menü flach (zwei seitlich wischbare Reihen, viel Karte frei = Nutzerwunsch); offen rückt der Pfeil mit Straßennamen in die freie Karte | `NavActionsPanel` (`UI/Sheets/OsmViews.swift`), `MainViewController.setNavActions/updateMenuCover`, `MapController.setCovered/puckY` |
+| Rast- und Tanksymbole links über dem Tempo: Bank = Rastanlagen (nur Autobahn), Zapfsäule = nächste Tankstelle (nur übrige Straßen), Entfernung darunter, **kein** Hintergrund-Balken (Nutzerwunsch) | `RestStopSignsView` (NavViews), `BenchIcon` (`UI/Icon.swift`), `MotorwayInfo.fetchFuelStops/upcomingRestStops`, `AppModel.nextFuelStop/loadFuelStops` (30-km-Stücke), `AppSettings.restAreaPanel`; Autobahn-Leiste zeigt dann nur Ausfahrten |
 | Musik-Knopf + Musik-Blatt (nur Musik-App von Apple, `systemMusicPlayer`; Spotify nicht steuerbar) | `Services/MusicControl.swift`, `UI/Sheets/MusicViewController.swift`, Einstellungen → Musik; „Als Nächstes“ nur bei in LumoGo gestarteten Alben/Playlists; `NSAppleMusicUsageDescription` |
 | Karte zoomte beim Routen-Einpassen ganz heraus (feste Ränder > Kartenhöhe, z. B. quer) | `MapController.fit` (Ränder schrumpfen, ungültige Punkte raus, Ersatz-Zoom) |
 | Pin/Route fehlten nach fehlgeschlagenem Stil-Laden | `MapController.mapViewDidFailLoadingMap` (neu laden, 3/6/9 … s) |
@@ -160,7 +162,7 @@ Zuletzt vorgeschlagen, noch nichts davon gebaut:
 Empfohlen wurden zuletzt: Nr. 1, 3, 2.
 
 ## Nächste Schritte (Stand v0.5.0, 2026-12-18)
-- Neu in 0.5.0 auf dem iPhone 6 prüfen: HUD (gespiegelt, quer), Blendwarnung, Rastanlagen-Symbole unten rechts,
+- Neu in 0.5.0 auf dem iPhone 6 prüfen: HUD (gespiegelt, quer), Blendwarnung, Rast- und Tanksymbole links,
   Musik-Blatt (Zugriffsabfrage, Cover, Spulen, „Als Nächstes“), Karte zoomt nicht mehr ganz raus, Pin erscheint.
 - Kurven-, Tunnel-, Spur- und „Route offline sichern“-Funktionen gab es schon (nicht neu vorschlagen).
 

@@ -260,11 +260,13 @@ final class AppModel {
     private var motorwayPois: [MotorwayPoi] = []
     private var restAreaPlaces: [MotorwayInfo.RestAreaPlace] = []
     private var restAreaTask: Job?
-    /** Rastanlagen voraus (Symbole unten rechts). */
+    /** Schilder links über dem Tempo: Rastanlagen (Autobahn) oder die nächste Tankstelle (übrige Straßen). */
     @Live private(set) var restStopsAhead: [RestStopAhead] = []
-    /** Abgefragtes Angebot je Rastanlage (POI-ID → Tanken, Essen, WC …). */
-    private var restAmenities: [String: Set<RestAmenity>] = [:]
-    private var restAmenityTask: Job?
+    /** Tankstellen an der Route, stückweise geladen bis [fuelLoadedUntil] (Meter ab Routenstart). */
+    private var fuelStops: [FuelStop] = []
+    private var fuelLoadedUntil = 0.0
+    private var fuelRetryAt = Date.distantPast
+    private var fuelTask: Job?
 
     // Blendwarnung (tief stehende Sonne von vorn)
     @Live private(set) var sunGlare = false
@@ -1318,8 +1320,7 @@ final class AppModel {
         resetGuidanceExtras()
         restAreaTask?.cancel()
         restAreaTask = nil
-        restAmenityTask?.cancel()
-        restAmenityTask = nil
+        resetFuelStops()
         navigationActive = false
         refreshFavoriteMarkers()
         arrivalDate = nil
@@ -1623,9 +1624,7 @@ final class AppModel {
         speedLimitTask?.cancel()
         restAreaTask?.cancel()
         restAreaTask = nil
-        restAmenityTask?.cancel()
-        restAmenityTask = nil
-        restAmenities = [:]
+        resetFuelStops()
         speedLimits.replace([])
         speedLimit = nil
         motorwayPois = []
@@ -1662,13 +1661,9 @@ final class AppModel {
         guard let tracker, lastRoute?.id == route.id else { return }
         let cumulative = cumulativeDistances(route)
         let junctions = MotorwayInfo.junctionPois(speedLimits.junctions, tracker: tracker, line: route.geometry, cumulative: cumulative)
-        var pois = MotorwayInfo.mergeRestAreas(restAreaPlaces, into: junctions, line: route.geometry, cumulative: cumulative) { [speedLimits] point in
+        motorwayPois = MotorwayInfo.mergeRestAreas(restAreaPlaces, into: junctions, line: route.geometry, cumulative: cumulative) { [speedLimits] point in
             speedLimits.peekSegment(at: point, maxDistanceMeters: 40)?.motorway ?? false
         }
-        for i in pois.indices {
-            if let known = restAmenities[pois[i].id] { pois[i].amenities = (pois[i].amenities ?? []).union(known) }
-        }
-        motorwayPois = pois
         if restAreaTask == nil, settings.motorwayBar || settings.restAreaPanel, speedLimits.segments.contains(where: \.motorway) {
             restAreaTask = Job.run { [weak self] in
                 guard let places = try? MotorwayInfo.fetchRestAreas(line: route.geometry, cumulative: cumulative) else { return }
@@ -1679,18 +1674,48 @@ final class AppModel {
                 }
             }
         }
-        // Angebot der Rastanlagen (Tanken, Essen, WC …) — erst wenn die Anlagen bekannt sind, einmal je Route.
-        let open = pois.filter { $0.areaPoint != nil && restAmenities[$0.id] == nil }
-        if restAmenityTask == nil, settings.restAreaPanel, !restAreaPlaces.isEmpty, !open.isEmpty {
-            restAmenityTask = Job.run { [weak self] in
-                guard let found = try? MotorwayInfo.fetchAmenities(open) else { return }
-                onMain {
-                    guard let self, !Job.isCancelled, self.navigationActive, self.lastRoute?.id == route.id else { return }
-                    self.restAmenities.merge(found) { $0.union($1) }
-                    self.updateMotorwayPois(route)
+    }
+
+    /** Nächste Tankstelle an der Route (nicht auf der Autobahn — dort stehen die Rastanlagen). */
+    private func nextFuelStop(_ traveled: Double) -> RestStopAhead? {
+        guard let route = lastRoute, settings.routingProfile == .car else { return nil }
+        loadFuelStops(route, traveled: traveled)
+        let next = fuelStops.first {
+            $0.along > traveled + 10 && speedLimits.peekSegment(at: $0.foot, maxDistanceMeters: 40)?.motorway != true
+        }
+        return next.map {
+            RestStopAhead(id: $0.id, kind: .fuel, title: $0.name, distanceText: FormatUtils.formatDistance($0.along - traveled))
+        }
+    }
+
+    /** Immer 30 km auf einmal, das nächste Stück 10 km vor dem Ende; nach einem Fehler 2 min Pause. */
+    private func loadFuelStops(_ route: OsrmRoute, traveled: Double) {
+        let cumulative = cumulativeDistances(route)
+        let total = cumulative.last ?? 0
+        let from = max(traveled, fuelLoadedUntil)
+        guard fuelTask == nil, from < total - 50, traveled >= fuelLoadedUntil - 10_000, Date() >= fuelRetryAt else { return }
+        let to = min(from + 30_000, total)
+        fuelTask = Job.run { [weak self] in
+            let found = try? MotorwayInfo.fetchFuelStops(line: route.geometry, cumulative: cumulative, from: from, to: to)
+            onMain {
+                guard let self, !Job.isCancelled, self.navigationActive, self.lastRoute?.id == route.id else { return }
+                self.fuelTask = nil
+                if let found {
+                    self.fuelStops += found
+                    self.fuelLoadedUntil = to
+                } else {
+                    self.fuelRetryAt = Date().addingTimeInterval(120)
                 }
             }
         }
+    }
+
+    private func resetFuelStops() {
+        fuelTask?.cancel()
+        fuelTask = nil
+        fuelStops = []
+        fuelLoadedUntil = 0
+        fuelRetryAt = .distantPast
     }
 
     /** Eigene Markierungen (Blitzer, Baustelle, Gefahr) auf der Route — geht auch offline. */
@@ -2068,17 +2093,21 @@ final class AppModel {
 
         var ahead: [MotorwayAheadItem] = []
         var restStops: [RestStopAhead] = []
-        if speedLimits.peekSegment(at: current)?.motorway == true {
+        let segment = speedLimits.peekSegment(at: current)
+        if segment?.motorway == true {
             let traveled = tracker.traveled(current)
             if settings.restAreaPanel {
                 restStops = MotorwayInfo.upcomingRestStops(motorwayPois, traveled: traveled)
             }
             if settings.motorwayBar {
-                // Rastanlagen stehen dann unten rechts — oben nur Ausfahrten und Kreuze.
+                // Rastanlagen stehen dann links über dem Tempo — oben nur Ausfahrten und Kreuze.
                 let pois = settings.restAreaPanel ? motorwayPois.filter { $0.kind == .exit || $0.kind == .interchange } : motorwayPois
                 ahead = MotorwayInfo.upcoming(pois, traveled: traveled)
             }
             updateExitHint(current, tracker)
+        } else if segment != nil, settings.restAreaPanel {
+            // Straßenart bekannt und keine Autobahn: nächste Tankstelle.
+            restStops = nextFuelStop(tracker.traveled(current)).map { [$0] } ?? []
         }
         if ahead != motorwayAhead { motorwayAhead = ahead }
         if restStops != restStopsAhead { restStopsAhead = restStops }
@@ -2571,7 +2600,7 @@ final class AppModel {
 
     /** Zoomstufe, bei der [meters] vor dem Pfeil (bis zum oberen Rand) ins Bild passen. */
     private func zoomShowing(meters: Double, at point: LatLon) -> Double {
-        let room = Double(max(map.viewHeight * 0.5, 200))
+        let room = Double(max(max(map.viewHeight * 0.5, 200) - map.puckLift, 120))
         let metersPerPoint = max(meters, 60) / room
         let zoom = log2(cos(point.latitude * .pi / 180) * 2 * .pi * 6_378_137 / (512 * metersPerPoint))
         return zoom.isFinite ? min(max(zoom, 14), 18.5) : 16

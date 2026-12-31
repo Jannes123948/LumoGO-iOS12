@@ -274,6 +274,11 @@ final class NavBottomBar: HudPanel {
     private let shareButton = UIButton(type: .system)
     private let endButton = UIButton(type: .custom)
     private weak var model: AppModel?
+    /** Neues Widget-Design: Musikzeile über der Ankunft, Wetter links daneben. */
+    var onMusic: (() -> Void)?
+    var onWeather: (() -> Void)?
+    private let musicRow = BarMusicView()
+    private let weatherView = BarWeatherView()
     private let endTitle = " " + L("Beenden")
     private let endInsets = UIEdgeInsets(top: 10, left: 14, bottom: 10, right: 14)
     /** Wenig Breite (Navi-Spalte im Querformat): „Beenden“ nur als ✕, Texte einzeilig. */
@@ -309,9 +314,14 @@ final class NavBottomBar: HudPanel {
             label.minimumScaleFactor = 0.6
         }
         let texts = VStack([etaLabel, summaryLabel], spacing: 2)
-        let row = HStack([texts, Spacer(), searchButton, shareButton, endButton], spacing: 8)
-        content.addSubview(row)
-        row.pin(to: content, insets: UIEdgeInsets(top: 16, left: 16, bottom: 16, right: 16))
+        let row = HStack([weatherView, texts, Spacer(), searchButton, shareButton, endButton], spacing: 8)
+        musicRow.isHidden = true
+        musicRow.onOpen = { [weak self] in self?.onMusic?() }
+        weatherView.isHidden = true
+        weatherView.addTarget(self, action: #selector(weatherTapped), for: .touchUpInside)
+        let rows = VStack([musicRow, row], spacing: 10)
+        content.addSubview(rows)
+        rows.pin(to: content, insets: UIEdgeInsets(top: 16, left: 16, bottom: 16, right: 16))
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -332,7 +342,8 @@ final class NavBottomBar: HudPanel {
         let word = (etaLabel.text ?? "").split(separator: " ").map { width(String($0), etaFont) }.max() ?? 0
         let end = width(endTitle, endFont) + (endButton.image(for: .normal)?.size.width ?? 15) + endInsets.left + endInsets.right
         // Ränder 2 × 16, zwei runde Knöpfe je 42, vier Abstände je 8.
-        let needsCompact = word + end + 2 * 16 + 2 * 42 + 4 * 8 > bounds.width
+        let weather: CGFloat = weatherView.isHidden ? 0 : BarWeatherView.width + 8
+        let needsCompact = word + end + weather + 2 * 16 + 2 * 42 + 4 * 8 > bounds.width
         guard needsCompact != compact else { return }
         compact = needsCompact
         endButton.setTitle(compact ? nil : endTitle, for: .normal)
@@ -355,6 +366,15 @@ final class NavBottomBar: HudPanel {
             button.tintColor = text
             button.backgroundColor = text.withAlphaComponent(0.18)
         }
+    }
+
+    /** Neues Widget-Design: Wetter-Symbol und Musikzeile (nil = es läuft nichts, die Leiste bleibt flach). */
+    func updateWidgets(weather: RouteWeatherPoint?, showWeather: Bool, music: MusicNowPlaying?, settings: AppSettings) {
+        if weatherView.isHidden == showWeather { weatherView.isHidden = !showWeather }
+        if showWeather { weatherView.update(weather, color: settings.hudText) }
+        if let music = music { musicRow.update(music, color: settings.hudText) }
+        if musicRow.isHidden != (music == nil) { musicRow.isHidden = music == nil }
+        setNeedsLayout()
     }
 
     /** Neues Design: Griff oben, Hochwischen/Antippen öffnet das Aktionsfeld. */
@@ -398,6 +418,7 @@ final class NavBottomBar: HudPanel {
         if tap.location(in: self).y < 24 { onExpand?(nil) }
     }
 
+    @objc private func weatherTapped() { onWeather?() }
     @objc private func searchTapped() { model?.openAlongRoute() }
     @objc private func shareTapped() { model?.shareEta() }
     @objc private func endTapped() { model?.endNavigationByUser() }
@@ -864,22 +885,31 @@ final class FuelPriceView: UIView {
 }
 
 /**
- * Rastanlagen voraus (unten rechts, nur auf der Autobahn): je Anlage die Symbole wie auf dem blauen
- * Schild (Tanken, Laden, Essen, Café, WC, Parken), darunter Entfernung und Name; die nächste oben.
+ * Links über dem Tempo: auf der Autobahn je Rastanlage eine Bank, sonst eine Zapfsäule für die nächste
+ * Tankstelle — nur das kleine Schild und darunter die Entfernung, ohne Hintergrund-Balken (Nutzerwunsch).
+ * Das Nächste steht unten am Tempo, im Querformat links.
  */
-final class RestStopPanelView: PassThroughView {
+final class RestStopSignsView: PassThroughView {
     private let stack = UIStackView()
     private var signature = ""
-    /** Freie Höhe neben den Knöpfen (setzt MainViewController); passt nicht alles, entfallen die fernsten. */
+    /** Freie Höhe über dem Tempo (setzt MainViewController); passt nicht alles, entfallen die fernsten. */
     var availableHeight: CGFloat = .greatestFiniteMagnitude {
         didSet { if oldValue != availableHeight { applyLimit() } }
+    }
+    /** Nebeneinander (Querformat: wenig Höhe). */
+    var horizontal = false {
+        didSet {
+            guard oldValue != horizontal else { return }
+            stack.axis = horizontal ? .horizontal : .vertical
+            signature = ""
+        }
     }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         stack.axis = .vertical
         stack.spacing = 8
-        stack.alignment = .trailing
+        stack.alignment = .center
         addSubview(stack)
         stack.pin(to: self)
     }
@@ -887,55 +917,55 @@ final class RestStopPanelView: PassThroughView {
     required init?(coder: NSCoder) { fatalError() }
 
     func update(_ stops: [RestStopAhead], settings: AppSettings) {
-        let style = "\(settings.largeHud)|\(settings.hudText)|\(settings.hudBackground)|\(settings.hudOpacity)"
-        let key = stops.map { "\($0.id)|\($0.distanceText)|\($0.symbols)" }.joined(separator: ";") + style
+        let key = stops.map { "\($0.id)|\($0.distanceText)" }.joined(separator: ";") + "|\(settings.largeHud)|\(Theme.isDark)"
         guard key != signature else { return }
         signature = key
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        for stop in stops { stack.addArrangedSubview(card(stop, settings)) }
+        let ordered: [RestStopAhead] = horizontal ? stops : stops.reversed()
+        for stop in ordered { stack.addArrangedSubview(sign(stop, large: settings.largeHud)) }
         applyLimit()
     }
 
     private func applyLimit() {
+        // Vom Nächsten aus zählen: übereinander steht es unten, nebeneinander links.
+        let signs: [UIView] = horizontal ? stack.arrangedSubviews : stack.arrangedSubviews.reversed()
         var used: CGFloat = 0
-        for (index, card) in stack.arrangedSubviews.enumerated() {
-            let height = card.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height
-            used += height + (index > 0 ? stack.spacing : 0)
+        for (index, sign) in signs.enumerated() {
+            let height = sign.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height
+            if horizontal { used = height } else { used += height + (index > 0 ? stack.spacing : 0) }
             let hide = used > availableHeight
-            if card.isHidden != hide { card.isHidden = hide }
+            if sign.isHidden != hide { sign.isHidden = hide }
         }
     }
 
-    private func card(_ stop: RestStopAhead, _ settings: AppSettings) -> UIView {
-        let large = settings.largeHud
-        let text = settings.hudText
-        let panel = HudPanel(cornerRadius: 14)
-        panel.applyHud(settings)
-        let side: CGFloat = large ? 26 : 22
-        let icons = stop.symbols.prefix(5).map { name -> UIView in
-            let icon = UIImageView(image: Icon.image(name, size: side * 0.58, weight: .bold))
-            icon.tintColor = .white
-            icon.contentMode = .center
-            icon.backgroundColor = MotorwayBarView.signBlue
-            icon.layer.cornerRadius = 5
-            icon.clipsToBounds = true
-            icon.size(width: side, height: side)
-            return icon
+    private func sign(_ stop: RestStopAhead, large: Bool) -> UIView {
+        let side: CGFloat = large ? 38 : 34
+        let image: UIImage
+        switch stop.kind {
+        case .rest: image = BenchIcon.image(size: side * 0.66)
+        case .fuel: image = Icon.image("fuelpump.fill", size: side * 0.5, weight: .bold)
         }
-        let iconRow = HStack(Array(icons), spacing: 4)
-        let distance = makeLabel(stop.distanceText, font: Theme.system(large ? 18 : 15, .bold, monospaced: true), color: text)
-        distance.setContentHuggingPriority(.required, for: .horizontal)
+        let icon = UIImageView(image: image)
+        icon.tintColor = .white
+        icon.contentMode = .center
+        icon.backgroundColor = MotorwayBarView.signBlue
+        icon.layer.cornerRadius = 8
+        icon.layer.shadowColor = UIColor.black.cgColor
+        icon.layer.shadowOpacity = 0.3
+        icon.layer.shadowRadius = 2
+        icon.layer.shadowOffset = CGSize(width: 0, height: 1)
+        icon.size(width: side, height: side)
+        // Heller bzw. dunkler Rand statt Hintergrund, damit die Zahl auf der Karte lesbar bleibt.
+        let distance = makeLabel(stop.distanceText, font: Theme.system(large ? 15 : 13, .heavy, monospaced: true), color: Theme.label)
+        distance.layer.shadowColor = (Theme.isDark ? UIColor.black : UIColor.white).cgColor
+        distance.layer.shadowOpacity = 1
+        distance.layer.shadowRadius = 1.5
+        distance.layer.shadowOffset = .zero
         distance.setContentCompressionResistancePriority(.required, for: .horizontal)
-        let title = makeLabel(stop.title, font: Theme.system(large ? 14 : 12, .semibold), color: text.withAlphaComponent(0.85))
-        title.lineBreakMode = .byTruncatingTail
-        title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let textRow = HStack([distance, title], spacing: 6, alignment: .firstBaseline)
-        let column = VStack([iconRow, textRow], spacing: 5, alignment: .leading)
-        panel.content.addSubview(column)
-        column.pin(to: panel.content, insets: UIEdgeInsets(top: 8, left: 10, bottom: 8, right: 10))
-        panel.maxWidth(large ? 220 : 180)
-        panel.isAccessibilityElement = true
-        panel.accessibilityLabel = "\(stop.title), \(stop.distanceText)"
-        return panel
+        let column = VStack([icon, distance], spacing: 2, alignment: .center)
+        column.widthAnchor.constraint(greaterThanOrEqualToConstant: horizontal ? 44 : 60).isActive = true
+        column.isAccessibilityElement = true
+        column.accessibilityLabel = "\(stop.title), \(stop.distanceText)"
+        return column
     }
 }

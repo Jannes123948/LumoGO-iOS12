@@ -360,7 +360,7 @@ final class AppSettings {
     @Live var maneuverArrow: Bool { didSet { defaults.set(maneuverArrow, forKey: "maneuver_arrow") } }
     /** Auf der Autobahn: nächste Ausfahrten und Rastanlagen. */
     @Live var motorwayBar: Bool { didSet { defaults.set(motorwayBar, forKey: "motorway_bar") } }
-    /** Auf der Autobahn: nächste Rastanlagen mit Symbolen (Tanken, Essen, WC …) unten rechts. */
+    /** Schilder links über dem Tempo: Rastanlagen (Autobahn) bzw. nächste Tankstelle (übrige Straßen). */
     @Live var restAreaPanel: Bool { didSet { defaults.set(restAreaPanel, forKey: "rest_area_panel") } }
     /** Head-up-Anzeige gespiegelt (Spiegelung in der Windschutzscheibe). */
     @Live var headUpMirror: Bool { didSet { defaults.set(headUpMirror, forKey: "head_up_mirror") } }
@@ -493,6 +493,8 @@ final class AppSettings {
     @Live var optimizeStopsButton: Bool { didSet { defaults.set(optimizeStopsButton, forKey: "optimize_stops") } }
     /** „Neues Design (Beta)“: aufgeräumter Startbildschirm (Mehr-Knopf, kompaktes Routen-Panel). */
     @Live var newDesign: Bool { didSet { defaults.set(newDesign, forKey: "new_design") } }
+    /** „Neues Widget-Design (Beta)“: Musik und Wetter während der Navigation in der unteren Leiste statt oben. */
+    @Live var barWidgets: Bool { didSet { defaults.set(barWidgets, forKey: "bar_widgets") } }
     /** Jahreszeiten-Deko über der Karte (`Map/SeasonalDecor.swift`). */
     @Live var seasonalDecor: Bool { didSet { defaults.set(seasonalDecor, forKey: "seasonal_decor") } }
     /** Teile der Jahreszeiten-Deko: fallender Schnee & Co., Figur auf der Navi-Leiste, Logo im Jahreszeiten-Look. */
@@ -729,6 +731,7 @@ final class AppSettings {
         returnTripChip = defaults.object(forKey: "return_trip_chip") as? Bool ?? true
         optimizeStopsButton = defaults.object(forKey: "optimize_stops") as? Bool ?? true
         newDesign = defaults.object(forKey: "new_design") as? Bool ?? false
+        barWidgets = defaults.object(forKey: "bar_widgets") as? Bool ?? false
         seasonalDecor = defaults.object(forKey: "seasonal_decor") as? Bool ?? true
         seasonalParticles = defaults.object(forKey: "seasonal_particles") as? Bool ?? true
         seasonalMapParticles = defaults.object(forKey: "seasonal_map_particles") as? Bool ?? true
@@ -955,6 +958,7 @@ final class AppSettings {
         returnTripChip = true
         optimizeStopsButton = true
         newDesign = false
+        barWidgets = false
         seasonalDecor = true
         seasonalParticles = true
         seasonalMapParticles = true

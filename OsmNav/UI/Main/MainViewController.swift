@@ -100,14 +100,16 @@ final class MainViewController: UIViewController {
     // Neues Design in der Navigation: Aktionsfeld über der Navi-Leiste.
     private let navActions = NavActionsPanel()
     private var navActionsShown = false
+    /** So viel verdeckt das offene Aktionsfeld unten (0 = zu) → Pfeil und Straßenname rücken darüber. */
+    private var menuCover: CGFloat = 0
     /** Wird bei wenig Platz (kleine iPhones, offene Panels) von hinten nach vorn ausgeblendet. */
     private lazy var optionalButtons: [MapButton] = [favoritesButton, nearbyButton, offlineButton, markersButton, osmButton]
     private let topSpacer = Spacer()
     private var wantsWeatherButton = true
     private var wantsThreeDButton = true
     private var wantsHeadUpButton = false
-    private let restStopPanel = RestStopPanelView()
-    private lazy var bottomRow = HStack([leftColumn, Spacer(), restStopPanel, rightButtons], spacing: 8, alignment: .bottom)
+    private let restStopSigns = RestStopSignsView()
+    private lazy var bottomRow = HStack([leftColumn, Spacer(), rightButtons], spacing: 8, alignment: .bottom)
     private let compassButton = CompassButton()
     private lazy var weatherButton = MapButton(symbol: "cloud.sun.fill", accessibility: L("Wetter")) { [weak self] in self?.toggleWeatherPill() }
     private let weatherPill = WeatherPillView()
@@ -142,11 +144,12 @@ final class MainViewController: UIViewController {
     private var floatingRoadUnderPuck = false
     private var floatingRoadCenterY: CGFloat {
         floatingRoadUnderPuck
-            ? view.bounds.height * CGFloat(MapController.puckLowScreenFraction) + MapController.puckLabelOffset + 18
+            ? MapController.puckY(height: view.bounds.height, covered: menuCover) + MapController.puckLabelOffset + 18
             : view.bounds.height - view.safeAreaInsets.bottom - 8 - 24
     }
     private let toastLabel = UILabel()
     private let toastBox = UIView()
+    private lazy var toastBottom = toastBox.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -140)
 
     // Blätter
     private var activeSheet: ActiveSheet?
@@ -286,6 +289,7 @@ final class MainViewController: UIViewController {
         leftColumn.axis = .vertical
         leftColumn.spacing = 10
         leftColumn.alignment = .leading
+        leftColumn.addArrangedSubview(restStopSigns)
         leftColumn.addArrangedSubview(speedIndicator)
         leftColumn.addArrangedSubview(leftButtons)
 
@@ -312,6 +316,8 @@ final class MainViewController: UIViewController {
         notePickCard.onCancel = { [weak self] in self?.model.notePicking = false }
         notePickCard.onNext = { [weak self] in self?.askNoteText() }
         navActions.onAction = { [weak self] in self?.setNavActions(false) }
+        navBottomBar.onMusic = { [weak self] in self?.show(.music) }
+        navBottomBar.onWeather = { [weak self] in self?.show(.weather) }
         navBottomBar.onExpand = { [weak self] open in
             guard let self = self else { return }
             // Griff antippen (nil) = umschalten, Wischen = gezielt auf/zu.
@@ -342,7 +348,7 @@ final class MainViewController: UIViewController {
         // Alles, was nur zeitweise erscheint, startet unsichtbar — sonst stehen beim Start leere Balken da.
         for view in [demoBar, rescueBanner, weatherAheadRow, borderBanner, guideBanner, arrivalCard, journeyButton, wrongWayBanner, parkingBanner, rainRow, hud, miniPlayerRow, weatherPillRow, hazardRow, jamBanner, sunGlareRow, deadReckoningRow, motorwayRow, offlineRow, pickingRow,
                      etaBanner, roadRow, navBottomBar, routePanel, speedIndicator, carButton, compassButton,
-                     headUpButton, musicButton, restStopPanel, moreButton] {
+                     headUpButton, musicButton, restStopSigns, moreButton] {
             view.isHidden = true
         }
 
@@ -372,7 +378,7 @@ final class MainViewController: UIViewController {
         NSLayoutConstraint.activate([
             toastBox.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             toastBox.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -40),
-            toastBox.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -140),
+            toastBottom,
         ])
         toastBox.isHidden = true
     }
@@ -381,6 +387,7 @@ final class MainViewController: UIViewController {
         super.viewDidLayoutSubviews()
         if columnWidth.constant != navColumnWidth { columnWidth.constant = navColumnWidth }
         model.map.setLeftInset(landscapeInset)
+        updateMenuCover()
         model.map.layoutChanged()
         placeFloatingRoad()
         toastBox.layer.cornerRadius = toastBox.bounds.height / 2
@@ -415,15 +422,19 @@ final class MainViewController: UIViewController {
         navActions.isHidden = true
         sideRow.isHidden = false
         speedIndicator.sideBySide = on
+        // Rast- und Tanksymbole: im Hochformat über dem Tempo, im Querformat rechts daneben.
+        restStopSigns.horizontal = on
+        leftColumn.axis = on ? .horizontal : .vertical
+        leftColumn.alignment = on ? .bottom : .leading
+        leftColumn.removeArrangedSubview(restStopSigns)
+        leftColumn.insertArrangedSubview(restStopSigns, at: on ? 1 : 0)
         if on {
             for item in sideRows {
                 column.removeArrangedSubview(item)
                 sideColumn.addArrangedSubview(item)
             }
-            for item in [restStopPanel, rightButtons] {
-                bottomRow.removeArrangedSubview(item)
-                sideButtons.addArrangedSubview(item)
-            }
+            bottomRow.removeArrangedSubview(rightButtons)
+            sideButtons.addArrangedSubview(rightButtons)
             columnTrailing.isActive = false
             NSLayoutConstraint.activate(sideConstraints)
         } else {
@@ -431,14 +442,38 @@ final class MainViewController: UIViewController {
                 sideColumn.removeArrangedSubview(item)
                 column.insertArrangedSubview(item, at: index)
             }
-            for item in [restStopPanel, rightButtons] {
-                sideButtons.removeArrangedSubview(item)
-                bottomRow.addArrangedSubview(item)
-            }
+            sideButtons.removeArrangedSubview(rightButtons)
+            bottomRow.addArrangedSubview(rightButtons)
             NSLayoutConstraint.deactivate(sideConstraints)
             columnTrailing.isActive = true
         }
         sideColumn.isHidden = !on
+    }
+
+    /** „Neues Widget-Design“: Musik und Wetter sitzen während der Navigation in der unteren Leiste. */
+    private var widgetsInBar: Bool { settings.barWidgets && model.navigationActive }
+
+    /** Höhe von Aktionsfeld (und im Hochformat Leiste) samt Abständen und unterem Rand. */
+    private func updateMenuCover() {
+        var cover: CGFloat = 0
+        if navActionsShown {
+            let host = landscapeApplied ? sideColumn : column
+            let parts: [UIView] = landscapeApplied ? [navActions] : [navActions, navBottomBar]
+            for part in parts {
+                cover += 8 + part.systemLayoutSizeFitting(CGSize(width: host.bounds.width, height: 0),
+                                                          withHorizontalFittingPriority: .required,
+                                                          verticalFittingPriority: .fittingSizeLevel).height
+            }
+            cover += view.safeAreaInsets.bottom
+        } else if widgetsInBar, !landscapeApplied {
+            // Mit Musikzeile ist die Leiste höher: Der Straßenname unter dem Pfeil bleibt darüber.
+            cover = 8 + view.safeAreaInsets.bottom
+                + navBottomBar.systemLayoutSizeFitting(CGSize(width: column.bounds.width, height: 0),
+                                                       withHorizontalFittingPriority: .required,
+                                                       verticalFittingPriority: .fittingSizeLevel).height
+        }
+        menuCover = cover
+        model.map.setCovered(cover)
     }
 
     /** Straßenname: Mitte und Breite des freien Kartenbereichs, unter dem Pfeil bzw. am unteren Rand. */
@@ -493,16 +528,14 @@ final class MainViewController: UIViewController {
         let rowHeight = host.bounds.height - used
         let slot: CGFloat = 48 + leftButtons.spacing
 
-        // Rastanlagen unten rechts: so viele, wie in die Höhe passen.
-        // Im Querformat stehen sie über den Knöpfen — dort Platz für drei Knöpfe lassen.
-        restStopPanel.availableHeight = max(0, landscapeApplied ? rowHeight - 3 * slot : rowHeight)
-        var buttonHeight = rowHeight
-        if landscapeApplied, !restStopPanel.isHidden { buttonHeight -= height(restStopPanel) + sideButtons.spacing }
+        // Rast- und Tanksymbole links: so viele, wie über dem Tempo Platz haben (im Querformat daneben).
+        let speedHeight = speedIndicator.isHidden ? 0 : height(speedIndicator) + leftColumn.spacing
+        restStopSigns.availableHeight = landscapeApplied ? .greatestFiniteMagnitude : max(0, rowHeight - speedHeight)
 
         // Rechts: Kompass + Standort immer, dann HUD (Navigation), 3D, zuletzt Wetter.
         let rightEssentials: [UIView] = [compassButton, moreButton, journeyButton, locateButton]
         let rightFixed = rightEssentials.filter { !$0.isHidden }.count
-        var rightRoom = Int(((buttonHeight + rightButtons.spacing) / slot).rounded(.down)) - rightFixed
+        var rightRoom = Int(((rowHeight + rightButtons.spacing) / slot).rounded(.down)) - rightFixed
         let showHeadUp = wantsHeadUpButton && rightRoom > 0
         if showHeadUp { rightRoom -= 1 }
         if headUpButton.isHidden == showHeadUp { headUpButton.isHidden = !showHeadUp }
@@ -702,24 +735,32 @@ final class MainViewController: UIViewController {
 
         compassButton.setHidden(!showCompass, animated: true)
         compassButton.set(direction: model.mapDirection, northUp: model.northUpNavigation)
-        wantsWeatherButton = settings.weatherButton && !compactDesign
+        let inBar = widgetsInBar
+        // Mit Musikzeile ist die Leiste höher.
+        toastBottom.constant = inBar ? -165 : -140
+        wantsWeatherButton = settings.weatherButton && !compactDesign && !navActionsShown && !inBar
         wantsThreeDButton = settings.mapEngine.supports3D
-        wantsHeadUpButton = nav
-        wantsMusicButton = settings.musicButton && !compactDesign
+        // Offenes Aktionsfeld: HUD, Musik und Wetter stehen dort, rechts bleibt die Karte frei.
+        wantsHeadUpButton = nav && !navActionsShown
+        // Neues Widget-Design: beides sitzt in der Leiste. Im klassischen Design (ohne Aktionsfeld) bleibt der
+        // Musik-Knopf, sonst ließe sich unterwegs keine Musik starten.
+        wantsMusicButton = settings.musicButton && !compactDesign && !navActionsShown && !(inBar && settings.newDesign)
         if miniPlayerShown, !settings.musicButton { miniPlayerShown = false }
         if miniPlayerShown {
             miniPlayer.update(MusicControl.shared.nowPlaying, skipSeconds: settings.musicSkipSeconds,
                               access: MusicControl.shared.accessStatus)
         }
-        if miniPlayerRow.isHidden == miniPlayerShown { miniPlayerRow.setVisible(miniPlayerShown) }
+        let showMiniPlayer = miniPlayerShown && !inBar
+        if miniPlayerRow.isHidden == showMiniPlayer { miniPlayerRow.setVisible(showMiniPlayer) }
         if weatherPillShown, !settings.weatherButton { weatherPillShown = false }
-        if weatherPillShown { updateWeatherPill() }
-        if weatherPillRow.isHidden == weatherPillShown { weatherPillRow.setVisible(weatherPillShown) }
+        if weatherPillShown || inBar && settings.weatherButton { updateWeatherPill() }
+        let showWeatherPill = weatherPillShown && !inBar
+        if weatherPillRow.isHidden == showWeatherPill { weatherPillRow.setVisible(showWeatherPill) }
         if nav, !model.restStopsAhead.isEmpty {
-            restStopPanel.update(model.restStopsAhead, settings: settings)
-            restStopPanel.setHidden(false, animated: true)
+            restStopSigns.update(model.restStopsAhead, settings: settings)
+            restStopSigns.setHidden(false, animated: true)
         } else {
-            restStopPanel.setHidden(true, animated: true)
+            restStopSigns.setHidden(true, animated: true)
         }
         threeDButton.set(symbol: nil, text: model.is3DEnabled ? "2D" : "3D")
         locateButton.isHidden = model.followEnabled
@@ -738,7 +779,14 @@ final class MainViewController: UIViewController {
             roadRow.setVisible(false)
         }
         navBottomBar.isHidden = !nav
-        if nav { navBottomBar.update(model, settings) }
+        if nav {
+            navBottomBar.update(model, settings)
+            // Nicht mitten in der Fahrt nach dem Zugriff fragen (das macht der Schalter bzw. der große Player).
+            let showMusic = inBar && settings.musicButton && MusicControl.shared.accessStatus == .authorized
+            if showMusic { MusicControl.shared.startObserving() }
+            navBottomBar.updateWidgets(weather: weatherNow?.now, showWeather: inBar && settings.weatherButton,
+                                       music: showMusic ? MusicControl.shared.nowPlaying : nil, settings: settings)
+        }
         navBottomBar.setGrip(nav && settings.newDesign, color: settings.hudText)
         if !(nav && settings.newDesign), navActionsShown { setNavActions(false) }
         routePanel.isHidden = nav || model.waypoints.isEmpty || picking
@@ -776,8 +824,8 @@ final class MainViewController: UIViewController {
 
     private func updateFloating(nav: Bool) {
         var name: String?
-        // Offenes Aktionsfeld im Querformat: Name ausblenden, er läge sonst darüber.
-        if nav, roadNameUnderPuck || landscapeApplied, !(landscapeApplied && navActionsShown), let road = model.hud.roadName {
+        // Offenes Aktionsfeld im Querformat: Name nur unter dem Pfeil (rückt mit nach oben), am Rand läge er darüber.
+        if nav, roadNameUnderPuck || landscapeApplied && !navActionsShown, let road = model.hud.roadName {
             name = road
             floatingRoadUnderPuck = roadNameUnderPuck
         } else if let road = freeRoadName {
@@ -858,15 +906,14 @@ final class MainViewController: UIViewController {
     /** Aktionsfeld über der Navi-Leiste (neues Design) auf- oder zuklappen. */
     private func setNavActions(_ open: Bool) {
         if open {
-            navActions.set(report: navReportActions(), more: navMoreActions(), settings: settings, landscape: landscapeApplied)
+            navActions.set(report: navReportActions(), more: navMoreActions(), settings: settings)
         }
         navActionsShown = open
         navActions.setHidden(!open, animated: true)
-        // Querformat: Das Feld braucht die ganze Höhe rechts, die Knöpfe weichen solange.
-        if landscapeApplied {
-            sideRow.isHidden = open
-            updateFloating(nav: model.navigationActive)
-        }
+        // Querformat: Die Knöpfe weichen solange, damit über dem Feld Karte frei bleibt.
+        if landscapeApplied { sideRow.isHidden = open }
+        // Knöpfe rechts, Pfeil und Straßenname an die neue freie Fläche anpassen.
+        refresh()
     }
 
     private func navReportActions() -> [NavActionsPanel.Action] {
@@ -876,12 +923,12 @@ final class MainViewController: UIViewController {
             NavActionsPanel.Action(title: L("Blitzer"), symbol: "camera.fill", tint: Theme.red) { [weak self] in _ = self?.model.addMarker(.speedCamera) },
             NavActionsPanel.Action(title: L("Baustelle"), symbol: "hammer.fill", tint: SysColor.orange) { [weak self] in _ = self?.model.addMarker(.roadworks) },
             NavActionsPanel.Action(title: L("Gefahr"), symbol: "exclamationmark.triangle.fill", tint: SysColor.yellow) { [weak self] in _ = self?.model.addMarker(.danger) },
-            NavActionsPanel.Action(title: L("Kartenfehler merken"), symbol: "exclamationmark.bubble.fill", tint: SysColor.teal) { [weak self] in
+            NavActionsPanel.Action(title: L("Kartenfehler"), spoken: L("Kartenfehler merken"), symbol: "exclamationmark.bubble.fill", tint: SysColor.teal) { [weak self] in
                 _ = self?.model.addMarker(.note, note: L("Kartenfehler – später melden"))
             },
         ]
         if settings.osmSpeedFix, model.speedLimit != nil {
-            list.append(NavActionsPanel.Action(title: L("Tempolimit falsch"), symbol: "gauge.medium", tint: Theme.red) { [weak self] in
+            list.append(NavActionsPanel.Action(title: L("Tempolimit"), spoken: L("Tempolimit falsch"), symbol: "gauge.medium", tint: Theme.red) { [weak self] in
                 self?.model.speedSignTapped()
             })
         }
@@ -890,8 +937,6 @@ final class MainViewController: UIViewController {
 
     private func navMoreActions() -> [NavActionsPanel.Action] {
         var list = [
-            NavActionsPanel.Action(title: L("Auf der Route"), symbol: "magnifyingglass", tint: SysColor.blue) { [weak self] in self?.model.openAlongRoute() },
-            NavActionsPanel.Action(title: L("Ankunft teilen"), symbol: "square.and.arrow.up", tint: SysColor.blue) { [weak self] in self?.model.shareEta() },
             NavActionsPanel.Action(title: settings.voiceEnabled ? L("Ansagen aus") : L("Ansagen an"),
                                    symbol: settings.voiceEnabled ? "speaker.slash.fill" : "speaker.wave.2.fill", tint: SysColor.purple) { [weak self] in
                 guard let self = self else { return }
@@ -902,7 +947,7 @@ final class MainViewController: UIViewController {
         if settings.musicButton {
             list.append(NavActionsPanel.Action(title: L("Musik"), symbol: "music.note", tint: SysColor.pink) { [weak self] in self?.toggleMiniPlayer() })
         }
-        if settings.weatherButton {
+        if settings.weatherButton, !settings.barWidgets {
             list.append(NavActionsPanel.Action(title: L("Wetter"), symbol: "cloud.sun.fill", tint: SysColor.cyan) { [weak self] in self?.toggleWeatherPill() })
         }
         if settings.travelGuide {
@@ -961,6 +1006,8 @@ final class MainViewController: UIViewController {
 
     /** Musik-Knopf: Mini-Player unter der Navigationsleiste ein-/ausblenden (Route bleibt sichtbar). */
     private func toggleMiniPlayer() {
+        // Neues Widget-Design: Die Musik steht in der Leiste, der Knopf öffnet gleich den großen Player.
+        if widgetsInBar { show(.music); return }
         miniPlayerShown.toggle()
         if miniPlayerShown {
             miniPlayer.onOpen = { [weak self] in self?.show(.music) }

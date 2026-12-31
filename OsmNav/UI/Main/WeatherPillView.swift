@@ -74,3 +74,40 @@ final class WeatherPillView: CardView {
         detailLabel.textColor = Theme.secondaryLabel
     }
 }
+
+/** Wetter in der Navi-Leiste (Neues Widget-Design): Symbol, darunter die Temperatur; Tippen öffnet das Wetter-Blatt. */
+final class BarWeatherView: UIControl {
+    static let width: CGFloat = 42
+
+    private let icon = UIImageView()
+    private let label = makeLabel(font: Theme.font(.subheadline, .bold))
+
+    init() {
+        super.init(frame: .zero)
+        icon.contentMode = .center
+        icon.size(height: 26)
+        label.textAlignment = .center
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.7
+        let stack = VStack([icon, label], spacing: 2)
+        // Der ganze Bereich ist der Knopf.
+        stack.isUserInteractionEnabled = false
+        addSubview(stack)
+        stack.pin(to: self)
+        size(width: Self.width)
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    /** nil = noch kein Wetter geladen: blasse Wolke und „–“. */
+    func update(_ now: RouteWeatherPoint?, color: UIColor) {
+        icon.image = Icon.image(WeatherCode.symbol(now?.weatherCode ?? 3), size: 23, weight: .semibold)
+        icon.tintColor = color
+        icon.alpha = now == nil ? 0.5 : 1
+        label.textColor = color
+        label.text = now.map { "\(Int($0.temperature.rounded()))°" } ?? "–"
+        accessibilityLabel = now.map { "\(L("Wetter")), \(Int($0.temperature.rounded()))°, \(WeatherCode.text($0.weatherCode))" } ?? L("Wetter")
+    }
+}
