@@ -295,8 +295,15 @@ final class MiniPlayerView: CardView {
         }
         let texts = VStack([titleLabel, artistLabel], spacing: 0, alignment: .fill)
         let info = HStack([cover, texts], spacing: 8)
-        info.isUserInteractionEnabled = true
-        info.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(openTapped)))
+        // Eigene Tippfläche: `HStack` lässt Berührungen neben Knöpfen durch (PassThroughStackView).
+        info.isUserInteractionEnabled = false
+        let openArea = UIControl()
+        openArea.addSubview(info)
+        info.pin(to: openArea)
+        openArea.addTarget(self, action: #selector(openTapped), for: .touchUpInside)
+        openArea.isAccessibilityElement = true
+        openArea.accessibilityTraits = .button
+        openArea.accessibilityLabel = L("Musik")
 
         for (button, symbol, size) in [(backButton, "gobackward", CGFloat(17)), (playButton, "play.fill", 22),
                                        (forwardButton, "goforward", 17), (nextButton, "forward.end.fill", 17),
@@ -312,7 +319,7 @@ final class MiniPlayerView: CardView {
         nextButton.addTarget(self, action: #selector(nextTapped), for: .touchUpInside)
         menuButton.addTarget(self, action: #selector(menuTapped), for: .touchUpInside)
 
-        let row = HStack([info, backButton, playButton, forwardButton, nextButton, menuButton], spacing: 0)
+        let row = HStack([openArea, backButton, playButton, forwardButton, nextButton, menuButton], spacing: 0)
         content.addSubview(row)
         row.pin(to: content, insets: UIEdgeInsets(top: 4, left: 7, bottom: 4, right: 8))
     }
