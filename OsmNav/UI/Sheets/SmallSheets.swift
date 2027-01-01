@@ -89,11 +89,16 @@ final class MarkersViewController: FormViewController, SheetSizing {
 
 // MARK: - Mein Auto
 
-/** „Mein Auto“: wo es steht, seit wann, Notiz, Parkzeit-Erinnerung, zu Fuß hinführen. */
+/** „Mein Auto“: wo es steht, seit wann, Notiz, Parkuhr, zu Fuß hinführen. */
 final class ParkingViewController: FormViewController, SheetSizing {
     private let model: AppModel
     private var note = ""
-    private static let reminderOptions = [15, 30, 60, 90, 120, 180, 240]
+    private var usesDisc = false
+    private var maxMinutes = 120
+    private var paidUntil = ParkingTimer.suggestion()
+    private var timePickerOpen = false
+    /** Hält die Restzeit der Parkuhr aktuell. */
+    private var ticker: Timer?
     var preferredDetents: [SheetDetent] { [.medium, .large] }
 
     init(model: AppModel) {
@@ -109,8 +114,18 @@ final class ParkingViewController: FormViewController, SheetSizing {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        ticker?.invalidate()
+        ticker = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
+            if self?.model.parkedCar?.expires != nil { self?.reload() }
+        }
+    }
+
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        ticker?.invalidate()
+        ticker = nil
         if model.parkedCar != nil { model.setParkingNote(note) }
     }
 
@@ -134,8 +149,66 @@ final class ParkingViewController: FormViewController, SheetSizing {
         return L("%@ Luftlinie · ca. %lld min zu Fuß", FormatUtils.formatDistance(meters), minutes)
     }
 
-    private static func optionLabel(_ minutes: Int) -> String {
-        minutes < 60 ? L("in %lld min", minutes) : minutes % 60 == 0 ? L("in %lld h", minutes / 60) : L("in %lld h %lld min", minutes / 60, minutes % 60)
+    /** Parkuhr: läuft sie, Restzeit und Ausschalten, sonst Parkschein oder Parkscheibe stellen. */
+    private func timerSection(_ car: ParkedCar) -> FormSection {
+        var rows: [FormRow] = []
+        if let expires = car.expires {
+            let status = FormRow.custom(id: "timerStatus", make: { ParkingTimerStatusView() },
+                                        update: { ($0 as? ParkingTimerStatusView)?.update(car, expires: expires) })
+            status.trailingKey = ParkingTimerStatusView.detailText(car, expires: expires)
+            rows.append(status)
+            if car.disc == nil {
+                rows.append(FormRow.button(L("30 Minuten verlängern")) { [weak self] in
+                    self?.model.setParkingTimer(expires: max(expires, Date()).addingTimeInterval(1800))
+                })
+            }
+            rows.append(FormRow.button(L("Parkuhr ausschalten"), role: .destructive) { [weak self] in self?.model.setParkingTimer(expires: nil) })
+        } else {
+            rows.append(FormRow.segmented([L("Parkschein"), L("Parkscheibe")], id: "timerKind",
+                                          selection: Bind(get: { [weak self] in self?.usesDisc == true ? 1 : 0 }, set: { [weak self] kind in
+                                              self?.usesDisc = kind == 1
+                                              self?.reload()
+                                          })))
+            let disc = ParkingTimer.discTime(parkedAt: car.date)
+            let discEnd = disc.addingTimeInterval(Double(maxMinutes) * 60)
+            if usesDisc {
+                rows.append(FormRow.picker(L("Höchstparkdauer"), options: ParkingTimer.durations.map { (FormatUtils.formatDuration(Double($0) * 60), $0) },
+                                           selection: Bind(get: { [weak self] in self?.maxMinutes ?? 120 }, set: { [weak self] minutes in
+                                               self?.maxMinutes = minutes
+                                               self?.reload()
+                                           })))
+                rows.append(FormRow.plain(L("Parkscheibe stellen auf"), value: Fmt.time(disc)))
+                rows.append(FormRow.plain(L("Parken bis"), value: Fmt.smart(discEnd)))
+            } else {
+                rows.append(FormRow.button(L("Bezahlt bis"), id: "paidUntil", role: .plain, value: Fmt.time(paidUntil)) { [weak self] in
+                    self?.timePickerOpen.toggle()
+                    self?.reload()
+                })
+                if timePickerOpen {
+                    rows.append(FormRow.custom(id: "paidUntilPicker", make: { [weak self] in
+                        let picker = UIDatePicker()
+                        picker.datePickerMode = .time
+                        picker.date = self?.paidUntil ?? Date()
+                        if #available(iOS 13.4, *) { picker.preferredDatePickerStyle = .wheels }
+                        picker.addAction(for: .valueChanged) {
+                            self?.paidUntil = picker.date
+                            self?.reload()
+                        }
+                        return picker
+                    }))
+                }
+            }
+            rows.append(FormRow.button(L("Parkuhr starten")) { [weak self] in
+                guard let self = self else { return }
+                self.timePickerOpen = false
+                if self.usesDisc {
+                    self.model.setParkingTimer(expires: discEnd, disc: disc)
+                } else {
+                    self.model.setParkingTimer(expires: ParkingTimer.next(self.paidUntil))
+                }
+            }.labelIcon("timer").disabled(usesDisc && discEnd <= Date()))
+        }
+        return FormSection(id: "timer", header: L("Parkuhr"), footer: L("LumoGo erinnert dich rechtzeitig zum Losgehen und noch einmal, wenn die Parkzeit abläuft. Der Fußweg zählt von dort, wo LumoGo zuletzt offen war. Die Parkscheibe wird nach deutscher Regel auf die nächste halbe Stunde gestellt."), rows)
     }
 
     override func makeSections() -> [FormSection] {
@@ -172,15 +245,6 @@ final class ParkingViewController: FormViewController, SheetSizing {
             FilledButton(L("Zu Fuß hinführen"), icon: "figure.walk", large: true, font: Theme.font(.headline)) { self?.model.walkToCar() }
         }, update: { ($0 as? FilledButton)?.refresh() })
 
-        var options: [(String, Int)] = [(L("Aus"), 0)]
-        if let reminder = car.reminder { options.append((L("um %@", Fmt.time(reminder)), -1)) }
-        options += Self.reminderOptions.map { (Self.optionLabel($0), $0) }
-        let reminder = FormRow.picker(L("Parkzeit-Erinnerung"), icon: FormIcon("timer", SysColor.orange), options: options,
-                                      selection: Bind(get: { car.reminder.map { _ in -1 } ?? 0 }, set: { [weak self] minutes in
-                                          // -1 = die schon gesetzte Erinnerung, nichts ändern.
-                                          if minutes != -1 { self?.model.setParkingReminder(minutes: minutes > 0 ? minutes : nil) }
-                                      }))
-
         return [
             FormSection(id: "car", [header]),
             FormSection(id: "actions", [walk, FormRow.button(L("Auf der Karte zeigen")) { [weak self] in self?.model.showParkedCar() }.labelIcon("map")]),
@@ -188,7 +252,7 @@ final class ParkingViewController: FormViewController, SheetSizing {
                 FormRow.textField(L("z. B. Parkdeck 3, Platz 112"), id: "noteField",
                                   text: Bind(get: { [weak self] in self?.note ?? "" }, set: { [weak self] in self?.note = $0 })),
             ]),
-            FormSection(id: "reminder", footer: L("Eine Mitteilung erinnert dich, wenn der Parkschein abläuft."), [reminder]),
+            timerSection(car),
             FormSection(id: "manage", footer: L("Der Parkplatz wird automatisch gemerkt, wenn du mit dem Auto am Ziel ankommst (oder die Navigation kurz davor beendest). Fährst du am Auto los, wird er wieder vergessen."), [
                 FormRow.button(L("Hier geparkt (aktueller Standort)")) { [weak self] in self?.model.rememberParkingHere() },
                 FormRow.button(L("Parkplatz vergessen"), role: .destructive) { [weak self] in

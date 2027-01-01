@@ -287,6 +287,7 @@ final class AppModel {
 
     // Parken
     @Live private(set) var parkedCar: ParkedCar?
+    private var parkingTimerUpdatedAt = Date.distantPast
     /** Läuft gerade „Zu Fuß zum Auto“: Profil vorher (wird danach zurückgesetzt). */
     private var profileBeforeWalk: RoutingProfile?
     /** Während der Navigation geteilter Ort — wird danach übernommen. */
@@ -1427,6 +1428,7 @@ final class AppModel {
         lastLocation = loc
         let raw = LatLon(loc.coordinate)
         if !synthetic { updateWrongWay(loc, raw) }
+        if !synthetic, loc.horizontalAccuracy <= 100 { updateParkingTimer() }
 
         // "Auf die Straße setzen": während der Navigation auf die Route projizieren, sonst über
         // OSRMs nearest-Dienst. Für Re-Routing bleibt die rohe Position maßgeblich.
@@ -2437,8 +2439,8 @@ final class AppModel {
 
     // MARK: - Sprachausgabe
 
-    /** [clips] = dieselbe Ansage aus aufgenommenen Bausteinen (eigene Stimme); fehlt einer, spricht die normale Stimme. */
-    private func say(_ text: String, interrupt: Bool = false, force: Bool = false, clips: [String]? = nil) {
+    /** [voice] = andere Stimme als die der Navi-Ansagen. [clips] = dieselbe Ansage aus aufgenommenen Bausteinen (eigene Stimme); fehlt einer, spricht die normale Stimme. */
+    private func say(_ text: String, interrupt: Bool = false, force: Bool = false, voice: String = "", clips: [String]? = nil) {
         guard settings.voiceEnabled || force else { return }
         if demoDrive != nil, !settings.demoDriveVoice, !force { return }
         if settings.customVoice, let clips, let urls = CustomVoiceStore.urls(clips) {
@@ -2448,7 +2450,7 @@ final class AppModel {
         }
         speech.speak(
             SpeechService.polished(text),
-            voiceIdentifier: settings.voiceIdentifier.isEmpty ? nil : settings.voiceIdentifier,
+            voiceIdentifier: [voice, settings.voiceIdentifier].first { !$0.isEmpty },
             rate: settings.speechRate,
             volume: settings.speechVolume * (force ? 1 : speedVolumeFactor),
             duckOthers: settings.duckMusic,
@@ -3246,6 +3248,8 @@ final class AppModel {
                 car.address = address
                 car.note = self.parkedCar?.note
                 car.reminder = self.parkedCar?.reminder
+                car.expires = self.parkedCar?.expires
+                car.disc = self.parkedCar?.disc
                 self.parkedCar = car
                 ParkingStore.save(car)
             }
@@ -3276,27 +3280,52 @@ final class AppModel {
         ParkingStore.save(car)
     }
 
-    /** Parkzeit-Erinnerung in [minutes] Minuten; nil = keine. */
-    func setParkingReminder(minutes: Int?) {
+    /** Parkuhr bis [expires] stellen, nil = aus; [disc] = Einstellung der Parkscheibe (nil = Parkschein). */
+    func setParkingTimer(expires: Date?, disc: Date? = nil) {
         guard var car = parkedCar else { return }
         ParkingStore.cancelReminder()
-        car.reminder = minutes.map { Date().addingTimeInterval(Double($0) * 60) }
+        car.expires = expires
+        car.disc = expires == nil ? nil : disc
+        car.reminder = expires.map { ParkingTimer.leaveTime(expires: $0, walkMinutes: walkMinutesToCar) }
         parkedCar = car
         ParkingStore.save(car)
-        guard let date = car.reminder else { return }
+        scheduleParkingTimer()
+    }
+
+    /** Fußweg zum Auto in Minuten; nil = nicht einrechnen (Schalter aus, Standort unbekannt, am Auto, zu weit). */
+    var walkMinutesToCar: Int? {
+        guard settings.parkingTimerWalk, demoDrive == nil, let car = parkedCar, let position = currentPosition else { return nil }
+        return ParkingTimer.walkMinutes(meters: GeoUtils.distanceMeters(position, car.point))
+    }
+
+    private func scheduleParkingTimer() {
+        guard let car = parkedCar, let expires = car.expires, let leave = car.reminder else { return }
+        let walk = walkMinutesToCar
         let address = car.address
         Job.run { [weak self] in
-            guard !ParkingStore.scheduleReminder(at: date, address: address) else { return }
-            onMain {
-                guard let self else { return }
-                self.showToast(L("Mitteilungen sind für LumoGo aus — in den iPhone-Einstellungen erlauben."))
-                if var current = self.parkedCar {
-                    current.reminder = nil
-                    self.parkedCar = current
-                    ParkingStore.save(current)
-                }
-            }
+            let allowed = ParkingStore.scheduleTimer(expires: expires, leave: leave, walkMinutes: walk, address: address)
+            onMain { self?.parkingTimerScheduled(allowed) }
         }
+    }
+
+    private func parkingTimerScheduled(_ allowed: Bool) {
+        // In der Zwischenzeit ausgeschaltet oder weggefahren.
+        guard parkedCar?.expires != nil else { return ParkingStore.cancelReminder() }
+        // Die Parkuhr läuft trotzdem weiter, nur ohne Mitteilung.
+        if !allowed { showToast(L("Mitteilungen sind für LumoGo aus — in den iPhone-Einstellungen erlauben.")) }
+    }
+
+    /** Neuer Standort: Ist der Fußweg länger oder kürzer geworden, rückt die Losgehzeit mit — bis sie erreicht ist. */
+    private func updateParkingTimer() {
+        guard var car = parkedCar, let expires = car.expires, let reminder = car.reminder, reminder > Date(), expires > Date(),
+              Date().timeIntervalSince(parkingTimerUpdatedAt) > 30 else { return }
+        parkingTimerUpdatedAt = Date()
+        let leave = max(ParkingTimer.leaveTime(expires: expires, walkMinutes: walkMinutesToCar), Date())
+        guard abs(leave.timeIntervalSince(reminder)) >= 120 else { return }
+        car.reminder = leave
+        parkedCar = car
+        ParkingStore.save(car)
+        scheduleParkingTimer()
     }
 
     func showParkedCar() {
@@ -3603,7 +3632,12 @@ final class AppModel {
     /** Vorlesen, woher das Kennzeichen kommt. */
     func speakPlate(_ text: String) {
         guard settings.plateVoice else { return }
-        say(text, force: true)
+        say(text, force: true, voice: settings.plateVoiceIdentifier)
+    }
+
+    /** Hörprobe der Stimme im Kennzeichen-Spiel. */
+    func previewPlateVoice() {
+        say("München, \(Region(id: "DE-BY").name)", interrupt: true, force: true, voice: settings.plateVoiceIdentifier)
     }
 }
 

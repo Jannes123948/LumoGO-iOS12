@@ -655,6 +655,10 @@ final class SettingsViewController: SettingsPage {
                 FormSection(id: "parking", header: L("Parken"), footer: L("Kommst du mit dem Auto am Ziel an (oder beendest die Navigation kurz davor), merkt sich LumoGo, wo es steht: Auto-Symbol auf der Karte und Auto-Knopf links — mit Adresse, Notiz, Parkzeit-Erinnerung und „Zu Fuß hinführen“."), [
                     page.toggle(L("Parkplatz merken"), "car.fill", SysColor.blue, \.parkingMemory),
                 ]),
+                FormSection(id: "parkingTimer", header: L("Parkuhr"), footer: L("Die Parkuhr stellst du im Blatt „Mein Auto“: mit Parkschein oder Parkscheibe. Mit Fußweg erinnert LumoGo umso früher, je weiter du vom Auto weg bist."), [
+                    page.toggle(L("Fußweg zum Auto einrechnen"), "figure.walk", SysColor.green, \.parkingTimerWalk),
+                    page.toggle(L("Restzeit auf der Karte"), "timer", SysColor.orange, \.parkingTimerOnMap),
+                ]),
                 FormSection(id: "destinationParking", footer: L("Etwa 1,5 km vor dem Ziel schlägt LumoGo Parkplätze und Parkhäuser in Laufweite vor. Nimmst du einen an, führt die Navigation dorthin und danach zu Fuß weiter. Freie Plätze und Preise sind nicht bekannt (OpenStreetMap, nur online)."), [
                     page.toggle(L("Parken am Ziel vorschlagen"), "parkingsign.circle.fill", SysColor.blue, \.destinationParking),
                 ]),

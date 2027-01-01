@@ -10,8 +10,12 @@ struct ParkedCar: Codable, Equatable {
     var address: String?
     /** Eigene Notiz („Parkdeck 3, Platz 112“). */
     var note: String?
-    /** Parkzeit-Erinnerung, nil = keine. */
+    /** Parkuhr: Losgehzeit (Mitteilung), nil = Parkuhr aus. */
     var reminder: Date?
+    /** Parkuhr: Ende der Parkzeit. */
+    var expires: Date?
+    /** Einstellung der Parkscheibe; nil = Parkschein. */
+    var disc: Date?
 
     var point: LatLon { LatLon(lat, lon) }
 }
@@ -20,10 +24,14 @@ struct ParkedCar: Codable, Equatable {
 enum ParkingStore {
     private static let key = "osmnav_parked_car"
     private static let reminderId = "lumogo.parking.reminder"
+    private static let expiredId = "lumogo.parking.expired"
 
     static func load() -> ParkedCar? {
         guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
-        return try? JSONDecoder().decode(ParkedCar.self, from: data)
+        var car = try? JSONDecoder().decode(ParkedCar.self, from: data)
+        // Bis 0.24 gab es nur eine Erinnerung zum Ablauf.
+        if car?.expires == nil, let reminder = car?.reminder, reminder > Date() { car?.expires = reminder }
+        return car
     }
 
     static func save(_ car: ParkedCar) {
@@ -59,25 +67,42 @@ enum ParkingStore {
                                                          address: $0.address, note: $0.note, reminder: $0.reminder) })
     }
 
-    /** Erinnerung zum Zeitpunkt [date]; false = Mitteilungen nicht erlaubt. Blockiert — nur im Hintergrund. */
-    static func scheduleReminder(at date: Date, address: String?) -> Bool {
+    /**
+     * Parkuhr: Mitteilung zum Losgehen ([leave], entfällt wenn längst vorbei) und zum Ablauf; ersetzt die vorigen.
+     * false = Mitteilungen nicht erlaubt. Blockiert — nur im Hintergrund.
+     */
+    static func scheduleTimer(expires: Date, leave: Date, walkMinutes: Int?, address: String?) -> Bool {
         let center = UNUserNotificationCenter.current()
         let granted: Bool = awaitCallback { done in
             center.requestAuthorization(options: [.alert, .sound]) { granted, _ in done(granted) }
         }
         guard granted else { return false }
-        center.removePendingNotificationRequests(withIdentifiers: [reminderId])
-        let content = UNMutableNotificationContent()
-        content.title = L("Parkzeit läuft ab")
-        content.body = address.map { L("Dein Auto steht: %@", "\($0)") } ?? L("Zeit, zum Auto zurückzugehen.")
-        content.sound = .default
-        let seconds = max(date.timeIntervalSinceNow, 1)
-        let request = UNNotificationRequest(identifier: reminderId, content: content,
-                                            trigger: UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false))
-        return awaitCallback { done in center.add(request) { error in done(error == nil) } }
+        center.removePendingNotificationRequests(withIdentifiers: [reminderId, expiredId])
+
+        func add(_ id: String, at date: Date, title: String, body: [String?]) -> Bool {
+            let content = UNMutableNotificationContent()
+            content.title = title
+            content.body = body.compactMap { $0 }.joined(separator: " ")
+            content.sound = .default
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(date.timeIntervalSinceNow, 1), repeats: false)
+            let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)
+            return awaitCallback { done in center.add(request) { error in done(error == nil) } }
+        }
+
+        let place = address.map { L("Dein Auto steht: %@", $0) }
+        var done = true
+        if leave.timeIntervalSinceNow > -10 {
+            done = add(reminderId, at: leave, title: L("Zeit, zum Auto zurückzugehen."),
+                       body: [L("Die Parkzeit endet um %@.", Fmt.time(expires)), walkMinutes.map { L("Fußweg etwa %lld min.", $0) }, place])
+        }
+        if expires.timeIntervalSinceNow > 0 {
+            let added = add(expiredId, at: expires, title: L("Parkzeit abgelaufen"), body: [place])
+            done = done && added
+        }
+        return done
     }
 
     static func cancelReminder() {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [reminderId])
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [reminderId, expiredId])
     }
 }

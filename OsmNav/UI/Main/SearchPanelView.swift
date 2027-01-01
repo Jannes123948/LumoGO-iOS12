@@ -16,6 +16,7 @@ final class SearchPanelView: PassThroughView, UITextFieldDelegate {
     private let resultsStack = UIStackView()
     private let waypoints: WaypointsCard
     private let returnChip = ReturnTripChipView()
+    private let parkingChip = ParkingTimerChipView()
     private var shownResults: [SearchResult] = []
     private var shownContacts: [ContactHit] = []
     private var lastFocused = false
@@ -66,7 +67,8 @@ final class SearchPanelView: PassThroughView, UITextFieldDelegate {
         resultsScroll.pin(to: resultsCard.content)
 
         returnChip.onTap = { [weak model] in model?.startReturnTrip() }
-        let stack = VStack([top, resultsCard, waypoints, returnChip], spacing: 8)
+        parkingChip.onTap = { [weak model] in model?.requestedSheet = .some(.parking) }
+        let stack = VStack([top, resultsCard, waypoints, parkingChip, returnChip], spacing: 8)
         addSubview(stack)
         stack.pin(to: self)
         refresh()
@@ -118,6 +120,11 @@ final class SearchPanelView: PassThroughView, UITextFieldDelegate {
         for case let row as ContactResultRow in resultsStack.arrangedSubviews { row.applyTheme() }
         waypoints.isHidden = model.showSearchResults || model.waypoints.isEmpty
         if !waypoints.isHidden { waypoints.refresh() }
+        let settings = model.settings
+        let showsTimer = settings.parkingTimerOnMap && settings.parkingMemory && model.parkedCar?.expires.map { !ParkingTimer.isLongOver($0) } == true
+            && !model.showSearchResults && model.waypoints.isEmpty && !model.searchFocused
+        parkingChip.update(showsTimer ? model.parkedCar : nil)
+        parkingChip.isHidden = !showsTimer
         if !model.showSearchResults, model.waypoints.isEmpty, !model.searchFocused, let start = model.returnTripOffer {
             returnChip.update(start)
             returnChip.isHidden = false

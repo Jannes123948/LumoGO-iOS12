@@ -31,12 +31,14 @@ extension SettingsViewController {
 
     /** Grenz-Ansagen, Planer, Fortschritt, Andenken und Spiele. */
     static func longTripPage(_ model: AppModel) -> UIViewController {
-        SettingsPage(L("Lange Fahrt"), model: model) { page in
+        let voices = SpeechService.voices()
+        return SettingsPage(L("Lange Fahrt"), model: model) { page in
             let s = page.settings
             var plates = [page.toggle(L("Kennzeichen-Spiel"), "rectangle.and.text.magnifyingglass", SysColor.blue, \.plateGame)]
             if s.plateGame {
                 plates.append(page.toggle(L("Ausländische Kennzeichen"), "globe.europe.africa.fill", SysColor.green, \.plateForeign))
                 plates.append(page.toggle(L("Kennzeichen vorlesen"), "speaker.wave.2.fill", SysColor.orange, \.plateVoice))
+                if s.plateVoice { plates.append(PlateGameViewController.voiceRow(model, voices: voices)) }
                 plates.append(FormRow.link(L("Sammlung öffnen")) { PlateGameViewController(model: model) })
             }
             return [
