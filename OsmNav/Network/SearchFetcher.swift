@@ -14,7 +14,7 @@ enum PoiSearchClient {
     private static let timeoutSeconds = 7.0
 
     static func search(_ query: String, near: LatLon?, typing: Bool = false) -> [SearchResult] {
-        withTimeout(seconds: timeoutSeconds) { searchInternal(query, near: near, typing: typing) } ?? []
+        withTimeout(seconds: timeoutSeconds) { searchInternal(SearchRanking.cleaned(query), near: near, typing: typing) } ?? []
     }
 
     /** Ort für „<Marke> <Ort>“: zuerst Photon, Nominatim nur bei ausdrücklicher Suche. */
@@ -33,12 +33,12 @@ enum PoiSearchClient {
                let bbox = place.boundingBox,
                let results = try? OverpassClient.searchByName(brand, bbox: bbox),
                !results.isEmpty {
-                return results.map(toSearchResult)
+                return SearchRanking.sorted(results.map(toSearchResult), near: near)
             }
         }
         guard let near else { return [] }
         let bbox = GeoUtils.bboxAround(near, radiusMeters: fallbackRadiusMeters)
-        return ((try? OverpassClient.searchByName(query, bbox: bbox)) ?? []).map(toSearchResult)
+        return SearchRanking.sorted(((try? OverpassClient.searchByName(query, bbox: bbox)) ?? []).map(toSearchResult), near: near)
     }
 
     private static func toSearchResult(_ place: OverpassPlace) -> SearchResult {
@@ -129,7 +129,7 @@ enum SearchFetcher {
                 onPartial(nearFirst(nominatim, near: near))
             }
             let poi = poiResults(waitFully: onPartial != nil)
-            let online = nearFirst(poi + nominatim, near: near)
+            let online = nearFirst(SearchRanking.merged(poi, nominatim), near: near)
             // Nominatim verzeiht keine Tippfehler/Zusammenschreibung („rober bosch straße 7“,
             // „robertboschstraße siben“ → leere Antwort, KEIN Fehler) — dann die Offline-Daten fragen,
             // die das abfangen (Nutzermeldung: Adresse existiert, Suche fand nichts).

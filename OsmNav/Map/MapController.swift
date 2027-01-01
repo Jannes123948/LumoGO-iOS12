@@ -145,6 +145,11 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
     private var drawnPuck: (LatLon, Double)?
     /** Der Standort-Pfeil (siehe layoutPuck). */
     private let puckView = UIImageView()
+    /** Orts- und Straßennamen selbst gezeichnet: MapLibre zeigt sie auf iOS 12 nicht. Ab iOS 13 nil. */
+    private let labelOverlay: MapLabelOverlay? = {
+        if #available(iOS 13.0, *) { return nil }
+        return MapLabelOverlay()
+    }()
     /** Weiter als das (GPS-Sprung, Neustart) springt der Pfeil direkt. */
     private static let maxGlideMeters = 150.0
     /** Anteil der Kartenhöhe, um den der Mittelpunkt in der Navigation nach unten rückt (Pfeil bei ≈ 70 %). */
@@ -224,6 +229,7 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
         guard url != currentStyleURL else { return }
         currentStyleURL = url
         style = nil
+        labelOverlay?.clear()
         mapView.styleURL = url
     }
 
@@ -271,6 +277,8 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
         if appearance.emphasizeStreetNames { emphasizeStreetNameLabels(style) }
         applyBuildings(style)
         applyTransitStops(style)
+        labelOverlay?.attach(to: mapView, style: style, dark: currentStyleURL == Self.darkStyleURL, largeStreets: appearance.emphasizeStreetNames)
+        if puckView.superview === mapView { mapView.bringSubviewToFront(puckView) }
         redrawAll()
     }
 
@@ -304,15 +312,18 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
     /** Neues Kartenbild → Glas-Effekt greift es (gedrosselt) ab. */
     func mapViewDidFinishRenderingFrame(_ mapView: MLNMapView, fullyRendered: Bool) {
         GlassRenderer.shared.mapDidRender()
+        labelOverlay?.rendered(complete: fullyRendered)
     }
 
     func mapViewRegionIsChanging(_ mapView: MLNMapView) {
         layoutPuck()
+        labelOverlay?.cameraMoved()
         onDirectionChange?(mapView.direction)
     }
 
     func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
         layoutPuck()
+        labelOverlay?.cameraMoved()
         onDirectionChange?(mapView.direction)
         let bounds = mapView.visibleCoordinateBounds
         onRegionIdle?(bounds.sw.latitude, bounds.sw.longitude, bounds.ne.latitude, bounds.ne.longitude, mapView.zoomLevel)
@@ -405,6 +416,7 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
         guard let style, let mapView else { return }
         if new.emphasizeStreetNames != old.emphasizeStreetNames || new.widerMotorways != old.widerMotorways {
             self.style = nil
+            labelOverlay?.clear()
             mapView.reloadStyle(nil)
             return
         }
@@ -834,6 +846,7 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
         let tilt = cos(mapView.camera.pitch * .pi / 180)
         puckView.transform = CGAffineTransform(rotationAngle: angle).concatenating(CGAffineTransform(scaleX: 1, y: tilt))
         puckView.center = point
+        labelOverlay?.puckCenter = point
         puckView.isHidden = false
     }
 
@@ -871,6 +884,7 @@ final class MapController: NSObject, MLNMapViewDelegate, UIGestureRecognizerDele
             ), animated: false)
         }
         layoutPuck() // nach der Kamerabewegung dieses Bildes
+        if animation.camera != nil { labelOverlay?.cameraMoved() }
         if t >= 1 { stopPuckAnimation() }
     }
 
